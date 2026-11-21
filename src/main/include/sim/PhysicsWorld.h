@@ -63,6 +63,11 @@ struct Metrics {
   int points = 0, autoPoints = 0;
   bool left = false;  // left the starting zone in auto
   int wallHits = 0, reefHits = 0, obstacleHits = 0;
+  /** The end effector (or a held algae) driven into the carpet or the bumpers. */
+  int armHits = 0;
+  /** Reef algae the end effector knocked off the pipes instead of taking. */
+  int algaeKnockedOff = 0;
+  double minArmClearance = 1;
   double maxImpulse = 0, worstWallImpulse = 0;
   double beachedSeconds = 0, maxTiltDeg = 0, minBatteryVolts = 99, maxTotalCurrent = 0;
   /** Smallest margin of the CoM inside the wheels' support polygon (m; negative: tipping). */
@@ -172,6 +177,9 @@ class PhysicsWorld {
   mayhem::sim::Vec3 CoralDirectionWorld() const;
   mayhem::sim::Vec3 HeldCoralCenter() const;
   void ReleaseAlgae();
+  /** End-effector frame (along, up, lateral) to world, and back, at the robot's true pose. */
+  mayhem::sim::Vec3 EeToWorld(const arm::ArmState& a, const mayhem::sim::Vec3& e) const;
+  mayhem::sim::Vec3 WorldToEe(const arm::ArmState& a, const mayhem::sim::Vec3& w) const;
   void AddPoints(int points, const std::string& what);
   void UpdateMetrics(double dt);
   void Publish();
@@ -205,6 +213,12 @@ class PhysicsWorld {
   double m_stationTimer = 0;
 
   HeldPiece m_coral, m_algae;
+  /** The gripped algae's centre in the end-effector frame (along, up, lateral). */
+  mayhem::sim::Vec3 m_algaeEe{0, 0, 0};
+  /** World velocity of the algae seat (robot and arm motion), for what the wheels push or fling. */
+  mayhem::sim::Vec3 m_algaeSeatWorld{0, 0, 0}, m_algaeSeatVelocity{0, 0, 0};
+  bool m_algaeSeatValid = false;
+  bool m_armTouching = false;
   std::vector<GroundCoral> m_groundCoral;
   struct FlyingCoral {
     mayhem::sim::Vec3 c, d, v;  // centre, axis (direction of travel out of the rollers), velocity

@@ -74,6 +74,8 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   EXPECT_EQ(m.wallHits, 0) << events;
   EXPECT_EQ(m.reefHits, 0) << events;
   EXPECT_EQ(m.obstacleHits, 0) << events;
+  EXPECT_EQ(m.armHits, 0) << events;
+  EXPECT_EQ(m.algaeKnockedOff, 0) << events;
   EXPECT_FALSE(m.tippedOver) << events;
   EXPECT_LT(m.maxTiltDeg, 2.0) << events;
   EXPECT_FALSE(m.brownedOut);

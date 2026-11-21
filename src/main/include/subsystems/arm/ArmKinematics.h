@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <optional>
@@ -68,12 +69,33 @@ inline constexpr double kCoralTipAlongM = kCoralCenterAlongM;
 inline constexpr double kCoralBoreRadiusM = 4.0 / 2 * 0.0254;
 inline constexpr double kPipeRadiusM = 1.66 / 2 * 0.0254;
 /**
- * Where an algae (16.25 in ball) sits: against the nine 2 in flex wheels on the top shaft (CAD
- * along 0.055, up 0.238) and over the coral wheels.
+ * The algae is held between two rows of 2 in flex wheels driven by the algae motor:
+ *  - the bottom row, on the shaft the CAD has (end-effector frame along 0.0545, up 0.2375), and
+ *  - a top row on a shaft through the 1/2 in hex bearing holes at the top of the two outer plates
+ *    (0308/0309, along -0.124, up 0.276). NOT IN THE CAD YET: the holes are there, the roller is
+ *    not; it is assumed to be the same 2 in flex wheels across the same width.
+ * The wheels span the plates' inner width (lateral +-0.157 m).
  */
 inline constexpr double kAlgaeRadiusM = 16.25 / 2 * 0.0254;
-inline constexpr double kAlgaeCenterAlongM = 0.26;
-inline constexpr double kAlgaeCenterUpM = 0.30;
+inline constexpr double kAlgaeWheelRadiusM = 1.0 * 0.0254;
+inline constexpr double kAlgaeWheelHalfWidthM = 0.157;
+inline constexpr double kAlgaeBottomRollerAlongM = 0.0545;
+inline constexpr double kAlgaeBottomRollerUpM = 0.2375;
+inline constexpr double kAlgaeTopRollerAlongM = -0.124;
+inline constexpr double kAlgaeTopRollerUpM = 0.276;
+/** How far the ball squishes into the wheels when seated (m). */
+inline constexpr double kAlgaeSquishM = 0.5 * 0.0254;
+/**
+ * The seat: the ball touching both rows, squished by kAlgaeSquishM, on the open side of the two
+ * rollers (solved from the roller positions above; ArmTest checks it).
+ */
+inline constexpr double kAlgaeCenterAlongM = 0.00724;
+inline constexpr double kAlgaeCenterUpM = 0.45142;
+/**
+ * The mouth: the direction (rad from the end effector's axis, end-effector frame) an algae comes in
+ * against and leaves along, square to the line through the two rollers.
+ */
+inline constexpr double kAlgaeMouthAngle = 77.8285 * kPi / 180;
 
 // ----------------------------------------------------------------------------------- mass model
 /**
@@ -152,6 +174,8 @@ inline double CoralExitAngle(const ArmState& a) { return EndEffectorAngle(a) - k
 inline Point AlgaeCenter(const ArmState& a) {
   return EndEffectorPoint(a, kAlgaeCenterAlongM, kAlgaeCenterUpM);
 }
+/** Direction an algae leaves the end effector (rad, robot frame). */
+inline double AlgaeMouthAngle(const ArmState& a) { return EndEffectorAngle(a) + kAlgaeMouthAngle; }
 
 /**
  * Wrist placement for a goal point of the end effector: the joint angles that put the end-effector
@@ -239,6 +263,55 @@ inline double WristGravityTorque(const ArmState& a) {
 inline double WristInertia() {
   return kEndEffectorMassKg * EndEffectorComRadius() * EndEffectorComRadius() +
          kEndEffectorOwnInertia;
+}
+
+// ------------------------------------------------------------------------------------ clearance
+/**
+ * The end effector's outline in its own frame (along, up): the convex hull of every end-effector
+ * part in the CAD, wheels and plates included (a held coral stays inside it).
+ */
+inline constexpr std::array<std::array<double, 2>, 10> kEndEffectorHull = {{{-0.1439, 0.0906},
+                                                                             {-0.0408, -0.0380},
+                                                                             {0.0678, -0.0380},
+                                                                             {0.0896, -0.0306},
+                                                                             {0.1874, 0.0928},
+                                                                             {0.1902, 0.1355},
+                                                                             {0.1902, 0.1525},
+                                                                             {0.1874, 0.1946},
+                                                                             {0.1517, 0.3015},
+                                                                             {-0.1439, 0.3015}}};
+/**
+ * The bumpers, as a keep-out box in the robot's x-z plane: +-(frame 0.343 + bumper) long, up to
+ * the 2025 rules' bumper-zone top. NOT IN THE CAD (no bumpers): measure the real ones.
+ */
+inline constexpr double kBumperHalfLengthM = 0.4065;
+inline constexpr double kBumperTopM = 0.19;
+
+/**
+ * How far the end effector (and a held algae) is from the carpet and the bumpers (m); negative
+ * when it is inside them. Checks the hull's corners and points along its edges.
+ */
+inline double EndEffectorClearance(const ArmState& a, bool holdingAlgae) {
+  double clear = 1e9;
+  const auto check = [&](Point p, double radius) {
+    clear = std::min(clear, p.z - radius);
+    const double dx = std::abs(p.x) - kBumperHalfLengthM, dz = p.z - kBumperTopM;
+    const double outside = dx > 0 && dz > 0 ? std::hypot(dx, dz) : std::max(dx, dz);
+    clear = std::min(clear, outside - radius);
+  };
+  constexpr int kPerEdge = 4;
+  for (std::size_t i = 0; i < kEndEffectorHull.size(); i++) {
+    const auto& p = kEndEffectorHull[i];
+    const auto& q = kEndEffectorHull[(i + 1) % kEndEffectorHull.size()];
+    for (int k = 0; k < kPerEdge; k++) {
+      const double t = static_cast<double>(k) / kPerEdge;
+      check(EndEffectorPoint(a, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t), 0.0);
+    }
+  }
+  if (holdingAlgae) {
+    check(AlgaeCenter(a), kAlgaeRadiusM);
+  }
+  return clear;
 }
 
 /** Highest point of the arm (m above the carpet): robot height for the 3D view and clearances. */

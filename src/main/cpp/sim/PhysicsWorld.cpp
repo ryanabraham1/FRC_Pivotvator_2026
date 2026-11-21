@@ -227,16 +227,20 @@ PhysicsWorld::PhysicsWorld()
       }
     };
     m_algaeBalls->AddGoal(net);
+    // Processor: the ball reaches the wall inside the opening (7 in to 27 in off the carpet,
+    // 28 in wide) moving into it. The perimeter wall stops everything else.
     mayhem::sim::GoalVolume proc;
     proc.name = red ? "processor_red" : "processor_blue";
     proc.shape = mayhem::sim::GoalVolume::Shape::Box;
+    constexpr double kR = sc::algae::kRadiusM;
+    constexpr double kFit = 0.03;  // the ball squeezes through a little off-centre
     proc.cx = red ? fc::kFieldLength - fc::processor::kBlueX : fc::processor::kBlueX;
-    proc.cy = red ? fc::kFieldWidth - 0.16 : 0.16;
-    proc.halfX = fc::processor::kOpeningHalfWidth + 0.1;
-    proc.halfY = 0.18;
-    proc.zMin = 0.0;
-    proc.zMax = fc::processor::kOpeningTop + 0.25;
-    proc.entryDirection = {0, 0, 0};
+    proc.cy = red ? fc::kFieldWidth - (kR - 0.045) : kR - 0.045;
+    proc.halfX = fc::processor::kOpeningHalfWidth - kR + kFit;
+    proc.halfY = 0.055;
+    proc.zMin = fc::processor::kOpeningBottom + kR - kFit;
+    proc.zMax = fc::processor::kOpeningTop - kR + kFit;
+    proc.entryDirection = {0, red ? 1.0 : -1.0, 0};
     proc.removeOnScore = true;
     proc.onScore = [this, red](int, int) {
       if (red == WeAreRed()) {
@@ -311,7 +315,10 @@ arm::ArmState PhysicsWorld::ArmTrue() const {
 }
 
 void PhysicsWorld::PreloadCoral() { m_coral = {Held::kSeated, 0.0}; }
-void PhysicsWorld::PreloadAlgae() { m_algae = {Held::kSeated, 0.0}; }
+void PhysicsWorld::PreloadAlgae() {
+  m_algae = {Held::kSeated, 0.0};
+  m_algaeEe = {arm::kAlgaeCenterAlongM, arm::kAlgaeCenterUpM, 0.0};
+}
 void PhysicsWorld::PlaceCoral(double x, double y) { m_groundCoral.push_back({x, y, 0.0}); }
 void PhysicsWorld::PlaceAlgae(double x, double y) { m_algaeBalls->Spawn(x, y); }
 
@@ -343,6 +350,31 @@ Vec3 PhysicsWorld::ArmPointWorld(arm::Point p) const {
               frc::Translation3d{units::meter_t{p.x}, 0_m, units::meter_t{p.z}}, frc::Rotation3d{}})
           .Translation();
   return {world.X().value(), world.Y().value(), world.Z().value()};
+}
+
+Vec3 PhysicsWorld::EeToWorld(const arm::ArmState& a, const Vec3& e) const {
+  const arm::Point p = arm::EndEffectorPoint(a, e[0], e[1]);
+  const frc::Pose3d robot = mayhem::sim::ToPose3d(m_swerve->Pose3());
+  const frc::Translation3d world =
+      robot
+          .TransformBy(frc::Transform3d{frc::Translation3d{units::meter_t{p.x}, units::meter_t{e[2]},
+                                                           units::meter_t{p.z}},
+                                        frc::Rotation3d{}})
+          .Translation();
+  return {world.X().value(), world.Y().value(), world.Z().value()};
+}
+
+Vec3 PhysicsWorld::WorldToEe(const arm::ArmState& a, const Vec3& w) const {
+  const frc::Pose3d robot = mayhem::sim::ToPose3d(m_swerve->Pose3());
+  const frc::Translation3d rel =
+      (frc::Translation3d{units::meter_t{w[0]}, units::meter_t{w[1]}, units::meter_t{w[2]}} -
+       robot.Translation())
+          .RotateBy(-robot.Rotation());
+  const arm::Point wrist = arm::Wrist(a);
+  const double b = arm::EndEffectorAngle(a);
+  const double dx = rel.X().value() - wrist.x, dz = rel.Z().value() - wrist.z;
+  return {dx * std::cos(b) + dz * std::sin(b), -dx * std::sin(b) + dz * std::cos(b),
+          rel.Y().value()};
 }
 
 Vec3 PhysicsWorld::EndEffectorDirectionWorld() const {
@@ -714,69 +746,177 @@ void PhysicsWorld::ReleaseCoral() {
   m_metrics.shotsFired++;
 }
 
+namespace {
+/**
+ * Gap between an algae (centre e in the end-effector frame: along, up, lateral) and one row of
+ * flex wheels (0 bottom, 1 top): negative when the ball presses into the wheels.
+ */
+double AlgaeWheelGap(const Vec3& e, int row) {
+  const double along = row == 0 ? arm::kAlgaeBottomRollerAlongM : arm::kAlgaeTopRollerAlongM;
+  const double up = row == 0 ? arm::kAlgaeBottomRollerUpM : arm::kAlgaeTopRollerUpM;
+  const double lateral = std::max(0.0, std::abs(e[2]) - arm::kAlgaeWheelHalfWidthM);
+  return std::hypot(std::hypot(e[0] - along, e[1] - up), lateral) - arm::kAlgaeRadiusM -
+         arm::kAlgaeWheelRadiusM;
+}
+/** True if the ball is on the open (mouth) side of the two rows, where the wheels can draw it in. */
+bool AlgaeInMouth(const Vec3& e) {
+  const double mx = (arm::kAlgaeBottomRollerAlongM + arm::kAlgaeTopRollerAlongM) / 2;
+  const double mu = (arm::kAlgaeBottomRollerUpM + arm::kAlgaeTopRollerUpM) / 2;
+  return (e[0] - mx) * std::cos(arm::kAlgaeMouthAngle) +
+             (e[1] - mu) * std::sin(arm::kAlgaeMouthAngle) >
+         0;
+}
+}  // namespace
+
 void PhysicsWorld::StepAlgae(double dt) {
   const arm::ArmState a = ArmTrue();
-  const double volts = RollerVolts(Mechanism::kAlgaeRoller);
-  const double surface = m_algaeRoller.Velocity() * end_effector::kAlgaeWheelRadiusM;
-  switch (m_algae.state) {
-    case Held::kNone: {
-      if (volts < 2.0) {
-        break;
+  // Positive: the wheels' surfaces move toward the seat (pulling in).
+  const double surface = m_algaeRoller.Velocity() * arm::kAlgaeWheelRadiusM;
+  const Vec3 seatEe{arm::kAlgaeCenterAlongM, arm::kAlgaeCenterUpM, 0.0};
+  const Vec3 seatWorld = EeToWorld(a, seatEe);
+  m_algaeSeatVelocity = m_algaeSeatValid
+                            ? Vec3{(seatWorld[0] - m_algaeSeatWorld[0]) / dt,
+                                   (seatWorld[1] - m_algaeSeatWorld[1]) / dt,
+                                   (seatWorld[2] - m_algaeSeatWorld[2]) / dt}
+                            : Vec3{0, 0, 0};
+  m_algaeSeatWorld = seatWorld;
+  m_algaeSeatValid = true;
+  const auto pose = m_swerve->Pose3();
+  // Only pieces within reach of the end effector need the frame transform.
+  constexpr double kReach = 2.0;
+  const auto nearby = [&](double x, double y) {
+    return std::hypot(x - pose.x, y - pose.y) < kReach;
+  };
+  const auto touching = [](const Vec3& e) {
+    return AlgaeWheelGap(e, 0) <= 0 || AlgaeWheelGap(e, 1) <= 0;
+  };
+
+  if (m_algae.state == Held::kNone) {
+    const bool pulling = surface >= sc::algae::kGripSurfaceSpeed;
+    // An algae resting on the reef: drawn in only when the spinning wheels touch it from the
+    // mouth side; any other wheel contact knocks it off the pipes.
+    for (auto& f : m_fixedAlgae) {
+      if (!f.present || !nearby(f.x, f.y)) {
+        continue;
       }
-      const Vec3 seat = ArmPointWorld(arm::AlgaeCenter(a));
-      for (auto& f : m_fixedAlgae) {
-        if (f.present && Dist(seat, f.x, f.y, f.z) <= sc::algae::kCaptureM) {
-          f.present = false;
-          m_algae = {Held::kEntering, sc::algae::kTravelM};
-          m_metrics.intaked++;
-          return;
-        }
+      const Vec3 e = WorldToEe(a, {f.x, f.y, f.z});
+      if (!touching(e)) {
+        continue;
       }
-      const auto& balls = m_algaeBalls->Balls();
-      for (std::size_t i = 0; i < balls.size(); i++) {
-        const auto& b = balls[i];
-        if ((b.state == mayhem::sim::PieceState::OnGround ||
-             b.state == mayhem::sim::PieceState::Flying) &&
-            Dist(seat, b.position[0], b.position[1], b.position[2]) <= sc::algae::kCaptureM) {
-          m_algaeBalls->Remove(static_cast<int>(i));
-          m_algae = {Held::kEntering, sc::algae::kTravelM};
-          m_metrics.intaked++;
-          return;
-        }
+      f.present = false;
+      if (pulling && AlgaeInMouth(e)) {
+        m_algae = {Held::kEntering, 0.0};
+        m_algaeEe = e;
+        m_metrics.intaked++;
+        return;
       }
-      break;
+      m_algaeBalls->Spawn(f.x, f.y, f.z, m_algaeSeatVelocity);
+      char text[200];
+      std::snprintf(text, sizeof(text),
+                    "reef algae knocked off by the end effector at t=%.2f s (%s, wheels %.1f m/s)",
+                    m_time, AlgaeInMouth(e) ? "wheels not pulling" : "hit from outside the mouth",
+                    surface);
+      m_metrics.hits.emplace_back(text);
+      m_metrics.algaeKnockedOff++;
     }
-    case Held::kEntering:
-    case Held::kLeaving:
-    case Held::kSeated: {
-      m_algae.s -= surface * dt;
-      if (m_algae.s <= 0) {
-        m_algae = {Held::kSeated, 0.0};
-      } else if (m_algae.s >= sc::algae::kTravelM) {
+    // Loose algae (carpet or air): drawn in the same way; otherwise the wheels shove it.
+    const auto& balls = m_algaeBalls->Balls();
+    for (std::size_t i = 0; i < balls.size(); i++) {
+      const auto& b = balls[i];
+      if ((b.state != mayhem::sim::PieceState::OnGround &&
+           b.state != mayhem::sim::PieceState::Flying) ||
+          !nearby(b.position[0], b.position[1])) {
+        continue;
+      }
+      const Vec3 e = WorldToEe(a, b.position);
+      if (!touching(e)) {
+        continue;
+      }
+      if (pulling && AlgaeInMouth(e)) {
+        m_algaeBalls->Remove(static_cast<int>(i));
+        m_algae = {Held::kEntering, 0.0};
+        m_algaeEe = e;
+        m_metrics.intaked++;
+        return;
+      }
+      // Push it out of the deeper row along the contact normal, matching the end effector's speed.
+      const int row = AlgaeWheelGap(e, 0) < AlgaeWheelGap(e, 1) ? 0 : 1;
+      const double gap = AlgaeWheelGap(e, row);
+      const Vec3 wheel = EeToWorld(
+          a, {row == 0 ? arm::kAlgaeBottomRollerAlongM : arm::kAlgaeTopRollerAlongM,
+              row == 0 ? arm::kAlgaeBottomRollerUpM : arm::kAlgaeTopRollerUpM,
+              std::clamp(e[2], -arm::kAlgaeWheelHalfWidthM, arm::kAlgaeWheelHalfWidthM)});
+      Vec3 n{b.position[0] - wheel[0], b.position[1] - wheel[1], b.position[2] - wheel[2]};
+      const double len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+      if (len < 1e-6) {
+        continue;
+      }
+      n = {n[0] / len, n[1] / len, n[2] / len};
+      auto& ball = m_algaeBalls->Get(static_cast<int>(i));
+      for (int k = 0; k < 3; k++) {
+        ball.position[k] -= n[k] * gap;
+      }
+      const double vRel = (ball.velocity[0] - m_algaeSeatVelocity[0]) * n[0] +
+                          (ball.velocity[1] - m_algaeSeatVelocity[1]) * n[1] +
+                          (ball.velocity[2] - m_algaeSeatVelocity[2]) * n[2];
+      if (vRel < 0) {
+        for (int k = 0; k < 3; k++) {
+          ball.velocity[k] -= (1 + sc::algae::kRestitution) * vRel * n[k];
+        }
+        ball.state = mayhem::sim::PieceState::Flying;
+      }
+    }
+    return;
+  }
+
+  // Gripped: the wheels move the ball. Squeezed between both rows it goes at the wheels' surface
+  // speed; rolled against one row, at half of it.
+  const double g0 = AlgaeWheelGap(m_algaeEe, 0), g1 = AlgaeWheelGap(m_algaeEe, 1);
+  const bool both = g0 <= 1e-3 && g1 <= 1e-3;
+  const double speed = std::abs(surface) * (both ? 1.0 : 0.5);
+  if (surface >= 0) {
+    const double dx = seatEe[0] - m_algaeEe[0], du = seatEe[1] - m_algaeEe[1];
+    const double remaining = std::hypot(dx, du);
+    if (remaining <= speed * dt || remaining < 1e-4) {
+      m_algaeEe = {seatEe[0], seatEe[1], m_algaeEe[2]};
+      m_algae = {Held::kSeated, 0.0};
+    } else {
+      m_algaeEe[0] += dx / remaining * speed * dt;
+      m_algaeEe[1] += du / remaining * speed * dt;
+      m_algae = {Held::kEntering, remaining};
+      // Touching one row with the wheels stopped: nothing holds it, it drops out.
+      if (!both && surface < sc::algae::kGripSurfaceSpeed) {
         ReleaseAlgae();
-      } else {
-        m_algae.state = surface >= 0 ? Held::kEntering : Held::kLeaving;
       }
-      break;
     }
+    return;
+  }
+  // Wheels reversed: out through the mouth until it clears both rows.
+  m_algaeEe[0] += std::cos(arm::kAlgaeMouthAngle) * speed * dt;
+  m_algaeEe[1] += std::sin(arm::kAlgaeMouthAngle) * speed * dt;
+  m_algae = {Held::kLeaving, 0.0};
+  if (AlgaeWheelGap(m_algaeEe, 0) > 0 && AlgaeWheelGap(m_algaeEe, 1) > 0) {
+    ReleaseAlgae();
   }
 }
 
 void PhysicsWorld::ReleaseAlgae() {
   const arm::ArmState a = ArmTrue();
-  const Vec3 seat = ArmPointWorld(arm::AlgaeCenter(a));
-  const Vec3 dir = EndEffectorDirectionWorld();
-  // Flung out along the rollers' direction at the flex wheels' surface speed, plus the robot's
-  // own velocity.
-  const double speed = std::abs(m_algaeRoller.Velocity()) * end_effector::kAlgaeWheelRadiusM *
-                       sc::algae::kLaunchSpeedRatio;
-  const auto v = m_swerve->FieldVelocity();
-  const Vec3 velocity{dir[0] * speed + v.vx, dir[1] * speed + v.vy, dir[2] * speed};
-  const Vec3 start{seat[0] + dir[0] * sc::algae::kTravelM, seat[1] + dir[1] * sc::algae::kTravelM,
-                   seat[2] + dir[2] * sc::algae::kTravelM};
-  m_algaeBalls->Spawn(start[0], start[1], std::max(start[2], sc::algae::kRadiusM), velocity);
+  const Vec3 at = EeToWorld(a, m_algaeEe);
+  // It leaves through the mouth at the wheels' surface speed (if they are pushing it out), plus
+  // the end effector's own velocity (the robot driving and the arm swinging).
+  const double m = arm::AlgaeMouthAngle(a);
+  const double yaw = m_swerve->Pose3().yaw;
+  const Vec3 dir{std::cos(m) * std::cos(yaw), std::cos(m) * std::sin(yaw), std::sin(m)};
+  const double surface = m_algaeRoller.Velocity() * arm::kAlgaeWheelRadiusM;
+  const double speed = surface < 0 ? -surface * sc::algae::kLaunchSpeedRatio : 0.0;
+  const Vec3 v{dir[0] * speed + m_algaeSeatVelocity[0], dir[1] * speed + m_algaeSeatVelocity[1],
+               dir[2] * speed + m_algaeSeatVelocity[2]};
+  m_algaeBalls->Spawn(at[0], at[1], std::max(at[2], sc::algae::kRadiusM), v);
   m_algae = {};
-  m_metrics.shotsFired++;
+  if (speed > 0) {
+    m_metrics.shotsFired++;
+  }
 }
 
 void PhysicsWorld::UpdateMetrics(double dt) {
@@ -811,6 +951,21 @@ void PhysicsWorld::UpdateMetrics(double dt) {
     }
   }
   m_touching = std::move(now);
+  // The end effector against the carpet or the bumpers (the wheels give a centimetre).
+  const double armClear = arm::EndEffectorClearance(ArmTrue(), HoldsAlgae());
+  m_metrics.minArmClearance = std::min(m_metrics.minArmClearance, armClear);
+  const bool armTouching = armClear < -0.01;
+  if (armTouching && !m_armTouching) {
+    m_metrics.armHits++;
+    const arm::ArmState a = ArmTrue();
+    char text[200];
+    std::snprintf(text, sizeof(text),
+                  "end effector into the carpet/bumpers at t=%.2f s (%.0f mm; pivot %.1f deg, "
+                  "extension %.3f m, wrist %.1f deg)",
+                  m_time, armClear * 1000, a.pivot / arm::kDeg, a.extension, a.wrist / arm::kDeg);
+    m_metrics.hits.emplace_back(text);
+  }
+  m_armTouching = armTouching;
   if (m_swerve->Beached()) {
     m_metrics.beachedSeconds += dt;
   }
@@ -884,7 +1039,7 @@ void PhysicsWorld::Publish() {
     algae.push_back(flying.back());
   }
   if (m_algae.state != Held::kNone) {
-    const Vec3 seat = ArmPointWorld(arm::AlgaeCenter(a));
+    const Vec3 seat = EeToWorld(a, m_algaeEe);
     algae.push_back(frc::Translation3d{units::meter_t{seat[0]}, units::meter_t{seat[1]},
                                        units::meter_t{seat[2]}});
   }

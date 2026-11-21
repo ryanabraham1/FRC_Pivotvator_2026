@@ -121,6 +121,24 @@ double Superstructure::ElevatorFeedforward(const arm::ArmState& s) {
   return rotorTorque * elevator::kVoltsPerRotorNm;
 }
 
+double Superstructure::SwingWristAngle(const arm::ArmState& now, const arm::ArmState& goal,
+                                       double extension, bool holdingAlgae) {
+  const auto clear = [&](double pivot, double wrist) {
+    return arm::EndEffectorClearance({pivot, extension, wrist}, holdingAlgae) >=
+           sp::kSwingClearanceM;
+  };
+  constexpr int kSamples = 12;
+  for (int i = 0; i <= kSamples; i++) {
+    const double t = static_cast<double>(i) / kSamples;
+    // Turning to the goal angle where the pivot is now, then swinging with it.
+    if (!clear(now.pivot, now.wrist + (goal.wrist - now.wrist) * t) ||
+        !clear(now.pivot + (goal.pivot - now.pivot) * t, goal.wrist)) {
+      return sp::kWristTravelDeg * arm::kDeg;
+    }
+  }
+  return goal.wrist;
+}
+
 double Superstructure::WristFeedforward(const arm::ArmState& s) {
   return -arm::WristGravityTorque(s) / wrist::kGearRatio * wrist::kVoltsPerRotorNm;
 }
@@ -219,16 +237,18 @@ void Superstructure::ApplyArm() {
   const double elevatorFf = ElevatorFeedforward(now);
   const double wristFf = WristFeedforward(now);
   const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
+  const double swingWrist =
+      SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae());
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
       m_pivot.SetPosition(m_retractHoldPivot, pivotFf);
       m_elevator.SetPosition(safeExtension, elevatorFf);
-      m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
+      m_wrist.SetPosition(ToRotations(swingWrist), wristFf);
       break;
     case ArmPhase::SWINGING:
       m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf);
       m_elevator.SetPosition(safeExtension, elevatorFf);
-      m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
+      m_wrist.SetPosition(ToRotations(swingWrist), wristFf);
       break;
     case ArmPhase::EXTENDING:
     case ArmPhase::HOLDING:

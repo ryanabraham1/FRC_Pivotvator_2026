@@ -4,7 +4,7 @@
     "Pivot": "Four Kraken X60s tilt the whole elevator about a tube at the back of the frame (110:1 through two spur stages and a chain). Flat on its hardstops when stowed, up to 100 degrees.",
     "Elevator": "A two-stage belt-in-tube elevator on the pivot, two Kraken X60s, 0.81 m of travel. It always comes in before the pivot swings a long way and goes back out once the pivot is close.",
     "Wrist": "A Kraken X44 through a belt and two Thrifty cycloidals turns the end effector at the end of the carriage. Folded up when stowed.",
-    "End effector": "Two Kraken X44s spin the compliant wheels that hold a coral; a Kraken X60 spins the row of flex wheels that grabs an algae. It knows it has a piece when the rollers stall against it.",
+    "End effector": "Two Kraken X44s spin the compliant wheels that hold a coral; a Kraken X60 spins two rows of flex wheels that grab an algae when they touch it through the mouth and pull it in. It knows it has a piece when the rollers stall against it.",
     "Superstructure": "Decides where the arm goes (Superstructure machine), moves it there safely (ArmSequence) and runs the rollers (EndEffector). A/B/X/Y pick a reef level, the right trigger scores, and the arm comes home by itself after a score or a pickup."
   }
 }

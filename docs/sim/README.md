@@ -20,7 +20,8 @@ the same inputs give the same result every time.
 | Battery | Internal + wiring resistance, brownout at 4.75 V. |
 | REEFSCAPE field | Walls, both reefs (hexagonal), the four coral station corners (`Reefscape2025.cpp`). |
 | Coral | Preload; staged coral; human-player loading at either station's chute (0.35 s after the rollers are there); ground pickup; scoring on any L2–L4 branch tip (within 10 cm, pointing down) or in the L1 trough; misses fall to the carpet. |
-| Algae | Reef algae (high on AB/EF/IJ, low on the others) and staged algae; loose algae fly and roll with drag (`GamePieces`); thrown over the barge net or into the processor. |
+| Algae | Reef algae (high on AB/EF/IJ, low on the others) and staged algae; loose algae fly and roll with drag (`GamePieces`); thrown over the barge net or into the processor. Taken only by contact: the two flex-wheel rows must touch the ball through the mouth while pulling in, and then roll it to the seat at their surface speed (half that on one row); touched any other way, a reef algae is knocked off the pipes and a loose one is shoved. It leaves through the mouth at the wheels' speed plus the end effector's own velocity. The processor scores only a ball that reaches the wall inside the opening (7–27 in off the carpet). |
+| Arm clearance | The end effector's CAD outline (and a held algae) against the carpet and the bumpers: `armHits` counts contacts; every test and auto requires none. |
 | Score | REEFSCAPE points with auto/teleop values, leave at the end of auto: `Sim/Points`, `Sim/AutoPoints`, `Sim/CoralScored` (L1–L4), `Sim/AlgaeNet`, `Sim/AlgaeProcessor`, `Sim/LastScore`. |
 
 ## 3D model (AdvantageScope and the Mayhem app)

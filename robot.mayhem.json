@@ -319,17 +319,25 @@
         },
         {
           "id": "center-barge-1-backoff",
-          "name": "Back off H (L4)",
+          "name": "Back off H, arm to GH low algae",
           "kind": "pose",
           "goal": {
-            "x": 6.1977,
+            "x": 6.5177,
             "y": 3.8616,
             "heading": 3.1416,
-            "translationTolerance": 0.12,
+            "translationTolerance": 0.06,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 0.5,
+            "velocityTolerance": 0.15,
             "settleTime": 0,
-            "handoffRadius": 0.25
+            "handoffRadius": 0,
+            "stop": true,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.3,
+                "key": "superstructure.algaeLow"
+              }
+            ]
           },
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
@@ -339,26 +347,27 @@
           }
         },
         {
+          "id": "center-barge-2-wait",
+          "name": "Wait for the arm (GH)",
+          "kind": "action",
+          "action": "superstructure.waitArm",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
           "id": "center-barge-2-algae",
-          "name": "GH low algae",
+          "name": "Wheels onto GH low algae",
           "kind": "pose",
           "goal": {
-            "x": 5.8677,
+            "x": 6.0177,
             "y": 4.0259,
             "heading": 3.1416,
-            "translationTolerance": 0.04,
+            "translationTolerance": 0.03,
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
             "handoffRadius": 0,
-            "stop": true,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0.1,
-                "key": "superstructure.algaeLow"
-              }
-            ]
+            "stop": true
           },
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
@@ -380,7 +389,7 @@
           "name": "Back off GH",
           "kind": "pose",
           "goal": {
-            "x": 6.3677,
+            "x": 6.5677,
             "y": 4.0259,
             "heading": 3.1416,
             "translationTolerance": 0.12,
@@ -466,31 +475,40 @@
             "x": 5.4685,
             "y": 5.7219,
             "heading": -2.0944,
-            "translationTolerance": 0.12,
+            "translationTolerance": 0.06,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 0.5,
+            "velocityTolerance": 0.15,
             "settleTime": 0,
-            "handoffRadius": 0.3,
+            "handoffRadius": 0,
             "markers": [
               {
                 "kind": "event",
                 "t": 0.5,
                 "key": "superstructure.algaeHigh"
               }
-            ]
+            ],
+            "stop": true
           },
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
+          "id": "center-barge-3-wait",
+          "name": "Wait for the arm (IJ)",
+          "kind": "action",
+          "action": "superstructure.waitArm",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
           "id": "center-barge-3-algae",
-          "name": "IJ high algae",
+          "name": "Wheels onto IJ high algae",
           "kind": "pose",
           "goal": {
-            "x": 5.1185,
-            "y": 5.1157,
+            "x": 5.1335,
+            "y": 5.1417,
             "heading": -2.0944,
-            "translationTolerance": 0.04,
+            "translationTolerance": 0.03,
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
@@ -638,7 +656,7 @@
         {
           "id": "t4",
           "from": "center-barge-1-backoff",
-          "to": "center-barge-2-algae",
+          "to": "center-barge-2-wait",
           "condition": {
             "kind": "always"
           }
@@ -702,7 +720,7 @@
         {
           "id": "t12",
           "from": "center-barge-3-toalgae",
-          "to": "center-barge-3-algae",
+          "to": "center-barge-3-wait",
           "condition": {
             "kind": "always"
           }
@@ -759,6 +777,22 @@
           "id": "t19",
           "from": "center-barge-3-throw",
           "to": "center-barge-done",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t-gh-wait",
+          "from": "center-barge-2-wait",
+          "to": "center-barge-2-algae",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t-ij-wait",
+          "from": "center-barge-3-wait",
+          "to": "center-barge-3-algae",
           "condition": {
             "kind": "always"
           }

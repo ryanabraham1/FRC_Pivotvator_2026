@@ -2,8 +2,8 @@
 
 C++ robot code for a swerve robot with a **pivoting elevator** ("pivotvator"): a two-stage
 belt-in-tube elevator on a pivot at the back of the frame, a wrist on the carriage, and an end
-effector that holds a coral (between two stacks of compliant wheels) and an algae (on a top row of
-flex wheels). Everything runs through [Mayhem](https://github.com/ryanabraham1/Mayhem): the state
+effector that holds a coral (between two stacks of compliant wheels) and an algae (between two rows
+of flex wheels). Everything runs through [Mayhem](https://github.com/ryanabraham1/Mayhem): the state
 machines and autos live in `robot.mayhem.json`, the C++ runtime is Mayhem's, and the whole robot
 program runs on Mayhem's physics engine in simulation (drivetrain, arm, rollers, battery, field and
 every game piece) with the CAD as the 3D model.
@@ -35,6 +35,11 @@ load it puts on the chassis (tipping).
 - Game-piece sensors: the CAD has none, so possession is read from the rollers stalling against a
   seated piece under hold voltage (`EndEffector.cpp`). A CANrange or beam break would be more
   robust if one is added.
+- The algae's top roller: the outer plates (0308/0309) have its 1/2 in hex bearing holes but the
+  CAD has no roller. The code and sim assume 2 in flex wheels across the same width, driven with the
+  bottom row (`ArmKinematics.h`); the algae seat and every algae pose are solved from that.
+- Bumper height: the arm keeps the end effector out of a 0.19 m tall bumper box (the rules' bumper
+  zone top); set `kBumperTopM` to the real bumpers.
 - Wrist zero: the wrist must be folded up (stowed, +90°) at boot; there is no absolute encoder.
 
 ## Driver controls (Xbox, port 0)
@@ -61,7 +66,12 @@ into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstruc
 
 - **Superstructure** (goal): STOW, the intakes, PREP_L1–L4, the algae poses, processor, barge.
 - **ArmSequence** (priority): RETRACTING → SWINGING → EXTENDING → HOLDING. The elevator comes in before
-  any long pivot swing and goes back out (with the wrist) once the pivot is within 6°.
+  any long pivot swing and goes back out (with the wrist) once the pivot is within 6°. During a swing
+  the wrist turns to its goal only if the end effector (and a held algae) stays clear of the carpet
+  and bumpers the whole way (`Superstructure::SwingWristAngle`, checked against the CAD outline of
+  the end effector); otherwise it waits in line with the elevator and turns once the pivot is there.
+- Auto-align waits 0.45 m back in its lane until the arm is at its goal, then drives in, so the arm
+  never swings into the reef or a reef algae.
 - **EndEffector**: IDLE (holding), INTAKING_CORAL/ALGAE, SCORING_CORAL/ALGAE, EJECTING.
 
 Arm setpoints (`ArmSetpoints.h`) were solved with the arm's inverse kinematics from the field

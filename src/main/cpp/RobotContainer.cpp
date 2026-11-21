@@ -335,6 +335,15 @@ void RobotContainer::UpdateDrive() {
           frc::Transform2d{units::meter_t{-align::kApproachDistance}, 0_m, frc::Rotation2d{}});
       m_drivetrain.DriveToPose(approach, maxSpeed, align::kMaxOmega, 0.08, 0.1);
       m_alignedLog.Set(false);
+    } else if (!m_superstructure.AtGoal() && rel.X().value() > -align::kArmWaitDistance) {
+      // The arm is still moving: wait in the lane, clear of the reef / station / algae, so it
+      // never swings into them, then drive the last bit in with it set (wheels onto the algae
+      // through the mouth, coral square onto the branch).
+      m_drivetrain.DriveToPose(
+          m_alignTarget->TransformBy(frc::Transform2d{units::meter_t{-align::kArmWaitDistance}, 0_m,
+                                                      frc::Rotation2d{}}),
+          maxSpeed, align::kMaxOmega);
+      m_alignedLog.Set(false);
     } else {
       m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
     }

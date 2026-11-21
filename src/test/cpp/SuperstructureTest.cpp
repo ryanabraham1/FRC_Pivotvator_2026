@@ -184,10 +184,14 @@ TEST(SuperstructureTest, GroundIntakePicksUpACoral) {
 }
 
 TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
-  FieldRobot r{scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM, false)};  // GH: low algae
+  // GH low algae from 0.8 m out: the right bumper waits for the arm, then drives the wheels onto
+  // the ball.
+  FieldRobot r{scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM + 0.8, false)};
   r.h.Tap(&PovDown);
-  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 100));
-  r.h.Step(5);
+  r.h.Driver().SetRightBumperButton(true);
+  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 200));
+  r.h.Driver().SetRightBumperButton(false);
+  r.h.Step(25);
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW_ALGAE);
   r.Teleport(scoring_targets::ProcessorPose(sp::kProcessor.standoffM, false));
   r.h.Tap(&PovRight);
@@ -196,9 +200,12 @@ TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
   r.h.Step(30);
   EXPECT_EQ(r.metrics().algaeProcessor, 1);
 
-  r.Teleport(scoring_targets::FacePose(4, sp::kAlgaeHigh.standoffM, false));  // IJ: high algae
+  // IJ high algae, then the barge.
+  r.Teleport(scoring_targets::FacePose(4, sp::kAlgaeHigh.standoffM + 0.8, false));
   r.h.Tap(&PovUp);
-  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 100));
+  r.h.Driver().SetRightBumperButton(true);
+  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 200));
+  r.h.Driver().SetRightBumperButton(false);
   r.Teleport(scoring_targets::BargePose(frc::Pose2d{8_m, 6_m, frc::Rotation2d{}}, false));
   r.h.Tap(&PressLeftStick);
   ASSERT_TRUE(r.StepUntilAtGoal(2.5));
@@ -206,6 +213,21 @@ TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
   r.h.Step(60);
   EXPECT_EQ(r.metrics().algaeNet, 1);
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
+  EXPECT_EQ(r.metrics().armHits, 0);
+}
+
+TEST(SuperstructureTest, ReefAlgaeIsOnlyTakenWhenTheWheelsTouchIt) {
+  // Arm at the low-algae pose with the wheels spinning, 8 cm short of the ball: nothing happens.
+  FieldRobot r{scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM + 0.08, false)};
+  r.h.Tap(&PovDown);
+  ASSERT_TRUE(r.StepUntilAtGoal(3));
+  r.h.Step(50);
+  EXPECT_FALSE(sim::PhysicsWorld::Get().HoldsAlgae());
+  EXPECT_FALSE(r.ss().HasAlgae());
+  // Drive the last 8 cm: the wheels touch it and pull it in.
+  r.h.Driver().SetRightBumperButton(true);
+  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 100));
+  EXPECT_EQ(r.metrics().armHits, 0);
 }
 
 TEST(SuperstructureTest, GroundAlgaeAndEject) {

@@ -131,9 +131,11 @@ inline constexpr double kRestitution = 0.55;
 inline constexpr double kRollingFriction = 0.04;
 inline constexpr double kDragCoefficient = 0.5;
 inline constexpr double kMagnusCoefficient = 0.0;
-inline constexpr double kTravelM = 0.22;
-/** An algae within this of the end effector's algae seat is grabbed. */
-inline constexpr double kCaptureM = 0.24;
+/**
+ * The flex wheels grip an algae they touch from the mouth side once their surface moves inward at
+ * least this fast (m/s); slower, or touching from anywhere else, they just push it.
+ */
+inline constexpr double kGripSurfaceSpeed = 0.3;
 /** Launch speed per m/s of algae-roller surface speed (the ball leaves at the wheels' speed). */
 inline constexpr double kLaunchSpeedRatio = 1.0;
 }  // namespace algae

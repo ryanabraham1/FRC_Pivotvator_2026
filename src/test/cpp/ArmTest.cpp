@@ -145,3 +145,29 @@ TEST(ArmSetpointTest, StowedArmFitsInsideTheFramePerimeter) {
   const auto a = sp::kStow.State();
   EXPECT_LT(arm::ArmTopHeight(a), 0.6);
 }
+
+TEST(ArmSetpointTest, AlgaeSeatsAgainstBothWheelRows) {
+  // The seat is where the ball touches both rows of flex wheels, squished by kAlgaeSquishM, on
+  // the mouth side.
+  for (const auto& [along, up] : {std::pair{arm::kAlgaeBottomRollerAlongM, arm::kAlgaeBottomRollerUpM},
+                                  std::pair{arm::kAlgaeTopRollerAlongM, arm::kAlgaeTopRollerUpM}}) {
+    const double d = std::hypot(arm::kAlgaeCenterAlongM - along, arm::kAlgaeCenterUpM - up);
+    EXPECT_NEAR(d, arm::kAlgaeRadiusM + arm::kAlgaeWheelRadiusM - arm::kAlgaeSquishM, 0.001);
+  }
+  const double mx = (arm::kAlgaeBottomRollerAlongM + arm::kAlgaeTopRollerAlongM) / 2;
+  const double mu = (arm::kAlgaeBottomRollerUpM + arm::kAlgaeTopRollerUpM) / 2;
+  EXPECT_NEAR(std::atan2(arm::kAlgaeCenterUpM - mu, arm::kAlgaeCenterAlongM - mx),
+              arm::kAlgaeMouthAngle, 0.002);
+}
+
+TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
+  for (const auto& s : {sp::kStow, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kL2Back, sp::kL3Back,
+                        sp::kL4Back, sp::kStation, sp::kGroundCoral, sp::kAlgaeLow,
+                        sp::kAlgaeHigh}) {
+    EXPECT_GE(arm::EndEffectorClearance(s.State(), false), 0.0) << s.name;
+  }
+  // Poses that hold an algae: the ball too.
+  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
+    EXPECT_GE(arm::EndEffectorClearance(s.State(), true), 0.0) << s.name;
+  }
+}

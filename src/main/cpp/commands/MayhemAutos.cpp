@@ -83,6 +83,14 @@ class SuiteRoutine final : public AutoRoutine {
                },
                [this](bool) { ss_.SetAutoScore(false); }})
         .Bind("superstructure.stow", mayhem::Instant([this] { ss_.Request("STOW"); }))
+        // Hold still until the arm has reached its goal (before driving in to a reef algae).
+        .Bind("superstructure.waitArm",
+              {[] {},
+               [this] {
+                 return ss_.AtGoal() ? mayhem::ActionStatus::Succeeded
+                                     : mayhem::ActionStatus::Running;
+               },
+               [](bool) {}})
         .BindSignal("superstructure.hasCoral",
                     [this] { return mayhem::SignalValue{ss_.HasCoral()}; })
         .BindSignal("superstructure.hasAlgae",

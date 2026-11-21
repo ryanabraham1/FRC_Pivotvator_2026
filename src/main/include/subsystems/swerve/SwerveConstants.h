@@ -50,6 +50,8 @@ inline constexpr double kBrakeAccel = 3.0;
  * out from the target first. */
 inline constexpr double kLaneHalfWidth = 0.12;
 inline constexpr double kApproachDistance = 0.6;
+/** Until the arm reaches its goal, the align waits this far back from the target (m). */
+inline constexpr double kArmWaitDistance = 0.45;
 }  // namespace align
 
 }  // namespace swerve_constants

@@ -33,8 +33,8 @@ struct Setpoint {
 
 /** The CAD pose: elevator flat on its hardstops, end effector in line with it. */
 inline constexpr Setpoint kStow{"STOW", 0.0, 0.0, 0.0, 0.0};
-/** Holding an algae: tilted up a little so the ball sits over the bumper. */
-inline constexpr Setpoint kStowAlgae{"STOW_ALGAE", 14.0, 0.0, 50.0, 0.0};
+/** Holding an algae: elevator down, mouth up, so the ball rides on top just over the bumper. */
+inline constexpr Setpoint kStowAlgae{"STOW_ALGAE", 0.13, 0.003, 22.04, 0.0};
 
 // Coral: the open end of the coral (where it leaves) just above and outside the branch tip, the
 // coral pointing down the pipe, so the rollers push it straight onto the pipe.
@@ -66,15 +66,24 @@ inline constexpr Setpoint kStation{"STATION", 134.05, 0.031, 57.95, 0.36};
  * the wheel stacks 7 cm off the carpet. */
 inline constexpr Setpoint kGroundCoral{"GROUND_CORAL", 0.3, 0.15, -90.3, 0.0};
 
-// Algae: centre of the ball.
-inline constexpr Setpoint kAlgaeLow{"ALGAE_LOW", 27.15, 0.026, 1.85, 0.12};
-inline constexpr Setpoint kAlgaeHigh{"ALGAE_HIGH", 67.66, 0.087, -67.66, 0.0};
-/** Algae on the carpet or on a staged coral, 0.5 m beyond the bumper. */
-inline constexpr Setpoint kAlgaeGround{"ALGAE_GROUND", 0.47, 0.034, -35.47, 0.30};
-inline constexpr Setpoint kProcessor{"PROCESSOR", 0.30, 0.026, -19.30, 0.25};
-/** Barge: elevator near vertical and fully up, rollers 55 deg up to fling the algae over the net.
- */
-inline constexpr Setpoint kBarge{"BARGE", 88.0, 0.80, -33.0, 0.0};
+// Algae: the ball's centre on the seat between the two flex-wheel rows (arm::AlgaeCenter), the
+// mouth (arm::AlgaeMouthAngle) pointing at it, so the robot drives the wheels onto the ball and
+// they pull it in. Solved with the CAD end effector's outline clear of the carpet and the ball clear
+// of the elevator tubes.
+/** Low reef algae: mouth level, ball 0.32 m beyond the bumper. */
+inline constexpr Setpoint kAlgaeLow{"ALGAE_LOW", 55.05, 0.002, -133.37, 0.32};
+/** High reef algae: mouth level, bumpers 8 cm off the reef (room to press the wheels in). */
+inline constexpr Setpoint kAlgaeHigh{"ALGAE_HIGH", 80.36, 0.219, -158.19, 0.08};
+/** Algae on the carpet: end effector hanging down, mouth forward 11 deg down at the ball's
+ * equator, 0.33 m beyond the bumper. The robot drives onto the ball. */
+inline constexpr Setpoint kAlgaeGround{"ALGAE_GROUND", 0.81, 0.007, -89.64, 0.0};
+/** Processor: mouth level with the ball's centre at the opening's mid-height (the opening starts
+ * 7 in off the carpet, so a ball on the carpet can't go in), 8 cm short of the wall; the wheels
+ * push it through. */
+inline constexpr Setpoint kProcessor{"PROCESSOR", 11.02, 0.003, -88.85, 0.82};
+/** Barge: elevator just past vertical and fully up, mouth 55 deg up to fling the algae over the
+ * net. */
+inline constexpr Setpoint kBarge{"BARGE", 98.56, 0.791, -121.39, 0.0};
 
 /**
  * Elevator extension below which the pivot may swing (m): long pivot moves happen with the
@@ -84,6 +93,11 @@ inline constexpr double kSafeExtensionM = 0.12;
 /** The pivot is "near" its goal inside this band (deg), and stops being near outside the wider one
  * (hysteresis, so the sequencer does not flicker at the edge). */
 inline constexpr double kPivotNearDeg = 6.0;
+/** The wrist waits here (in line with the elevator, as in the CAD) while the pivot swings, unless
+ * its goal angle is clear the whole way (Superstructure::SwingWristAngle). */
+inline constexpr double kWristTravelDeg = 0.0;
+/** Clearance the end effector keeps from the carpet and bumpers while the arm moves (m). */
+inline constexpr double kSwingClearanceM = 0.02;
 inline constexpr double kPivotFarDeg = 10.0;
 
 }  // namespace arm_setpoints

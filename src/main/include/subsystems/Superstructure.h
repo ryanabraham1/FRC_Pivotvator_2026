@@ -108,6 +108,14 @@ class Superstructure {
   static double PivotFeedforward(const arm::ArmState& state);
   static double ElevatorFeedforward(const arm::ArmState& state);
   static double WristFeedforward(const arm::ArmState& state);
+  /**
+   * Wrist angle (rad) to hold while the pivot swings from {@code now} to {@code goal} with the
+   * elevator at {@code extension}: the goal angle if the end effector (and a held algae) stays
+   * clear of the carpet and bumpers turning there and swinging with it, else in line with the
+   * elevator (the CAD stow angle), turning once the pivot has arrived.
+   */
+  static double SwingWristAngle(const arm::ArmState& now, const arm::ArmState& goal,
+                                double extension, bool holdingAlgae);
 
  private:
   void UpdateGoalMachine(bool enabled);
