@@ -10,8 +10,9 @@ The elevator's stages reuse part names (the same WCP belt-in-tube block, hardsto
 fixed rails, stage 1 and the carriage), so a name regex cannot tell them apart. This appends
 " [FIXED]", " [STAGE1]", " [CARRIAGE]" or " [EE]" to each mesh node's name, using the same rules
 as the arm's mass model (src/main/include/subsystems/arm/ArmKinematics.h):
-  - 03. Wrist Assembly: the wrist Kraken X44, its belt and pulleys, the cycloidal housings and their
-    plates ride on the carriage; everything else (rollers, motors, plates) is the end effector.
+  - 03. Wrist Assembly: the wrist Kraken X44, its belt and pulleys and the cycloidal housings ride on
+    the carriage; everything else (rollers, motors, all plates including the two cycloidal plates
+    0301/0351) turns with the wrist as the end effector.
   - Assembly 1 <1> (the elevator): carriage tube, cable chain and the clamped belt are the carriage;
     "Stage 1" parts are stage 1; blocks, hardstops and idlers go by their distance from the centre
     line (|x| < 0.03 m carriage, < 0.06 m stage 1, else the fixed rails); the rest is the fixed stage.
@@ -61,7 +62,7 @@ def local(n):
     return m
 
 
-WRIST_ON_CARRIAGE = re.compile(r"12t Aluminum Pulley|60T 5M|36t Aluminum Pulley|Cycloidal|0301_|0351_|Hex Adapter|15T Spline")
+WRIST_ON_CARRIAGE = re.compile(r"12t Aluminum Pulley|60T 5M|36t Aluminum Pulley|Cycloidal Housing|Cycloidal Bore|Hex Adapter|15T Spline")
 CARRIAGE = re.compile(r"Carriage Tube|FR Upper Igus|FR Igus|FR Lower Igus|Belt HTD5")
 BY_POSITION = re.compile(r"WCP-2113|Needle Bearing|Belt Idler Pulley|Elevator Hardstop|Belt-in-Tube")
 

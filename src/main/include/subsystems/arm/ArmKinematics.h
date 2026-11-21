@@ -77,6 +77,7 @@ inline constexpr double kAlgaeCenterUpM = 0.30;
  *  - fixed stage (rails, gearbox, 2 Kraken X60, 64t pivot sprockets): rotates with the pivot only.
  *  - stage 1: moves with the stage-1 travel.
  *  - carriage (tube, wrist Kraken X44, belt, cycloidal housings): moves with the extension.
+ *    The two cycloidal plates (0301, 0351) turn with the wrist, so they count in the end effector.
  *  - end effector (3 rollers, 2 X44 + 1 X60, plates): turns with the wrist; its CoM is given from
  *    the wrist axis in the end-effector frame.
  */
@@ -86,12 +87,12 @@ inline constexpr double kFixedStageBelowM = 0.112;
 inline constexpr double kStage1MassKg = 1.18;
 inline constexpr double kStage1AlongM = 0.290;
 inline constexpr double kStage1BelowM = 0.144;
-inline constexpr double kCarriageMassKg = 2.39;
-inline constexpr double kCarriageAlongM = 0.456;
+inline constexpr double kCarriageMassKg = 2.31;
+inline constexpr double kCarriageAlongM = 0.447;
 inline constexpr double kCarriageBelowM = 0.122;
-inline constexpr double kEndEffectorMassKg = 4.55;
+inline constexpr double kEndEffectorMassKg = 4.63;
 inline constexpr double kEndEffectorComAlongM = 0.043;
-inline constexpr double kEndEffectorComUpM = 0.133;
+inline constexpr double kEndEffectorComUpM = 0.1325;
 /** End effector's own inertia about its CoM (plates and rollers, ~0.3 m x 0.3 m box). */
 inline constexpr double kEndEffectorOwnInertia = 0.06;
 inline constexpr double kGravity = 9.80665;
