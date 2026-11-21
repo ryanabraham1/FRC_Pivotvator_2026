@@ -46,6 +46,7 @@ inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
 // Roller voltages [V].
 inline constexpr double kCoralStationIntakeVolts = 7.0;
+inline constexpr double kCoralGroundIntakeVolts = 9.0;
 inline constexpr double kCoralHoldVolts = 1.0;
 inline constexpr double kCoralScoreVolts = -6.0;
 inline constexpr double kCoralL1ScoreVolts = -3.0;

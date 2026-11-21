@@ -37,7 +37,8 @@ double Distance(reefscape::Point3 a, reefscape::Point3 b) {
 }  // namespace
 
 TEST(ArmKinematicsTest, SolveInvertsForwardKinematics) {
-  for (const auto& s : {sp::kL2, sp::kL3, sp::kL4, sp::kStation, sp::kAlgaeHigh}) {
+  for (const auto& s :
+       {sp::kL2, sp::kL3, sp::kL4, sp::kStation, sp::kGroundCoral, sp::kAlgaeHigh}) {
     const arm::ArmState a = s.State();
     const arm::Point tip = arm::CoralTip(a);
     const auto solved =
@@ -80,9 +81,9 @@ TEST(ArmKinematicsTest, GravityPullsTheArmDownAndTheFeedforwardsHoldIt) {
 }
 
 TEST(ArmSetpointTest, EverySetpointIsInsideTheJointLimits) {
-  for (const auto& s :
-       {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kStation, sp::kAlgaeLow,
-        sp::kAlgaeHigh, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
+  for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kL2Back,
+                        sp::kL3Back, sp::kL4Back, sp::kStation, sp::kGroundCoral, sp::kAlgaeLow,
+                        sp::kAlgaeHigh, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
     EXPECT_GE(s.pivotDeg / 360.0, pivot::kMinRotations) << s.name;
     EXPECT_LE(s.pivotDeg / 360.0, pivot::kMaxRotations) << s.name;
     EXPECT_GE(s.extensionM, elevator::kMinMeters) << s.name;
@@ -97,12 +98,19 @@ TEST(ArmSetpointTest, BranchPosesPutTheCoralOnEveryBranch) {
     for (int face = 0; face < 6; face++) {
       for (bool left : {true, false}) {
         for (int level = 2; level <= 4; level++) {
-          const auto& s = level == 2 ? sp::kL2 : level == 3 ? sp::kL3 : sp::kL4;
-          const auto robot = scoring_targets::BranchPose(face, left, s.standoffM, red);
-          const auto tip = ToField(robot, arm::CoralTip(s.State()));
-          const auto branch = reefscape::BranchTip(red, face, left, level);
-          EXPECT_LT(Distance(tip, branch), 0.06)
-              << "face " << face << " left " << left << " L" << level << " red " << red;
+          for (bool back : {false, true}) {
+            const auto& s = back ? (level == 2   ? sp::kL2Back
+                                    : level == 3 ? sp::kL3Back
+                                                 : sp::kL4Back)
+                                 : (level == 2   ? sp::kL2
+                                    : level == 3 ? sp::kL3
+                                                 : sp::kL4);
+            const auto robot = scoring_targets::BranchPose(face, left, s.standoffM, red, back);
+            const auto tip = ToField(robot, arm::CoralTip(s.State()));
+            const auto branch = reefscape::BranchTip(red, face, left, level);
+            EXPECT_LT(Distance(tip, branch), 0.06) << "face " << face << " left " << left << " L"
+                                                   << level << " red " << red << " back " << back;
+          }
         }
       }
     }

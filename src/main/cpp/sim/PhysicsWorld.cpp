@@ -152,7 +152,7 @@ PhysicsWorld::PhysicsWorld()
                   arm::PivotLoad(stow).mass,
                   0.5,
                   -0.005,
-                  105.0 * arm::kDeg,
+                  150.0 * arm::kDeg,
                   0,
                   stow.pivot,
                   mech::kPivotViscous,
@@ -171,8 +171,8 @@ PhysicsWorld::PhysicsWorld()
                   wrist::kGearRatio,
                   arm::kEndEffectorMassKg,
                   arm::EndEffectorComRadius(),
-                  -140.0 * arm::kDeg,
-                  110.0 * arm::kDeg,
+                  -185.0 * arm::kDeg,
+                  180.0 * arm::kDeg,
                   0,
                   stow.wrist,
                   mech::kWristViscous,
@@ -625,6 +625,19 @@ void PhysicsWorld::StepCoral(double dt) {
         }
       }
       m_stationTimer = atChute ? m_stationTimer + dt : 0;
+      // A coral lying on the carpet where the wheel stacks are, lined up with them.
+      const Vec3 seat = HeldCoralCenter();
+      const Vec3 d = CoralDirectionWorld();
+      if (seat[2] < 0.15 && std::abs(d[2]) < 0.3) {
+        for (auto it = m_groundCoral.begin(); it != m_groundCoral.end(); ++it) {
+          if (std::hypot(seat[0] - it->x, seat[1] - it->y) <= sc::coral::kGroundCaptureM) {
+            m_groundCoral.erase(it);
+            m_coral = {Held::kEntering, 0.08};
+            m_metrics.intaked++;
+            return;
+          }
+        }
+      }
       if (m_stationTimer >= sc::coral::kStationLoadSeconds * m_perturbation.stationDelayScale) {
         m_coral = {Held::kEntering, sc::coral::kTravelM};
         m_metrics.intaked++;

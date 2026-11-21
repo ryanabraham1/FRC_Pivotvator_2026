@@ -40,9 +40,12 @@ inline constexpr bool kUseFOC = false;
 inline constexpr int kFlashConfigRetries = 5;
 inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
-/** Travel limits [mechanism rotations]: the stowed hardstop, and past vertical. */
+/**
+ * Travel limits [mechanism rotations]: the stowed hardstop, and over the top to 145 deg for the
+ * back-side reef levels (no rear hardstop in the CAD: check on the robot).
+ */
 inline constexpr double kMinRotations = -0.004;
-inline constexpr double kMaxRotations = 100.0 / 360.0;
+inline constexpr double kMaxRotations = 145.0 / 360.0;
 /** In position within this much [rotations] (1.5 deg). */
 inline constexpr double kToleranceRotations = 1.5 / 360.0;
 /**

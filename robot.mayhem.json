@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 3,
+  "revision": 4,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -1886,6 +1886,12 @@
             "source": "src/main/cpp/subsystems/Superstructure.cpp"
           },
           {
+            "id": "INTAKE_GROUND",
+            "name": "Ground coral",
+            "description": "Rollers pointing down at the carpet (hold left bumper).",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
             "id": "PREP_L1",
             "name": "L1",
             "description": "Coral over the trough.",
@@ -1958,6 +1964,24 @@
             "category": "operator",
             "event": true,
             "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/stationReleased"
+          },
+          {
+            "key": "groundPressed",
+            "name": "Left bumper pressed (ground coral intake)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/groundPressed"
+          },
+          {
+            "key": "groundReleased",
+            "name": "Left bumper released",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/groundReleased"
           },
           {
             "key": "l1Pressed",
@@ -2051,7 +2075,7 @@
           },
           {
             "key": "autoRequest",
-            "name": "Auto asks for a goal (STATION, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
+            "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
             "type": "string",
             "initial": "",
             "category": "auto",
@@ -2199,6 +2223,46 @@
             "name": "Station intake"
           },
           {
+            "id": "any-to-INTAKE_GROUND",
+            "from": "*",
+            "to": "INTAKE_GROUND",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "groundPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "GROUND"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Ground intake"
+          },
+          {
             "id": "INTAKE_STATION-to-STOW",
             "from": "INTAKE_STATION",
             "to": "STOW",
@@ -2214,6 +2278,29 @@
                 {
                   "kind": "signal",
                   "key": "stationReleased",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Got a coral, or released"
+          },
+          {
+            "id": "INTAKE_GROUND-to-STOW",
+            "from": "INTAKE_GROUND",
+            "to": "STOW",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "groundReleased",
                   "op": "eq",
                   "value": true
                 }
@@ -2578,6 +2665,7 @@
               "STOW",
               "STOW_ALGAE",
               "INTAKE_STATION",
+              "INTAKE_GROUND",
               "INTAKE_ALGAE_LOW",
               "INTAKE_ALGAE_HIGH",
               "INTAKE_ALGAE_GROUND"
@@ -2861,6 +2949,10 @@
               {
                 "machine": "Superstructure",
                 "key": "stationPressed"
+              },
+              {
+                "machine": "Superstructure",
+                "key": "groundPressed"
               }
             ]
           },

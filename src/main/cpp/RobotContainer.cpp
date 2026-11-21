@@ -247,6 +247,8 @@ void RobotContainer::UpdateDriverButtons() {
   }
   m_superstructure.SetOperatorInputs({.stationPressed = m_leftTrigger.Rose(),
                                       .stationReleased = m_leftTrigger.Fell(),
+                                      .groundPressed = m_leftBumper.Rose(),
+                                      .groundReleased = m_leftBumper.Fell(),
                                       .l1Pressed = m_a.Rose(),
                                       .l2Pressed = m_b.Rose(),
                                       .l3Pressed = m_x.Rose(),
@@ -283,9 +285,27 @@ void RobotContainer::UpdateAutonomous() {
   }
 }
 
+void RobotContainer::UpdateScoringSide() {
+  // Picked when a reef level is chosen, from which end of the robot faces the reef, then kept
+  // for that level (so the arm never flips while lining up). Autos score over the front.
+  using Goal = Superstructure::Goal;
+  const Goal goal = m_superstructure.GetGoal();
+  const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3 || goal == Goal::PREP_L4;
+  if (level && goal != m_sideChosenFor) {
+    m_superstructure.SetBackSide(
+        !IsAutoRunning() &&
+        scoring_targets::ReefIsBehind(m_drivetrain.State().Pose, suite_autos::IsRed()));
+  }
+  if (!level) {
+    m_superstructure.SetBackSide(false);
+  }
+  m_sideChosenFor = level ? goal : Goal::STOW;
+}
+
 void RobotContainer::UpdateAlignTarget() {
   const auto target = scoring_targets::For(m_superstructure.GetGoal(), m_superstructure.HasCoral(),
-                                           m_drivetrain.State().Pose, suite_autos::IsRed());
+                                           m_drivetrain.State().Pose, suite_autos::IsRed(),
+                                           m_superstructure.BackSide());
   if (target) {
     m_alignTarget = target->pose;
     m_alignTargetNameLog.Set(target->name);
@@ -357,6 +377,7 @@ void RobotContainer::Periodic() {
                      : m_driveMode == DriveMode::kAlign ? "Align"
                                                         : "Normal");
   m_superstructure.Periodic();
+  UpdateScoringSide();
 
   m_field2d.SetRobotPose(m_drivetrain.State().Pose);
   if (IsSim()) {

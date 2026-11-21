@@ -27,7 +27,7 @@ inline constexpr double kContactGapM = 0.02;
 inline constexpr double kBumperHalfM = 0.813 / 2;
 
 /** Branch {@code left} (the robot's left when facing the face) of {@code face} (0..5, AB..KL). */
-frc::Pose2d BranchPose(int face, bool left, double standoff, bool red);
+frc::Pose2d BranchPose(int face, bool left, double standoff, bool red, bool back = false);
 /** Facing the centre of {@code face}. */
 frc::Pose2d FacePose(int face, double standoff, bool red);
 frc::Pose2d StationPose(bool leftStation, double standoff, bool red);
@@ -41,6 +41,8 @@ struct Target {
 };
 /** The target for {@code goal}, nearest to {@code robot}; empty when the goal has none. */
 std::optional<Target> For(Superstructure::Goal goal, bool hasCoral, const frc::Pose2d& robot,
-                          bool red);
+                          bool red, bool back = false);
+/** True when the robot's back points more toward this alliance's reef than its front. */
+bool ReefIsBehind(const frc::Pose2d& robot, bool red);
 
 }  // namespace scoring_targets

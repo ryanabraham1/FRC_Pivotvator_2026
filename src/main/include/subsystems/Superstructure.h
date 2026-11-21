@@ -44,6 +44,7 @@ class Superstructure {
   /** The driver's buttons this loop: presses/releases are edges, helds are levels. */
   struct OperatorInputs {
     bool stationPressed = false, stationReleased = false;  // left trigger
+    bool groundPressed = false, groundReleased = false;    // left bumper
     bool l1Pressed = false, l2Pressed = false, l3Pressed = false, l4Pressed = false;  // A B X Y
     bool algaeHighPressed = false, algaeLowPressed = false;  // D-pad up / down
     bool algaeGroundPressed = false;                         // D-pad left
@@ -77,8 +78,14 @@ class Superstructure {
   std::string_view GoalName() const { return m_goalMachine.StateName(); }
   std::string_view ArmPhaseName() const { return m_armMachine.StateName(); }
   std::string_view RollersName() const { return m_rollerMachine.StateName(); }
-  static const arm_setpoints::Setpoint& SetpointFor(Goal goal);
-  const arm_setpoints::Setpoint& CurrentSetpoint() const { return SetpointFor(GetGoal()); }
+  /** {@code back}: the L2-L4 pose over the back of the robot. */
+  static const arm_setpoints::Setpoint& SetpointFor(Goal goal, bool back = false);
+  const arm_setpoints::Setpoint& CurrentSetpoint() const {
+    return SetpointFor(GetGoal(), m_backSide);
+  }
+  /** Score L2-L4 over the back (the robot's back to the reef) or the front. */
+  void SetBackSide(bool back) { m_backSide = back; }
+  bool BackSide() const { return m_backSide; }
 
   bool HasCoral() const;
   bool HasAlgae() const;
@@ -124,6 +131,7 @@ class Superstructure {
   int m_scored = 0;
   bool m_pivotNear = false;
   bool m_everEnabled = false;
+  bool m_backSide = false;
   double m_retractHoldPivot = 0;  // rotations: where the pivot waits while the elevator comes in
 
   MayhemObserver m_goalObserver{"Superstructure"}, m_armObserver{"ArmSequence"},

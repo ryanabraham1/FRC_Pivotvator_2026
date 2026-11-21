@@ -33,7 +33,7 @@
  *
  * Driver (Xbox, port 0):
  *   left stick / right stick X   drive (field-centric) / turn
- *   left trigger (hold)          coral station intake
+ *   left trigger (hold)          coral station intake          left bumper (hold)  ground coral
  *   A / B / X / Y                L1 / L2 / L3 / L4              right trigger (hold) score
  *   D-pad up / down / left       high / low reef algae, ground algae
  *   D-pad right                  processor                      left stick click    barge
@@ -89,6 +89,7 @@ class RobotContainer {
   void UpdateAutonomous();
   void UpdateDrive();
   void UpdateAlignTarget();
+  void UpdateScoringSide();
   void UpdateAutoPreview();
   /** Field-centric driver request, scaled to the arm-height speed limit and slew limited. */
   ctre::phoenix6::swerve::requests::FieldCentric& DriveRequest();
@@ -114,6 +115,7 @@ class RobotContainer {
   std::optional<frc::Pose2d> m_autoStartPose;
   bool m_autoAtStart = false;
   std::optional<frc::Pose2d> m_alignTarget;
+  Superstructure::Goal m_sideChosenFor = Superstructure::Goal::STOW;
   logging::Output<double> m_autoStartDistanceLog{"Auto/StartPoseErrorMeters"};
   logging::Output<double> m_autoStartHeadingLog{"Auto/StartPoseErrorDegrees"};
   logging::Output<bool> m_autoAtStartLog{"Auto/AtStartPose"};

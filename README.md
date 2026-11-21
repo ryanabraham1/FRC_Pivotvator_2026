@@ -49,6 +49,7 @@ load it puts on the chassis (tipping).
 | D-pad up / down / left | High reef algae / low reef algae / ground algae |
 | D-pad right | Processor |
 | Left stick click | Barge |
+| Left bumper (hold) | Ground coral intake (coral lying in front, pointing at the robot) |
 | Right stick click (hold) | Eject everything |
 | Back | Stow |
 | Start | Reset field-centric heading |

@@ -32,7 +32,7 @@ double Distance(const frc::Pose2d& a, const frc::Pose2d& b) {
 }
 }  // namespace
 
-frc::Pose2d BranchPose(int face, bool left, double standoff, bool red) {
+frc::Pose2d BranchPose(int face, bool left, double standoff, bool red, bool back) {
   const double psi = fc::reef::FaceNormal(face, false);
   const double d = fc::reef::kFaceApothem + kBumperHalfM + kContactGapM + standoff;
   const double side = left ? 1.0 : -1.0;
@@ -41,7 +41,14 @@ frc::Pose2d BranchPose(int face, bool left, double standoff, bool red) {
       fc::reef::kCenterX + d * std::cos(psi) + side * fc::reef::kBranchHalfSpacing * std::sin(psi);
   const double y =
       fc::reef::kCenterY + d * std::sin(psi) - side * fc::reef::kBranchHalfSpacing * std::cos(psi);
-  return ForAlliance(Make(x, y, psi + std::numbers::pi), red);
+  // Back side: same spot, the robot's back to the reef.
+  return ForAlliance(Make(x, y, back ? psi : psi + std::numbers::pi), red);
+}
+
+bool ReefIsBehind(const frc::Pose2d& robot, bool red) {
+  const frc::Translation2d toReef =
+      (fc::reef::Center(red) - robot.Translation()).RotateBy(-robot.Rotation());
+  return toReef.X().value() < 0;
 }
 
 frc::Pose2d FacePose(int face, double standoff, bool red) {
@@ -87,13 +94,13 @@ frc::Pose2d BargePose(const frc::Pose2d& robot, bool red) {
   return ForAlliance(Make(fc::barge::kNetX - kBackFromNet, y, 0.0), red);
 }
 
-std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bool red) {
+std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bool red, bool back) {
   const auto nearestBranch = [&](const sp::Setpoint& level) {
     Target best{robot, ""};
     double bestDistance = std::numeric_limits<double>::infinity();
     for (int face = 0; face < fc::reef::kFaces; face++) {
       for (bool left : {true, false}) {
-        const frc::Pose2d p = BranchPose(face, left, level.standoffM, red);
+        const frc::Pose2d p = BranchPose(face, left, level.standoffM, red, back);
         const double d = Distance(p, robot);
         if (d < bestDistance) {
           bestDistance = d;
@@ -122,7 +129,7 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
     case Goal::PREP_L2:
     case Goal::PREP_L3:
     case Goal::PREP_L4:
-      return nearestBranch(Superstructure::SetpointFor(goal));
+      return nearestBranch(Superstructure::SetpointFor(goal, back));
     case Goal::STOW:
       // Holding a coral with no level picked yet: line up for L4.
       if (hasCoral) {

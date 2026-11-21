@@ -169,6 +169,20 @@ TEST(SuperstructureTest, ReleasingTheTriggerCancelsTheStationIntake) {
   EXPECT_FALSE(r.ss().HasCoral());
 }
 
+TEST(SuperstructureTest, GroundIntakePicksUpACoral) {
+  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
+  r.h.Tap(&PressY);
+  r.StepUntilAtGoal(3);
+  r.Score();
+  sim::PhysicsWorld::Get().PlaceCoral(3.0, 6.6);
+  r.Teleport(frc::Pose2d{2.20_m, 6.6_m, frc::Rotation2d{}});
+  r.h.Driver().SetLeftBumperButton(true);
+  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasCoral(); }, 100));
+  r.h.Driver().SetLeftBumperButton(false);
+  r.h.Step(2);
+  EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
+}
+
 TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
   FieldRobot r{scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM, false)};  // GH: low algae
   r.h.Tap(&PovDown);
@@ -271,4 +285,24 @@ TEST(SuperstructureTest, HoldingTheAlignButtonAfterAPickupDoesNotDriveOff) {
   EXPECT_LT(
       sim::PhysicsWorld::Get().TruePose().Translation().Distance(expected.Translation()).value(),
       0.1);
+}
+
+TEST(SuperstructureTest, ScoresL2ToL4OverTheBack) {
+  struct Case {
+    void (*button)(XSim&, bool);
+    const sp::Setpoint* setpoint;
+    int level;
+  };
+  for (const Case& c : {Case{&PressB, &sp::kL2Back, 2}, Case{&PressX, &sp::kL3Back, 3},
+                        Case{&PressY, &sp::kL4Back, 4}}) {
+    // The robot's back to the GH face: the level button picks the back-side pose.
+    FieldRobot r{scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false, true)};
+    r.h.Tap(c.button);
+    EXPECT_TRUE(r.ss().BackSide()) << "L" << c.level;
+    ASSERT_TRUE(r.StepUntilAtGoal(3.5)) << "L" << c.level;
+    r.Score();
+    r.h.Step(20);
+    EXPECT_EQ(r.metrics().coralScored[c.level - 1], 1) << "L" << c.level;
+    EXPECT_FALSE(r.metrics().tippedOver);
+  }
 }

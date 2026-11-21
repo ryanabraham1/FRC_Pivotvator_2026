@@ -47,8 +47,21 @@ inline constexpr Setpoint kL3{"L3", 60.44, 0.263, -5.44, 0.0};
 /** L4: coral 50 deg down, its end 1.5 cm over the post (elevator 8 mm from its soft limit). */
 inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
 
+/**
+ * The same levels over the back of the robot: the pivot past vertical, the robot's back bumper to
+ * the reef. The pivot sits at the back of the frame, so these reach farther: L4 drops the coral
+ * straight down onto the post.
+ */
+inline constexpr Setpoint kL2Back{"L2_BACK", 140.07, 0.029, 164.93, 0.20};
+inline constexpr Setpoint kL3Back{"L3_BACK", 114.36, 0.298, -169.36, 0.0};
+inline constexpr Setpoint kL4Back{"L4_BACK", 109.3, 0.801, -109.3, 0.0};
+
 /** Coral station: the open end pointing 50 deg up at the chute, 0.10 m off the station face. */
 inline constexpr Setpoint kStation{"STATION", 43.39, 0.177, 96.61, 0.10};
+/** Coral on the carpet: elevator flat and 0.15 m out, end effector hanging straight down, so a
+ * coral lying in front of the robot (0.80 m ahead of its centre, pointing at it) passes between
+ * the wheel stacks 7 cm off the carpet. */
+inline constexpr Setpoint kGroundCoral{"GROUND_CORAL", 0.3, 0.15, -90.3, 0.0};
 
 // Algae: centre of the ball.
 inline constexpr Setpoint kAlgaeLow{"ALGAE_LOW", 27.15, 0.026, 1.85, 0.12};
