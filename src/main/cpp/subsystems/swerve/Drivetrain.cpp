@@ -160,8 +160,11 @@ bool Drivetrain::DriveToPose(const frc::Pose2d& target, double maxSpeed, double 
   const double ex = target.X().value() - pose.X().value();
   const double ey = target.Y().value() - pose.Y().value();
   const double distance = std::hypot(ex, ey);
-  // Proportional on distance, capped, straight at the target (no overshoot sideways).
-  const double speed = std::min(maxSpeed, swerve_constants::align::kTranslationKP * distance);
+  // Proportional on distance, capped, and never faster than the robot can stop in the distance
+  // left (so it arrives without bumping what it lines up on); straight at the target.
+  const double speed =
+      std::min({maxSpeed, swerve_constants::align::kTranslationKP * distance,
+                std::sqrt(2 * swerve_constants::align::kBrakeAccel * distance)});
   const double vx = distance > 1e-6 ? speed * ex / distance : 0.0;
   const double vy = distance > 1e-6 ? speed * ey / distance : 0.0;
   const double headingError =
