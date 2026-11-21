@@ -103,6 +103,8 @@ bool Superstructure::IsAlgaeScorePose() const {
   return g == Goal::PREP_PROCESSOR || g == Goal::PREP_BARGE;
 }
 
+bool Superstructure::CoralSeen() const { return m_endEffector.CoralSeen(); }
+
 bool Superstructure::ReadyToScore() const {
   return AtGoal() && ((IsCoralScorePose() && HasCoral()) || (IsAlgaeScorePose() && HasAlgae()));
 }

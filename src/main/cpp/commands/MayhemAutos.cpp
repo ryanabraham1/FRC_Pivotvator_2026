@@ -85,6 +85,26 @@ class SuiteRoutine final : public AutoRoutine {
                },
                [this](bool) { ss_.SetAutoScore(false); }})
         .Bind("superstructure.stow", mayhem::Instant([this] { ss_.Request("STOW"); }))
+        // An intake pose reached: done once the coral is in, or once the arm has been there a
+        // moment with nothing coming in (the auto then drives onto it, or moves on).
+        .Bind("superstructure.waitIntake",
+              {[this] { intakeWaitStart_ = -1; },
+               [this] {
+                 const double now = frc::Timer::GetFPGATimestamp().value();
+                 if (ss_.HasCoral()) {
+                   return mayhem::ActionStatus::Succeeded;
+                 }
+                 if (!ss_.AtGoal() || ss_.CoralSeen()) {
+                   intakeWaitStart_ = -1;
+                   return mayhem::ActionStatus::Running;
+                 }
+                 if (intakeWaitStart_ < 0) {
+                   intakeWaitStart_ = now;
+                 }
+                 return now - intakeWaitStart_ > 0.15 ? mayhem::ActionStatus::Succeeded
+                                                      : mayhem::ActionStatus::Running;
+               },
+               [](bool) {}})
         // Hold still until the arm has reached its goal (before driving in to a reef algae).
         .Bind("superstructure.waitArm",
               {[] {},
@@ -217,6 +237,7 @@ class SuiteRoutine final : public AutoRoutine {
   MayhemObserver observer_{"Autonomous"};  // before the runner, which reports to it
   mayhem::AutoRunner runner_{routine_.View()};
   int scoredAtStart_ = 0;
+  double intakeWaitStart_ = -1;
   bool failureHandled_ = false;
   frc::Alert unboundAlert_{"", frc::Alert::AlertType::kError};
   logging::Output<std::string> statusLog_{"Mayhem/Auto/Status"}, nameLog_{"Mayhem/Auto/Name"};

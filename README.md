@@ -119,11 +119,23 @@ worst-case moves are 12.5% faster than before with every wheel down.
 | --- | --- | --- |
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
-| ABBA 3 Coral | 2910's 2025 "ABBA" plan with our arm: preload on A L4 over the back, then the middle staged coral to B L4, the right one to B L3 (knocking AB's high algae off, as 2910's L3s did), one drive straight to each scoring pose, the arm triggered at the start of the leg, no stopping at the staged coral (~13.5 s with the anti-tip limits) | 23 |
-| Staged 3 Coral L4 | Preload on IJ, then the two staged coral nearest the left side (pushed over and taken with the ground intake) onto K and L, all L4 (~12.7 s) | 24 |
+| ABBA 3 Coral | 2910's 2025 "ABBA" plan with our arm: preload on A L4 over the back, then the middle staged coral to B L4, the right one to B L3 (knocking AB's high algae off, as 2910's L3s did), one drive straight to each scoring pose with the arm rising on the way (last coral at ~14.6 s) | 23 |
+| Staged 2 Coral L4 | Preload on IJ, then the staged coral nearest the left side onto K, L4 (a third doesn't fit in 15 s) | 17 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
-| Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (done at ~14.5 s) | 24 |
-| Right 3 Coral L4 | The same on the processor side (EF, CD ×2) | 24 |
+| Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (last coral at ~14.5-14.8 s) | 24 |
+| Right 3 Coral L4 | The same on the processor side (EF, CD ×2; last coral at ~14.6-15.0 s, tight) | 24 |
+
+**Staged coral pickup** (physical coral): the robot lines up on the staged coral with the arm
+stowed, so the stowed end effector's tip (out past the bumper, 0.16-0.34 m up) is the knocker.
+It drives 0.25 m into the coral, which tips over away from the robot, lying lined up with it.
+Then the end effector comes down onto it at the ground pose and the wheels take it. If they
+haven't got it once the arm is down, the robot drives 0.14 m onto it, in through the far end.
+Driving through with the end effector already down failed about half the time in the sim: a low
+hit slides the coral along standing, or catches it on a wheel stack.
+
+**Station pickup**: the human player's coral is dropped once the robot is all but stopped at the
+station (< 0.2 m/s), and it falls into the end effector physically. So the station approach is
+tuned not to overshoot (acceleration 4 m/s^2, gain 2.2), and the station spot sits 0.42 m off.
 
 Placing a fourth coral in 15 s is out of reach for now: the arm is the bottleneck, about 3.3 s of
 every cycle (back L4 to the ground pose 2.0 s: elevator in, ~100 deg pivot swing; back up 1.3 s).

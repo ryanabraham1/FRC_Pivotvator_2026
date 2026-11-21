@@ -427,10 +427,11 @@ void RobotContainer::Periodic() {
     facing.algaeHeight = reef::kHighAlgae[face] ? reef::kHighAlgaeHeight : reef::kLowAlgaeHeight;
     m_superstructure.SetReefContext(gap, facing);
     const auto free = m_superstructure.ReefFreeGap();
-    // Near the reef the bumpers stay off it too (scoring poses stand kContactGapM off).
+    // Near the reef the bumpers stay off it too: scoring poses stand kContactGapM (2 cm) off, and
+    // the drive may not come closer than 1.2 cm.
     const bool near = gap < 1.0;
     m_drivetrain.SetReefKeepOut({near, std::cos(n), std::sin(n), gap,
-                                 near ? std::max(free.lo, 0.0) : free.lo, free.hi});
+                                 near ? std::max(free.lo, 0.012) : free.lo, free.hi});
     m_reefFreeLoLog.Set(std::max(free.lo, -1.0));
     m_reefFreeHiLog.Set(std::min(free.hi, 5.0));
   }

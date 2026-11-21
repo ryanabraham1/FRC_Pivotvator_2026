@@ -124,6 +124,8 @@ class Superstructure {
   bool AutoBackSide() const { return m_autoBackSide; }
 
   bool HasCoral() const;
+  /** A coral CANrange sees a coral (one coming in, or held). */
+  bool CoralSeen() const;
   bool HasAlgae() const;
   /** The arm is holding the goal pose. */
   bool AtGoal() const { return m_armMachine.Is(ArmPhase::HOLDING); }

@@ -38,7 +38,7 @@ constexpr Expected kExpected[] = {
     {"Center L4 + 2 Barge", 15, 1, 2},
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
-    {"Staged 3 Coral L4", 24, 3, 0},
+    {"Staged 2 Coral L4", 17, 2, 0},
     {"ABBA 3 Coral", 23, 2, 0, true},
 };
 
@@ -162,4 +162,51 @@ TEST(AutoPreviewTest, ShowsTheSelectedRoutineForEachAlliance) {
     // Blue starts near x = 7.2 facing the reef; red is the same, rotated about the field centre.
     EXPECT_NEAR(start->X().value(), red ? 17.548 - 7.2 : 7.2, 0.01);
   }
+}
+
+// Robustness: every auto under small, deterministic perturbations (start pose, mass, carpet
+// friction, the human player's timing). Prints each run; run with --gtest_also_run_disabled_tests.
+TEST(AutoRobustnessTest, DISABLED_EveryAutoUnderPerturbations) {
+  const char* only = std::getenv("ROBUST_ONLY");  // a substring of the auto's name
+  for (const auto& e : kExpected) {
+    if (only && std::string(e.name).find(only) == std::string::npos) {
+      continue;
+    }
+    for (bool red : {false, true}) {
+      int ok = 0;
+      constexpr int kRuns = 6;
+      for (int i = 0; i < kRuns; i++) {
+        sim::Perturbation p;
+        const double s = (i % 2 ? 1 : -1);
+        p.startX = 0.04 * s * ((i / 2) % 2 ? 1 : 0.5);
+        p.startY = 0.03 * ((i % 3) - 1);
+        p.startYaw = 0.03 * ((i % 3) - 1) * s;
+        p.massScale = 1 + 0.05 * (((i + 1) % 3) - 1);
+        p.muScale = 1 + 0.10 * (((i + 2) % 3) - 1);
+        p.stationDelayScale = 0.8 + 0.1 * i;
+        sim::PhysicsWorld::SetNextPerturbation(p);
+        RobotHarness h{red, true};
+        h.C().GetAutoChooser().Select(e.name);
+        h.Step(5);
+        h.Autonomous();
+        h.Step(750);
+        const bool done = h.C().IsAutoCompleted();
+        h.Disable();
+        h.Step(1);
+        const auto m = sim::PhysicsWorld::Get().GetMetrics();
+        const bool good = done && m.points >= e.minPoints && m.armHits == 0 && m.armReefHits == 0 &&
+                          m.reefHits == 0 && m.maxTiltDeg < 2.0;
+        ok += good;
+        std::printf("%s %s run %d: %s, %d points, tilt %.1f\n", e.name, red ? "red" : "blue", i,
+                    good ? "ok" : "FAIL", m.points, m.maxTiltDeg);
+        if (!good) {
+          for (const auto& hit : m.hits) {
+            std::printf("    %s\n", hit.c_str());
+          }
+        }
+      }
+      std::printf("== %s %s: %d/%d\n", e.name, red ? "red" : "blue", ok, kRuns);
+    }
+  }
+  sim::PhysicsWorld::SetNextPerturbation({});
 }

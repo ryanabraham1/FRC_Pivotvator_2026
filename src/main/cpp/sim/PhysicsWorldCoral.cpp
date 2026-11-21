@@ -60,6 +60,14 @@ constexpr double kLeadInPlayM = 0.04;
 const double kIntakeAlignCos = std::cos(20.0 * kPi / 180);
 /** The wheel stacks either side of the coral path (CAD: 4 in wheels, inner edges +-0.044 m). */
 constexpr double kStackInnerM = 0.060, kStackOuterM = 0.150;
+/**
+ * What the arm can push a coral with before it gives (the wrist and pivot back-drive or hit their
+ * current limits), and the drivetrain with its bumpers (traction: about 1.2 x the robot's weight).
+ * A coral pinched against the carpet or a wall is squeezed or slips past, never thrown.
+ * ESTIMATES: measure the wrist's push at the end effector.
+ */
+constexpr double kArmMaxForceN = 200.0;
+constexpr double kBumperMaxForceN = 650.0;
 /** PVC on PVC: a coral slides down a 35 deg branch. */
 constexpr double kPipeFriction = 0.25;
 /** The coral station chute: the human player's coral comes out at this speed. */
@@ -117,6 +125,7 @@ const rc::Pipe& LevelPipe(int level) {
 void PhysicsWorld::SetupCoral() {
   mayhem::sim::CylinderParams params;
   params.robotBoxTopM = kRobotBodyTopM;
+  params.robotMaxForce = kBumperMaxForceN;
   m_coralPieces = std::make_unique<mayhem::sim::CylinderPieces>(params);
   m_coralRobot = m_coralPieces->AddRobot(m_swerve.get());
   m_openRange.Configure(mayhem::sim::FromPhoenix(end_effector::CoralRangeConfigs()));
@@ -136,6 +145,7 @@ void PhysicsWorld::SetupCoral() {
     c.width = width;
     c.position = {0, y, 0};
     c.friction = 0.5;
+    c.maxForce = kArmMaxForceN;
     return m_coralPieces->AddCollider(c);
   };
   m_coralColliders.elevator =
@@ -157,6 +167,7 @@ void PhysicsWorld::SetupCoral() {
     held.robot = m_coralRobot;
     held.robotFrame = false;
     held.radius = kRadius;
+    held.maxForce = kArmMaxForceN;
     held.enabled = false;
     m_coralColliders.held = m_coralPieces->AddCollider(held);
   }
@@ -278,25 +289,11 @@ void PhysicsWorld::UpdateCoralColliders(double dt) {
   const double eeRate = prev.valid ? (b - prev.eeAngle) / dt : 0.0;
   const Vec3 wristVelocity =
       prev.valid ? Vec3{(wrist.x - prev.wrist.x) / dt, 0, (wrist.z - prev.wrist.z) / dt} : Vec3{0, 0, 0};
-  // Robot frame (x forward, y left, z up from the floor) to the world, with the chassis' tilt.
-  const auto pose = m_swerve->Pose3();
-  const auto robotVelocity = m_swerve->FieldVelocity();
-  const vec::Quat rq = vec::FromEuler(pose.roll, pose.pitch, pose.yaw);
-  const auto rr = vec::ToMatrix(rq);
-  const Vec3 spin{0, 0, robotVelocity.omega};
+  // Placed from the robot's frame (x forward, y left, z up from the floor), turning about its y
+  // axis by minus the angle above horizontal.
   const auto place = [&](MechanismCollider& c, const Vec3& position, double angle, const Vec3& velocity,
                          double rate) {
-    // The frame turns about the robot's y axis by minus the angle above horizontal.
-    const vec::Quat q = vec::FromEuler(0, -angle, 0);
-    const Vec3 rel = vec::Mul(rr, position);
-    c.position = {pose.x + rel[0], pose.y + rel[1], pose.z + rel[2]};
-    c.orientation = {rq.w * q.w - rq.x * q.x - rq.y * q.y - rq.z * q.z,
-                     rq.w * q.x + rq.x * q.w + rq.y * q.z - rq.z * q.y,
-                     rq.w * q.y - rq.x * q.z + rq.y * q.w + rq.z * q.x,
-                     rq.w * q.z + rq.x * q.y - rq.y * q.x + rq.z * q.w};
-    c.velocity = vec::Add(vec::Add(Vec3{robotVelocity.vx, robotVelocity.vy, 0}, vec::Cross(spin, rel)),
-                          vec::Mul(rr, velocity));
-    c.angularVelocity = vec::Add(spin, vec::Mul(rr, Vec3{0, -rate, 0}));
+    c.SetFromRobotFrame(*m_swerve, position, vec::FromEuler(0, -angle, 0), velocity, {0, -rate, 0});
   };
   {
     auto& c = m_coralPieces->Collider(m_coralColliders.elevator);
@@ -398,7 +395,11 @@ void PhysicsWorld::StepStation(double dt, double volts) {
       at = k;
     }
   }
-  const bool waiting = at >= 0 && volts > 0 && m_coral.state == Held::kNone;
+  // The human player drops it once the robot has all but stopped there, pulling in (the delay
+  // is their reaction and the coral's slide down the chute).
+  const auto rv = m_swerve->FieldVelocity();
+  const bool still = std::hypot(rv.vx, rv.vy) < 0.20 && std::abs(rv.omega) < 0.3;
+  const bool waiting = at >= 0 && volts > 0 && m_coral.state == Held::kNone && (still || m_stationTimer < 0);
   m_stationTimer = waiting ? m_stationTimer + dt : 0;
   if (m_stationTimer < sc::coral::kStationLoadSeconds * m_perturbation.stationDelayScale) {
     return;
