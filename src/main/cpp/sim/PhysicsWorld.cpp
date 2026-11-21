@@ -859,46 +859,83 @@ bool PhysicsWorld::StepStandingCoral(double volts) {
   return false;
 }
 
+namespace {
+/**
+ * One reef branch's pipes in its vertical plane (r out from the reef's centre along the face
+ * normal, z up), from the 2025 field model (AdvantageScope's AndyMark field): the trunk, the L2 and
+ * L3 arms up and out at 35 deg to their tips, the L4 arm and its vertical post. Pipe radius 0.021.
+ */
+struct PipeSegment {
+  double r0, z0, r1, z1;
+};
+constexpr std::array<PipeSegment, 5> kBranchPipes = {{{0.537, 0.46, 0.537, 1.45},
+                                                      {0.537, 0.625, 0.776, 0.795},
+                                                      {0.537, 1.03, 0.776, 1.20},
+                                                      {0.537, 1.38, 0.78, 1.58},
+                                                      {0.78, 1.58, 0.78, 1.83}}};
+constexpr double kPipeRadius = 0.021;
+/** The base under the trough: a hexagonal prism (flats 0.82 m from the centre) up to 0.47 m. */
+constexpr double kBaseApothem = 0.82, kBaseTop = 0.47;
+}  // namespace
+
 double PhysicsWorld::ArmReefPenetration() const {
-  // Inside the branch tips (0.781 m from the reef's centre, less 1 cm), from the trough top to the
-  // L4 posts' tops: only the coral goes in there.
-  constexpr double kTipRadius = 30.738 * 0.0254 - 0.01, kLow = 0.46, kHigh = 1.86;
   const auto pose = m_swerve->Pose3();
   const double cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
+  const arm::ArmState a = ArmTrue();
+  // The arm's outline in the robot's x-z plane: the elevator stages (0.07-0.21 m below the
+  // elevator line, on the wrist side, from the CAD) and the end effector's CAD outline.
+  std::vector<arm::Point> pts;
+  const double length = arm::kWristAlongM + a.extension + 0.04;
+  for (int k = 0; k <= 20; k++) {
+    for (double below : {0.07, 0.14, 0.21}) {
+      pts.push_back(arm::ElevatorPoint(a.pivot, length * k / 20, below));
+    }
+  }
+  for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
+    const auto& p = arm::kEndEffectorHull[i];
+    const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
+    for (int k = 0; k < 4; k++) {
+      const double t = k / 4.0;
+      pts.push_back(arm::EndEffectorPoint(a, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+    }
+  }
+  // Across the arm's width: the elevator and end effector span about +-0.15 m sideways.
+  constexpr std::array<double, 3> kAcross = {-0.12, 0.0, 0.12};
   double worst = 0;
   for (bool red : {false, true}) {
     const auto c = fc::reef::Center(red);
     const double cx0 = c.X().value(), cy0 = c.Y().value();
-    if (std::hypot(pose.x - cx0, pose.y - cy0) > 3.0) {
+    if (std::hypot(pose.x - cx0, pose.y - cy0) > 2.8) {
       continue;
     }
-    const auto check = [&](arm::Point p) {
-      if (p.z < kLow || p.z > kHigh) {
-        return;
-      }
-      const double wx = pose.x + p.x * cy - cx0, wy = pose.y + p.x * sy - cy0;
-      double out = -1e9;
-      for (int face = 0; face < fc::reef::kFaces; face++) {
-        const double n = fc::reef::FaceNormal(face, red);
-        out = std::max(out, wx * std::cos(n) + wy * std::sin(n));
-      }
-      worst = std::max(worst, kTipRadius - out);
-    };
-    const arm::ArmState a = ArmTrue();
-    // Elevator tubes: pivot to the carriage's top, across their depth.
-    const double length = arm::kWristAlongM + a.extension + 0.05;
-    for (int k = 0; k <= 20; k++) {
-      const double along = length * k / 20;
-      for (double below : {-0.06, 0.0, 0.16}) {
-        check(arm::ElevatorPoint(a.pivot, along, below));
-      }
-    }
-    for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
-      const auto& p = arm::kEndEffectorHull[i];
-      const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
-      for (int k = 0; k < 4; k++) {
-        const double t = k / 4.0;
-        check(arm::EndEffectorPoint(a, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+    for (const auto& p : pts) {
+      for (double across : kAcross) {
+        const double wx = pose.x + p.x * cy - across * sy - cx0;
+        const double wy = pose.y + p.x * sy + across * cy - cy0;
+        double out = -1e9;
+        for (int face = 0; face < fc::reef::kFaces; face++) {
+          const double n = fc::reef::FaceNormal(face, red);
+          const double r = wx * std::cos(n) + wy * std::sin(n);
+          out = std::max(out, r);
+          // This face's two branches: the point's offset from each branch's vertical plane.
+          const double lateral = -wx * std::sin(n) + wy * std::cos(n);
+          for (double side : {-1.0, 1.0}) {
+            const double dl = lateral - side * fc::reef::kBranchHalfSpacing;
+            if (std::abs(dl) > 0.06 || r < 0.3) {
+              continue;
+            }
+            for (const auto& s : kBranchPipes) {
+              const double vr = s.r1 - s.r0, vz = s.z1 - s.z0;
+              const double t = std::clamp(((r - s.r0) * vr + (p.z - s.z0) * vz) / (vr * vr + vz * vz),
+                                          0.0, 1.0);
+              const double d = std::hypot(std::hypot(r - s.r0 - t * vr, p.z - s.z0 - t * vz), dl);
+              worst = std::max(worst, kPipeRadius - d);
+            }
+          }
+        }
+        if (p.z < kBaseTop) {
+          worst = std::max(worst, kBaseApothem - out);
+        }
       }
     }
   }
