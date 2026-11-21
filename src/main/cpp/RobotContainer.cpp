@@ -247,8 +247,6 @@ void RobotContainer::UpdateDriverButtons() {
   }
   m_superstructure.SetOperatorInputs({.stationPressed = m_leftTrigger.Rose(),
                                       .stationReleased = m_leftTrigger.Fell(),
-                                      .groundPressed = m_leftBumper.Rose(),
-                                      .groundReleased = m_leftBumper.Fell(),
                                       .l1Pressed = m_a.Rose(),
                                       .l2Pressed = m_b.Rose(),
                                       .l3Pressed = m_x.Rose(),

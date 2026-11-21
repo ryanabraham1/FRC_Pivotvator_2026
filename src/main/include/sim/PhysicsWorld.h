@@ -167,6 +167,10 @@ class PhysicsWorld {
   void StepCoral(double dt);
   void StepAlgae(double dt);
   void ReleaseCoral();
+  /** Puts a coral on a branch (or in the trough) if one goes into it; true if it did. */
+  bool TryCaptureCoral(const mayhem::sim::Vec3& center, const mayhem::sim::Vec3& direction);
+  mayhem::sim::Vec3 CoralDirectionWorld() const;
+  mayhem::sim::Vec3 HeldCoralCenter() const;
   void ReleaseAlgae();
   void AddPoints(int points, const std::string& what);
   void UpdateMetrics(double dt);
@@ -202,6 +206,10 @@ class PhysicsWorld {
 
   HeldPiece m_coral, m_algae;
   std::vector<GroundCoral> m_groundCoral;
+  struct FlyingCoral {
+    mayhem::sim::Vec3 c, d, v;  // centre, axis (direction of travel out of the rollers), velocity
+  };
+  std::vector<FlyingCoral> m_flyingCoral;
   std::vector<FixedAlgae> m_fixedAlgae;
   /** [alliance][face][side][L2..L4] */
   std::array<std::array<std::array<std::array<bool, 3>, 2>, 6>, 2> m_branches{};

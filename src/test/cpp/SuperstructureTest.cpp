@@ -169,20 +169,6 @@ TEST(SuperstructureTest, ReleasingTheTriggerCancelsTheStationIntake) {
   EXPECT_FALSE(r.ss().HasCoral());
 }
 
-TEST(SuperstructureTest, GroundIntakePicksUpACoral) {
-  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
-  r.h.Tap(&PressY);
-  r.StepUntilAtGoal(3);
-  r.Score();
-  sim::PhysicsWorld::Get().PlaceCoral(3.0, 6.6);
-  r.Teleport(frc::Pose2d{2.15_m, 6.6_m, frc::Rotation2d{}});
-  r.h.Driver().SetLeftBumperButton(true);
-  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasCoral(); }, 100));
-  r.h.Driver().SetLeftBumperButton(false);
-  r.h.Step(2);
-  EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
-}
-
 TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
   FieldRobot r{scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM, false)};  // GH: low algae
   r.h.Tap(&PovDown);

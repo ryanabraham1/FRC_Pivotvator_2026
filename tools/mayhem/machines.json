@@ -12,8 +12,6 @@
         "operator": {
           "stationPressed": { "name": "Left trigger pressed (coral station intake)", "event": true },
           "stationReleased": { "name": "Left trigger released", "event": true },
-          "groundPressed": { "name": "Left bumper pressed (ground coral intake)", "event": true },
-          "groundReleased": { "name": "Left bumper released", "event": true },
           "l1Pressed": { "name": "A pressed (L1)", "event": true },
           "l2Pressed": { "name": "B pressed (L2)", "event": true },
           "l3Pressed": { "name": "X pressed (L3)", "event": true },
@@ -26,7 +24,7 @@
           "stowPressed": { "name": "Back pressed (stow)", "event": true }
         },
         "auto": {
-          "autoRequest": { "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)", "type": "string", "event": true }
+          "autoRequest": { "name": "Auto asks for a goal (STATION, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)", "type": "string", "event": true }
         },
         "sensor": {
           "hasCoral": "Holding a coral (rollers stalled on it)",
@@ -42,7 +40,6 @@
         "STOW": { "name": "Stowed", "description": "Elevator flat and in, rollers folded up inside the frame." },
         "STOW_ALGAE": { "name": "Stowed with algae", "description": "Elevator tilted up 14 deg so the algae rides over the bumper." },
         "INTAKE_STATION": { "name": "Coral station", "description": "Rollers lined up with the station chute (hold left trigger)." },
-        "INTAKE_GROUND": { "name": "Ground coral", "description": "Rollers pointing down at the carpet (hold left bumper)." },
         "PREP_L1": { "name": "L1", "description": "Coral over the trough." },
         "PREP_L2": { "name": "L2", "description": "Coral 45 deg down onto the L2 branch." },
         "PREP_L3": { "name": "L3", "description": "Coral along the L3 branch." },
@@ -57,9 +54,7 @@
         "* -> STOW: !enabled || stopAll  # Disabled or stop all",
         "* -> STOW: stowPressed || autoRequest == \"STOW\"  # Stow (Back)",
         "* -> INTAKE_STATION: (stationPressed || autoRequest == \"STATION\") && !hasCoral && !hasAlgae  # Station intake",
-        "* -> INTAKE_GROUND: (groundPressed || autoRequest == \"GROUND\") && !hasCoral && !hasAlgae  # Ground intake",
         "INTAKE_STATION -> STOW: hasCoral || stationReleased  # Got a coral, or released",
-        "INTAKE_GROUND -> STOW: hasCoral || groundReleased  # Got a coral, or released",
         "* -> PREP_L1: (l1Pressed || autoRequest == \"L1\") && !hasAlgae  # L1 (A)",
         "* -> PREP_L2: (l2Pressed || autoRequest == \"L2\") && !hasAlgae  # L2 (B)",
         "* -> PREP_L3: (l3Pressed || autoRequest == \"L3\") && !hasAlgae  # L3 (X)",
@@ -72,7 +67,7 @@
         "INTAKE_ALGAE_GROUND -> STOW_ALGAE: hasAlgae  # Got the algae",
         "* -> PREP_PROCESSOR: (processorPressed || autoRequest == \"PROCESSOR\") && hasAlgae  # Processor (D-pad right)",
         "* -> PREP_BARGE: (bargePressed || autoRequest == \"BARGE\") && hasAlgae  # Barge (left stick)",
-        "* except STOW, STOW_ALGAE, INTAKE_STATION, INTAKE_GROUND, INTAKE_ALGAE_LOW, INTAKE_ALGAE_HIGH, INTAKE_ALGAE_GROUND -> STOW: pieceReleased  # Scored: come home",
+        "* except STOW, STOW_ALGAE, INTAKE_STATION, INTAKE_ALGAE_LOW, INTAKE_ALGAE_HIGH, INTAKE_ALGAE_GROUND -> STOW: pieceReleased  # Scored: come home",
         "STOW -> STOW_ALGAE: hasAlgae  # Holding algae",
         "STOW_ALGAE -> STOW: !hasAlgae  # Algae gone"
       ]
@@ -133,7 +128,7 @@
         },
         "internal": {
           "enabled": "Robot enabled",
-          "wantCoral": { "name": "Goal is a coral intake", "derivedFrom": ["Superstructure::stationPressed", "Superstructure::groundPressed"] },
+          "wantCoral": { "name": "Goal is a coral intake", "derivedFrom": ["Superstructure::stationPressed"] },
           "wantAlgae": { "name": "Goal is an algae intake", "derivedFrom": ["Superstructure::algaeLowPressed", "Superstructure::algaeHighPressed", "Superstructure::algaeGroundPressed"] },
           "coralScorePose": { "name": "Goal is a reef level (L1-L4)", "derivedFrom": ["Superstructure::l1Pressed", "Superstructure::l4Pressed"] },
           "algaeScorePose": { "name": "Goal is the processor or the barge", "derivedFrom": ["Superstructure::processorPressed", "Superstructure::bargePressed"] },

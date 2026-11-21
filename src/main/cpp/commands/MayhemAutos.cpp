@@ -66,7 +66,6 @@ class SuiteRoutine final : public AutoRoutine {
     BindAlgaeIntake("superstructure.algaeHigh", "ALGAE_HIGH", Goal::INTAKE_ALGAE_HIGH);
     BindAlgaeIntake("superstructure.algaeGround", "ALGAE_GROUND", Goal::INTAKE_ALGAE_GROUND);
     BindCoralIntake("superstructure.intakeStation", "STATION", Goal::INTAKE_STATION);
-    BindCoralIntake("superstructure.intakeGround", "GROUND", Goal::INTAKE_GROUND);
     // Score whatever is held at the current pose: done when it has left (or when there is nothing
     // to score, so a missed pickup does not stop the rest of the auto).
     runner_

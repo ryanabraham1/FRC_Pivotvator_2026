@@ -33,7 +33,7 @@
  *
  * Driver (Xbox, port 0):
  *   left stick / right stick X   drive (field-centric) / turn
- *   left trigger (hold)          coral station intake          left bumper (hold)  ground coral
+ *   left trigger (hold)          coral station intake
  *   A / B / X / Y                L1 / L2 / L3 / L4              right trigger (hold) score
  *   D-pad up / down / left       high / low reef algae, ground algae
  *   D-pad right                  processor                      left stick click    barge

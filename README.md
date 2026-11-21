@@ -46,7 +46,6 @@ load it puts on the chassis (tipping).
 | **Right trigger** (hold) | Score what's held at the current pose (coral at a reef level, algae at the processor or barge). The arm goes home by itself once the piece leaves. |
 | **Right bumper** (hold) | **Auto-align** to the goal's target: nearest branch for the level, nearest reef face for algae, nearest coral station, the processor, or the barge spot. |
 | Left trigger (hold) | Coral station intake; stows by itself once a coral is in. |
-| Left bumper (hold) | Ground coral intake |
 | D-pad up / down / left | High reef algae / low reef algae / ground algae |
 | D-pad right | Processor |
 | Left stick click | Barge |

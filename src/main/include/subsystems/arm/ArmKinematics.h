@@ -51,16 +51,22 @@ inline constexpr double kCarriageTravelM = 0.371;
 inline constexpr double kMaxExtensionM = kStage1TravelM + kCarriageTravelM;
 
 /**
- * Where a coral sits in the end effector (end-effector frame: "along" the rollers' axis, "up"
- * perpendicular to it, from the wrist axis). It is squeezed between the two stacks of 4 in
- * compliant wheels (x +/-0.095, 0.088 m gap for its 4.5 in OD) at 0.143 m above the wrist axis,
- * with its back end clear of the wrist's Kraken X44.
+ * Where a coral sits in the end effector (end-effector frame: "along" the end effector from the
+ * wrist axis, "up" perpendicular to it). The coral runs through the end effector perpendicular to
+ * its plates, squeezed between the left and right stacks of 4 in compliant wheels (0.088 m gap for
+ * its 4.5 in OD, wheel centres 0.131 m along). Those wheels' inner edges move along "up", so they
+ * drive the coral along its own axis; it goes in and comes back out the same open end, on the
+ * "down" side (team-confirmed).
  */
 inline constexpr double kCoralLengthM = 11.875 * 0.0254;
-inline constexpr double kCoralCenterAlongM = 0.180;
-inline constexpr double kCoralCenterUpM = 0.143;
-/** The coral's leading end (the end that goes onto a branch). */
-inline constexpr double kCoralTipAlongM = kCoralCenterAlongM + kCoralLengthM / 2;
+inline constexpr double kCoralCenterAlongM = 0.131;
+/** The open end (where a coral comes in and leaves to score) sits level with the wrist axis. */
+inline constexpr double kCoralTipUpM = 0.0;
+inline constexpr double kCoralCenterUpM = kCoralTipUpM + kCoralLengthM / 2;
+inline constexpr double kCoralTipAlongM = kCoralCenterAlongM;
+/** Coral bore (ID) and the reef pipes' OD: a pipe fits in the coral with this much play. */
+inline constexpr double kCoralBoreRadiusM = 4.0 / 2 * 0.0254;
+inline constexpr double kPipeRadiusM = 1.66 / 2 * 0.0254;
 /**
  * Where an algae (16.25 in ball) sits: against the nine 2 in flex wheels on the top shaft (CAD
  * along 0.055, up 0.238) and over the coral wheels.
@@ -139,8 +145,10 @@ inline Point CoralCenter(const ArmState& a) {
   return EndEffectorPoint(a, kCoralCenterAlongM, kCoralCenterUpM);
 }
 inline Point CoralTip(const ArmState& a) {
-  return EndEffectorPoint(a, kCoralTipAlongM, kCoralCenterUpM);
+  return EndEffectorPoint(a, kCoralTipAlongM, kCoralTipUpM);
 }
+/** Direction a coral leaves the end effector (rad, robot frame): out of the open end. */
+inline double CoralExitAngle(const ArmState& a) { return EndEffectorAngle(a) - kPi / 2; }
 inline Point AlgaeCenter(const ArmState& a) {
   return EndEffectorPoint(a, kAlgaeCenterAlongM, kAlgaeCenterUpM);
 }

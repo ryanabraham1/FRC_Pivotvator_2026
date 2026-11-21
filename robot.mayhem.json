@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 2,
+  "revision": 3,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -20,11 +20,11 @@
     },
     "constraints": {
       "maxVelocity": 4.2,
-      "maxAcceleration": 5.0,
-      "maxAngularVelocity": 6.0,
-      "maxAngularAcceleration": 12.0,
-      "translationKp": 5.0,
-      "rotationKp": 4.0,
+      "maxAcceleration": 5,
+      "maxAngularVelocity": 6,
+      "maxAngularAcceleration": 12,
+      "translationKp": 5,
+      "rotationKp": 4,
       "anticipateSpeedCaps": true
     }
   },
@@ -74,14 +74,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "translationKp": 3.0
+            "maxVelocity": 2,
+            "translationKp": 3
           }
         },
         {
@@ -133,7 +133,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -148,14 +148,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -171,7 +171,7 @@
           "name": "Score H (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -188,7 +188,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -276,7 +276,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -291,14 +291,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -314,7 +314,7 @@
           "name": "Score H (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -331,7 +331,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -350,7 +350,7 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true,
             "markers": [
               {
@@ -364,7 +364,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -372,7 +372,7 @@
           "name": "Grab GH algae",
           "kind": "action",
           "action": "superstructure.algaeLow",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -389,11 +389,11 @@
             "settleTime": 0,
             "handoffRadius": 0.3
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "translationKp": 3.0
+            "maxVelocity": 2,
+            "translationKp": 3
           }
         },
         {
@@ -403,7 +403,7 @@
           "goal": {
             "x": 7.454,
             "y": 5.35,
-            "heading": 0.0,
+            "heading": 0,
             "translationTolerance": 0.12,
             "rotationTolerance": 0.2,
             "velocityTolerance": 0.5,
@@ -417,7 +417,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -427,19 +427,19 @@
           "goal": {
             "x": 8.154,
             "y": 5.35,
-            "heading": 0.0,
+            "heading": 0,
             "translationTolerance": 0.06,
             "rotationTolerance": 0.05,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -455,7 +455,7 @@
           "name": "Throw algae (net 1)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -479,7 +479,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -494,14 +494,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -509,7 +509,7 @@
           "name": "Grab IJ algae",
           "kind": "action",
           "action": "superstructure.algaeHigh",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -526,11 +526,11 @@
             "settleTime": 0,
             "handoffRadius": 0.3
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "translationKp": 3.0
+            "maxVelocity": 2,
+            "translationKp": 3
           }
         },
         {
@@ -540,7 +540,7 @@
           "goal": {
             "x": 7.454,
             "y": 6.25,
-            "heading": 0.0,
+            "heading": 0,
             "translationTolerance": 0.12,
             "rotationTolerance": 0.2,
             "velocityTolerance": 0.5,
@@ -554,7 +554,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -564,19 +564,19 @@
           "goal": {
             "x": 8.154,
             "y": 6.25,
-            "heading": 0.0,
+            "heading": 0,
             "translationTolerance": 0.06,
             "rotationTolerance": 0.05,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -592,7 +592,7 @@
           "name": "Throw algae (net 2)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -796,7 +796,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -811,14 +811,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -834,7 +834,7 @@
           "name": "Score IJ right (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -851,7 +851,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -879,7 +879,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -894,14 +894,14 @@
             "rotationTolerance": 0.06,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -933,7 +933,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -948,14 +948,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -971,7 +971,7 @@
           "name": "Score KL left (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -988,7 +988,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -1016,7 +1016,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1031,14 +1031,14 @@
             "rotationTolerance": 0.06,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1070,7 +1070,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1085,14 +1085,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1108,7 +1108,7 @@
           "name": "Score KL right (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1125,7 +1125,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -1341,7 +1341,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1356,14 +1356,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1379,7 +1379,7 @@
           "name": "Score EF left (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1396,7 +1396,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -1424,7 +1424,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1439,14 +1439,14 @@
             "rotationTolerance": 0.06,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1478,7 +1478,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1493,14 +1493,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1516,7 +1516,7 @@
           "name": "Score CD right (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1533,7 +1533,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -1561,7 +1561,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1576,14 +1576,14 @@
             "rotationTolerance": 0.06,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1615,7 +1615,7 @@
               }
             ]
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1630,14 +1630,14 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0.0,
+            "handoffRadius": 0,
             "stop": true
           },
-          "timeout": 5.0,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.3,
-            "translationKp": 3.0
+            "translationKp": 3
           }
         },
         {
@@ -1653,7 +1653,7 @@
           "name": "Score CD left (L4)",
           "kind": "action",
           "action": "superstructure.score",
-          "timeout": 2.0,
+          "timeout": 2,
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
@@ -1670,7 +1670,7 @@
             "settleTime": 0,
             "handoffRadius": 0.25
           },
-          "timeout": 4.0,
+          "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
@@ -1886,12 +1886,6 @@
             "source": "src/main/cpp/subsystems/Superstructure.cpp"
           },
           {
-            "id": "INTAKE_GROUND",
-            "name": "Ground coral",
-            "description": "Rollers pointing down at the carpet (hold left bumper).",
-            "source": "src/main/cpp/subsystems/Superstructure.cpp"
-          },
-          {
             "id": "PREP_L1",
             "name": "L1",
             "description": "Coral over the trough.",
@@ -1964,24 +1958,6 @@
             "category": "operator",
             "event": true,
             "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/stationReleased"
-          },
-          {
-            "key": "groundPressed",
-            "name": "Left bumper pressed (ground coral intake)",
-            "type": "boolean",
-            "initial": false,
-            "category": "operator",
-            "event": true,
-            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/groundPressed"
-          },
-          {
-            "key": "groundReleased",
-            "name": "Left bumper released",
-            "type": "boolean",
-            "initial": false,
-            "category": "operator",
-            "event": true,
-            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/groundReleased"
           },
           {
             "key": "l1Pressed",
@@ -2075,7 +2051,7 @@
           },
           {
             "key": "autoRequest",
-            "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
+            "name": "Auto asks for a goal (STATION, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
             "type": "string",
             "initial": "",
             "category": "auto",
@@ -2223,46 +2199,6 @@
             "name": "Station intake"
           },
           {
-            "id": "any-to-INTAKE_GROUND",
-            "from": "*",
-            "to": "INTAKE_GROUND",
-            "condition": {
-              "kind": "all",
-              "conditions": [
-                {
-                  "kind": "any",
-                  "conditions": [
-                    {
-                      "kind": "signal",
-                      "key": "groundPressed",
-                      "op": "eq",
-                      "value": true
-                    },
-                    {
-                      "kind": "signal",
-                      "key": "autoRequest",
-                      "op": "eq",
-                      "value": "GROUND"
-                    }
-                  ]
-                },
-                {
-                  "kind": "signal",
-                  "key": "hasCoral",
-                  "op": "eq",
-                  "value": false
-                },
-                {
-                  "kind": "signal",
-                  "key": "hasAlgae",
-                  "op": "eq",
-                  "value": false
-                }
-              ]
-            },
-            "name": "Ground intake"
-          },
-          {
             "id": "INTAKE_STATION-to-STOW",
             "from": "INTAKE_STATION",
             "to": "STOW",
@@ -2278,29 +2214,6 @@
                 {
                   "kind": "signal",
                   "key": "stationReleased",
-                  "op": "eq",
-                  "value": true
-                }
-              ]
-            },
-            "name": "Got a coral, or released"
-          },
-          {
-            "id": "INTAKE_GROUND-to-STOW",
-            "from": "INTAKE_GROUND",
-            "to": "STOW",
-            "condition": {
-              "kind": "any",
-              "conditions": [
-                {
-                  "kind": "signal",
-                  "key": "hasCoral",
-                  "op": "eq",
-                  "value": true
-                },
-                {
-                  "kind": "signal",
-                  "key": "groundReleased",
                   "op": "eq",
                   "value": true
                 }
@@ -2665,7 +2578,6 @@
               "STOW",
               "STOW_ALGAE",
               "INTAKE_STATION",
-              "INTAKE_GROUND",
               "INTAKE_ALGAE_LOW",
               "INTAKE_ALGAE_HIGH",
               "INTAKE_ALGAE_GROUND"
@@ -2949,10 +2861,6 @@
               {
                 "machine": "Superstructure",
                 "key": "stationPressed"
-              },
-              {
-                "machine": "Superstructure",
-                "key": "groundPressed"
               }
             ]
           },

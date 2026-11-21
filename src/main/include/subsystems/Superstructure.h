@@ -44,7 +44,6 @@ class Superstructure {
   /** The driver's buttons this loop: presses/releases are edges, helds are levels. */
   struct OperatorInputs {
     bool stationPressed = false, stationReleased = false;  // left trigger
-    bool groundPressed = false, groundReleased = false;    // left bumper
     bool l1Pressed = false, l2Pressed = false, l3Pressed = false, l4Pressed = false;  // A B X Y
     bool algaeHighPressed = false, algaeLowPressed = false;  // D-pad up / down
     bool algaeGroundPressed = false;                         // D-pad left

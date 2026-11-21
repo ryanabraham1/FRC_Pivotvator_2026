@@ -36,21 +36,19 @@ inline constexpr Setpoint kStow{"STOW", 0.0, 0.0, 90.0, 0.0};
 /** Holding an algae: tilted up a little so the ball sits over the bumper. */
 inline constexpr Setpoint kStowAlgae{"STOW_ALGAE", 14.0, 0.0, 50.0, 0.0};
 
-// Coral, leading end onto the branch tip (L2-L4) or over the trough (L1).
-/** L1: coral end over the trough, 0.62 m up, tilted 32 deg down (the robot stands well back: the
- * pivot is at the back of the frame, so the arm cannot reach this close at this height). */
-inline constexpr Setpoint kL1{"L1", 36.17, 0.023, -68.17, 0.46};
-/** L2: coral 45 deg down onto the L2 tip (pipe at 35 deg). */
-inline constexpr Setpoint kL2{"L2", 66.58, 0.022, -111.58, 0.08};
-/** L3: coral 35 deg down, along the L3 pipe. */
-inline constexpr Setpoint kL3{"L3", 79.05, 0.288, -114.05, 0.0};
-/** L4: coral 17 deg down over the top of the L4 post (the elevator 3.5 cm from its top stop). */
-inline constexpr Setpoint kL4{"L4", 82.87, 0.778, -99.87, 0.0};
+// Coral: the open end of the coral (where it leaves) just above and outside the branch tip, the
+// coral pointing down the pipe, so the rollers push it straight onto the pipe.
+/** L1: coral end over the trough, 0.62 m up, pointing 17 deg down. */
+inline constexpr Setpoint kL1{"L1", 22.16, 0.021, 50.84, 0.20};
+/** L2: coral 35 deg down, in line with the L2 pipe. */
+inline constexpr Setpoint kL2{"L2", 42.02, 0.020, 12.98, 0.04};
+/** L3: coral 35 deg down, in line with the L3 pipe. */
+inline constexpr Setpoint kL3{"L3", 60.44, 0.263, -5.44, 0.0};
+/** L4: coral 50 deg down, its end 1.5 cm over the post (elevator 8 mm from its soft limit). */
+inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
 
-/** Coral station: rollers 59 deg up, lined up with the chute, 0.10 m off the station face. */
-inline constexpr Setpoint kStation{"STATION", 32.12, 0.021, 26.88, 0.10};
-/** Coral off the carpet: rollers 66 deg down, leading end 2 cm above the carpet. */
-inline constexpr Setpoint kGroundCoral{"GROUND_CORAL", 7.24, 0.023, -73.24, 0.0};
+/** Coral station: the open end pointing 50 deg up at the chute, 0.10 m off the station face. */
+inline constexpr Setpoint kStation{"STATION", 43.39, 0.177, 96.61, 0.10};
 
 // Algae: centre of the ball.
 inline constexpr Setpoint kAlgaeLow{"ALGAE_LOW", 27.15, 0.026, 1.85, 0.12};

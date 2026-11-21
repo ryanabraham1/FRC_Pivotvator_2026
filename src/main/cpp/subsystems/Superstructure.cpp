@@ -51,8 +51,6 @@ const sp::Setpoint& Superstructure::SetpointFor(Goal goal) {
       return sp::kStowAlgae;
     case Goal::INTAKE_STATION:
       return sp::kStation;
-    case Goal::INTAKE_GROUND:
-      return sp::kGroundCoral;
     case Goal::PREP_L1:
       return sp::kL1;
     case Goal::PREP_L2:
@@ -120,8 +118,6 @@ void Superstructure::UpdateGoalMachine(bool enabled) {
   in.stopAll = m_stopAll;
   in.stationPressed = m_operator.stationPressed;
   in.stationReleased = m_operator.stationReleased;
-  in.groundPressed = m_operator.groundPressed;
-  in.groundReleased = m_operator.groundReleased;
   in.l1Pressed = m_operator.l1Pressed;
   in.l2Pressed = m_operator.l2Pressed;
   in.l3Pressed = m_operator.l3Pressed;
@@ -174,7 +170,7 @@ void Superstructure::UpdateRollerMachine(bool enabled) {
   in.autoScore = m_autoScore;
   in.hasCoral = HasCoral();
   in.hasAlgae = HasAlgae();
-  in.wantCoral = g == Goal::INTAKE_STATION || g == Goal::INTAKE_GROUND;
+  in.wantCoral = g == Goal::INTAKE_STATION;
   in.wantAlgae =
       g == Goal::INTAKE_ALGAE_LOW || g == Goal::INTAKE_ALGAE_HIGH || g == Goal::INTAKE_ALGAE_GROUND;
   in.coralScorePose = IsCoralScorePose();
@@ -238,7 +234,7 @@ void Superstructure::ApplyRollers() {
   double algae = HasAlgae() ? ee::kAlgaeHoldVolts : 0.0;
   switch (m_rollerMachine.Current()) {
     case Rollers::INTAKING_CORAL:
-      coral = g == Goal::INTAKE_GROUND ? ee::kCoralGroundIntakeVolts : ee::kCoralStationIntakeVolts;
+      coral = ee::kCoralStationIntakeVolts;
       break;
     case Rollers::INTAKING_ALGAE:
       algae = ee::kAlgaeIntakeVolts;

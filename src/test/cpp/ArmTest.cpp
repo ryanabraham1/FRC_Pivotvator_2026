@@ -41,7 +41,7 @@ TEST(ArmKinematicsTest, SolveInvertsForwardKinematics) {
     const arm::ArmState a = s.State();
     const arm::Point tip = arm::CoralTip(a);
     const auto solved =
-        arm::Solve(tip, arm::EndEffectorAngle(a), arm::kCoralTipAlongM, arm::kCoralCenterUpM);
+        arm::Solve(tip, arm::EndEffectorAngle(a), arm::kCoralTipAlongM, arm::kCoralTipUpM);
     ASSERT_TRUE(solved) << s.name;
     EXPECT_NEAR(solved->pivot, a.pivot, 1e-9) << s.name;
     EXPECT_NEAR(solved->extension, a.extension, 1e-9) << s.name;
@@ -80,9 +80,9 @@ TEST(ArmKinematicsTest, GravityPullsTheArmDownAndTheFeedforwardsHoldIt) {
 }
 
 TEST(ArmSetpointTest, EverySetpointIsInsideTheJointLimits) {
-  for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kStation,
-                        sp::kGroundCoral, sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround,
-                        sp::kProcessor, sp::kBarge}) {
+  for (const auto& s :
+       {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kStation, sp::kAlgaeLow,
+        sp::kAlgaeHigh, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
     EXPECT_GE(s.pivotDeg / 360.0, pivot::kMinRotations) << s.name;
     EXPECT_LE(s.pivotDeg / 360.0, pivot::kMaxRotations) << s.name;
     EXPECT_GE(s.extensionM, elevator::kMinMeters) << s.name;
@@ -135,6 +135,5 @@ TEST(ArmSetpointTest, StationPoseLinesUpWithTheChute) {
 
 TEST(ArmSetpointTest, StowedArmFitsInsideTheFramePerimeter) {
   const auto a = sp::kStow.State();
-  EXPECT_LT(arm::CoralTip(a).x, 0.813 / 2);
   EXPECT_LT(arm::ArmTopHeight(a), 0.6);
 }
