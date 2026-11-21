@@ -57,7 +57,9 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   h.Step(5);
   ASSERT_EQ(h.C().GetAutoChooser().Selected(), e.name);
   h.Autonomous();
-  h.Step(750);  // 15 s
+  h.Step(750);  // 15 s: the REEFSCAPE auto period
+  // Every routine has to finish inside the period (Mayhem's sim proof checks "auto completes").
+  EXPECT_TRUE(h.C().IsAutoCompleted()) << e.name << " did not complete within 15 s";
   h.Disable();
   h.Step(1);  // leave is judged as autonomous ends
   const auto m = sim::PhysicsWorld::Get().GetMetrics();

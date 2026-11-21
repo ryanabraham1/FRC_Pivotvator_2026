@@ -97,6 +97,7 @@ class SuiteRoutine final : public AutoRoutine {
     unboundAlert_.Set(!unbound.empty());
   }
   std::string Unbound() const { return runner_.UnboundReport(); }
+  bool Completed() const override { return runner_.Status() == mayhem::RunStatus::Completed; }
   void Start() override {
     routine_.Apply(Transform(IsRed()));
     drive_.ResetPose(ToWpi(routine_.StartPose()));

@@ -28,6 +28,8 @@ class AutoRoutine {
   virtual void Start() = 0;
   virtual void Periodic() = 0;
   virtual void Stop() = 0;
+  /** The routine ran to its end (not failed, not still running). */
+  virtual bool Completed() const { return false; }
 };
 
 /**

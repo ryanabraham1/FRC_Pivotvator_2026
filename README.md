@@ -75,7 +75,7 @@ geometry (`FieldConstants.h`) for the robot standing where `ScoringTargets.cpp` 
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
-| Left 3 Coral L4 | IJ, then KL ×2 from the left coral station; loads a 4th for teleop | 24 |
+| Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (done at ~14.5 s) | 24 |
 | Right 3 Coral L4 | The same on the processor side (EF, CD ×2) | 24 |
 
 Every auto runs on both alliances (red is the blue routine rotated about the field centre) with

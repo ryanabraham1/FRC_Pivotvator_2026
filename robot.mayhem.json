@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 1,
+  "revision": 2,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -1133,60 +1133,6 @@
           }
         },
         {
-          "id": "left-coral-4-toward",
-          "name": "Toward left station",
-          "kind": "pose",
-          "goal": {
-            "x": 1.6,
-            "y": 6.4244,
-            "heading": 2.2272,
-            "translationTolerance": 0.12,
-            "rotationTolerance": 0.2,
-            "velocityTolerance": 0.5,
-            "settleTime": 0,
-            "handoffRadius": 0.3,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0.5,
-                "key": "superstructure.intakeStation"
-              }
-            ]
-          },
-          "timeout": 4.0,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "left-coral-4-station",
-          "name": "Left coral station",
-          "kind": "pose",
-          "goal": {
-            "x": 1.1728,
-            "y": 6.9789,
-            "heading": 2.2272,
-            "translationTolerance": 0.05,
-            "rotationTolerance": 0.06,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
-            "handoffRadius": 0.0,
-            "stop": true
-          },
-          "timeout": 5.0,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.6,
-            "translationKp": 3.0
-          }
-        },
-        {
-          "id": "left-coral-4-load",
-          "name": "Load coral (left station)",
-          "kind": "action",
-          "action": "superstructure.intakeStation",
-          "timeout": 2.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
           "id": "left-coral-done",
           "name": "Done",
           "kind": "finish",
@@ -1357,30 +1303,6 @@
         {
           "id": "t20",
           "from": "left-coral-3-backoff",
-          "to": "left-coral-4-toward",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t21",
-          "from": "left-coral-4-toward",
-          "to": "left-coral-4-station",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t22",
-          "from": "left-coral-4-station",
-          "to": "left-coral-4-load",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t23",
-          "from": "left-coral-4-load",
           "to": "left-coral-done",
           "condition": {
             "kind": "always"
@@ -1756,60 +1678,6 @@
           }
         },
         {
-          "id": "right-coral-4-toward",
-          "name": "Toward right station",
-          "kind": "pose",
-          "goal": {
-            "x": 1.6,
-            "y": 1.6276,
-            "heading": -2.2272,
-            "translationTolerance": 0.12,
-            "rotationTolerance": 0.2,
-            "velocityTolerance": 0.5,
-            "settleTime": 0,
-            "handoffRadius": 0.3,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0.5,
-                "key": "superstructure.intakeStation"
-              }
-            ]
-          },
-          "timeout": 4.0,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "right-coral-4-station",
-          "name": "Right coral station",
-          "kind": "pose",
-          "goal": {
-            "x": 1.1728,
-            "y": 1.0731,
-            "heading": -2.2272,
-            "translationTolerance": 0.05,
-            "rotationTolerance": 0.06,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
-            "handoffRadius": 0.0,
-            "stop": true
-          },
-          "timeout": 5.0,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.6,
-            "translationKp": 3.0
-          }
-        },
-        {
-          "id": "right-coral-4-load",
-          "name": "Load coral (right station)",
-          "kind": "action",
-          "action": "superstructure.intakeStation",
-          "timeout": 2.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
           "id": "right-coral-done",
           "name": "Done",
           "kind": "finish",
@@ -1980,30 +1848,6 @@
         {
           "id": "t20",
           "from": "right-coral-3-backoff",
-          "to": "right-coral-4-toward",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t21",
-          "from": "right-coral-4-toward",
-          "to": "right-coral-4-station",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t22",
-          "from": "right-coral-4-station",
-          "to": "right-coral-4-load",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t23",
-          "from": "right-coral-4-load",
           "to": "right-coral-done",
           "condition": {
             "kind": "always"

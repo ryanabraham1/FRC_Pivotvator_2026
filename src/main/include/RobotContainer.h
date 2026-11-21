@@ -54,6 +54,8 @@ class RobotContainer {
   enum class DriveMode { kNormal, kAlign };
   DriveMode GetDriveMode() const { return m_driveMode; }
   bool IsAutoRunning() const { return m_runningAuto != nullptr; }
+  /** The autonomous routine running now has finished all its steps. */
+  bool IsAutoCompleted() const { return m_runningAuto != nullptr && m_runningAuto->Completed(); }
 
   Superstructure& GetSuperstructure() { return m_superstructure; }
   subsystems::Drivetrain& GetDrivetrain() { return m_drivetrain; }
