@@ -141,7 +141,6 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
     case Goal::PREP_PROCESSOR:
       return Target{ProcessorPose(sp::kProcessor.standoffM, red), "Processor"};
     case Goal::PREP_BARGE:
-    case Goal::STOW_ALGAE:
       return Target{BargePose(robot, red), "Barge"};
     default:
       return std::nullopt;

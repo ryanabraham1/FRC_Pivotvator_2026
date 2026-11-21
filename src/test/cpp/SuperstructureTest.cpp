@@ -269,3 +269,20 @@ TEST(SuperstructureTest, LoopTimeIsWellUnderBudget) {
   r.h.Step(100);
   EXPECT_LT(r.h.PercentileLoopMicros(0.95), 15000);
 }
+
+TEST(SuperstructureTest, HoldingTheAlignButtonAfterAPickupDoesNotDriveOff) {
+  // Grab the CD low algae with the right bumper held, and keep holding it: once the algae is in
+  // (goal STOW_ALGAE) there is nowhere to align to, so the robot stays put instead of heading off.
+  FieldRobot r{frc::Pose2d{3_m, 2_m, frc::Rotation2d{}}};
+  r.h.Tap(&PovDown);
+  r.h.Driver().SetRightBumperButton(true);
+  r.h.Step(200);
+  r.h.Driver().SetRightBumperButton(false);
+  EXPECT_TRUE(r.ss().HasAlgae());
+  EXPECT_EQ(r.ss().GetGoal(), Goal::STOW_ALGAE);
+  EXPECT_EQ(r.metrics().reefHits, 0);
+  const auto expected = scoring_targets::FacePose(1, sp::kAlgaeLow.standoffM, false);
+  EXPECT_LT(
+      sim::PhysicsWorld::Get().TruePose().Translation().Distance(expected.Translation()).value(),
+      0.1);
+}
