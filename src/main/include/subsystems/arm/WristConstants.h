@@ -27,11 +27,10 @@ inline constexpr int kMotorId = 26;
 
 inline constexpr double kBeltRatio = 36.0 / 12.0;
 /**
- * The Thrifty cycloidal's reduction. NOT IN THE CAD: the Onshape export models each cycloidal as
- * an envelope (bore + housing), so its ratio cannot be measured there. Set this to the ratio of
- * the cycloidal on the robot (it is printed on the housing) and re-run the sim tests.
+ * The Thrifty cycloidal's reduction: 23:1 (ThriftyBot's spec for the Thrifty Cycloidal Gearbox;
+ * the Onshape export models it as an envelope, so the CAD does not show it).
  */
-inline constexpr double kCycloidalRatio = 25.0;
+inline constexpr double kCycloidalRatio = 23.0;
 inline constexpr double kGearRatio = kBeltRatio * kCycloidalRatio;
 inline constexpr bool kUseFOC = false;
 inline constexpr int kFlashConfigRetries = 5;
@@ -50,8 +49,8 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
   return configs::TalonFXConfiguration{}
       .WithSlot0(configs::Slot0Configs{}
                      .WithKS(0.0)
-                     .WithKV(6.9)
-                     .WithKA(0.04)
+                     .WithKV(6.4)
+                     .WithKA(0.037)
                      .WithKP(170.0)
                      .WithKI(0.0)
                      .WithKD(2.0)

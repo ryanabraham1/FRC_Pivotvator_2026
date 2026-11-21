@@ -16,7 +16,7 @@ Geometry, gear ratios, travel and masses come from the Onshape export `00. Main 
 | --- | --- | --- | --- |
 | Pivot | 4 Kraken X60 (20 leader, 21, 22, 23; 22/23 mirrored) | 12:64 × 16:62 × #35 chain 12:64 = **110.2:1** | 0° (stowed on the 3D-printed stops) to 100° |
 | Elevator | 2 Kraken X60 (24, 25; their 50t gears mesh, so 25 is opposed) | 12:50 to a 36t HTD5 pulley = **23.15 rotor rot/m** | 0.813 m (stage 1 0.442 + carriage 0.371, from the hardstops) |
-| Wrist | Kraken X44 (26) | 12:36 HTD5 belt × Thrifty cycloidal (**ratio not in the CAD**, see below) | −130° to +100° |
+| Wrist | Kraken X44 (26) | 12:36 HTD5 belt × Thrifty cycloidal 23:1 = **69:1** | −130° to +100° |
 | Coral rollers | 2 Kraken X44 (27, 28 opposed) | 12:40 × 14:40 = **9.52:1**, 4 in compliant wheels | |
 | Algae roller | Kraken X60 (29) | 12:52 × #25 chain 14:22 = **6.81:1**, nine 2 in flex wheels | |
 | Drivetrain | SDS MK4n, Kraken X60 drive/steer (IDs 0–7), Pigeon 2 (1) | 5.90:1 | module centres ±0.258 m (CAD) |
@@ -29,8 +29,6 @@ load it puts on the chassis (tipping).
 
 **Not in the CAD — measure or set these before trusting them on the real robot:**
 
-- `wrist::kCycloidalRatio` (`WristConstants.h`, set to 25:1): the CAD models the Thrifty cycloidals
-  as envelopes (bore + housing), so their reduction can't be read from it.
 - Camera mounts (`VisionConstants.h`): no cameras in the CAD; two front-corner cameras are assumed.
 - Battery, bumpers and electronics masses (`sim/SimConstants.h`); the MK4n modules are placeholder
   blocks in the CAD and are counted at the SDS weight.
