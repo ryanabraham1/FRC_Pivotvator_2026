@@ -306,7 +306,20 @@ void RobotContainer::UpdateDrive() {
   }
   if (m_driveMode == DriveMode::kAlign && m_alignTarget) {
     const double maxSpeed = std::min(align::kMaxSpeed, ArmLimitedMaxSpeed());
-    m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
+    // Come in square: off to the side of the target's lane, first go to a point backed out along
+    // its heading, so the straight line in never clips the reef or a station corner.
+    const frc::Pose2d& pose = m_drivetrain.State().Pose;
+    const frc::Translation2d rel =
+        (pose.Translation() - m_alignTarget->Translation()).RotateBy(-m_alignTarget->Rotation());
+    const bool inLane = rel.X().value() < 0.05 && std::abs(rel.Y().value()) < align::kLaneHalfWidth;
+    if (!inLane && pose.Translation().Distance(m_alignTarget->Translation()).value() > 0.10) {
+      const frc::Pose2d approach = m_alignTarget->TransformBy(
+          frc::Transform2d{units::meter_t{-align::kApproachDistance}, 0_m, frc::Rotation2d{}});
+      m_drivetrain.DriveToPose(approach, maxSpeed, align::kMaxOmega, 0.08, 0.1);
+      m_alignedLog.Set(false);
+    } else {
+      m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
+    }
     const auto v = m_drivetrain.GetFieldRelativeSpeeds();
     // Hand back to the driver smoothly (operator frame = field frame for blue, flipped for red).
     const double sign = suite_autos::IsRed() ? -1.0 : 1.0;

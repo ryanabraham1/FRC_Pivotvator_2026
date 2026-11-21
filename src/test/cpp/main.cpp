@@ -5,12 +5,15 @@
 // license that can be found in the LICENSE file at
 // the root directory of this project.
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 
-#include <frc/DataLogManager.h>
 #include <gtest/gtest.h>
 #include <hal/HALBase.h>
+
+#include "logging/Logger.h"
 
 int main(int argc, char** argv) {
   HAL_Initialize(500, 0);
@@ -18,9 +21,15 @@ int main(int argc, char** argv) {
   setenv("ROBOT_LOG_DIR", "", 0);
   ::testing::InitGoogleTest(&argc, argv);
   int ret = RUN_ALL_TESTS();
-  // Flush the log, then leave without static destructors: WPILib's log and NetworkTables
-  // threads otherwise race them at exit and abort on a destroyed mutex (exit code 134).
-  frc::DataLogManager::Stop();
+  // WPILib's DataLogManager thread outlives HAL's static data at exit and aborts on a destroyed
+  // mutex (exit code 134). Close the log file ourselves (the writer thread does it, so give it a
+  // moment), then leave without running static destructors.
+  if (auto* log = logging::Logger::GetLog()) {
+    log->Flush();
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    log->Stop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
   std::fflush(nullptr);
   std::_Exit(ret);
 }

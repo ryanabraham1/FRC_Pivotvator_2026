@@ -661,7 +661,7 @@ void PhysicsWorld::ReleaseCoral() {
   char text[160];
   std::snprintf(text, sizeof(text), "coral missed at t=%.2f s, end at (%.2f, %.2f, %.2f)", m_time,
                 tip[0], tip[1], tip[2]);
-  m_metrics.hits.emplace_back(text);
+  m_metrics.scores.emplace_back(text);
 }
 
 void PhysicsWorld::StepAlgae(double dt) {
