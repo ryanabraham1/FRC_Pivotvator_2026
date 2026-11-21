@@ -118,6 +118,23 @@ inline ctre::phoenix6::configs::TalonFXConfiguration CoralMotorConfigs() {
       .WithFeedback(configs::FeedbackConfigs{}.WithSensorToMechanismRatio(kCoralGearRatio));
 }
 
+/**
+ * The coral leader: the CANranges stop the wheels (remote hardware limits) the moment a coral
+ * reaches the middle from either end: forward (pulling in through the open end) on the far one,
+ * reverse on the open one.
+ */
+inline ctre::phoenix6::configs::TalonFXConfiguration CoralLeaderConfigs() {
+  using namespace ctre::phoenix6;
+  auto c = CoralMotorConfigs();
+  c.HardwareLimitSwitch.WithForwardLimitSource(signals::ForwardLimitSourceValue::RemoteCANrange)
+      .WithForwardLimitRemoteSensorID(kCoralFarRangeId)
+      .WithForwardLimitEnable(true)
+      .WithReverseLimitSource(signals::ReverseLimitSourceValue::RemoteCANrange)
+      .WithReverseLimitRemoteSensorID(kCoralOpenRangeId)
+      .WithReverseLimitEnable(true);
+  return c;
+}
+
 inline ctre::phoenix6::configs::TalonFXConfiguration AlgaeMotorConfigs() {
   using namespace ctre::phoenix6;
   return configs::TalonFXConfiguration{}

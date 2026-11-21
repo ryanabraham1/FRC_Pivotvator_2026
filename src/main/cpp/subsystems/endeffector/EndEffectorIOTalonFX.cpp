@@ -17,13 +17,8 @@ namespace ee = end_effector;
 
 EndEffectorIOTalonFX::EndEffectorIOTalonFX() {
   // The CANranges stop the coral wheels (remote hardware limits) the moment a coral reaches the
-  // middle from either end.
-  auto coralLeaderConfigs = ee::CoralMotorConfigs();
-  coralLeaderConfigs.HardwareLimitSwitch.WithForwardLimitRemoteCANrange(m_coralFarRange)
-      .WithForwardLimitEnable(true)
-      .WithReverseLimitRemoteCANrange(m_coralOpenRange)
-      .WithReverseLimitEnable(true);
-  phoenix_util::ApplyMotorConfigs(m_coralLeader, coralLeaderConfigs, ee::kFlashConfigRetries);
+  // middle from either end (CoralLeaderConfigs).
+  phoenix_util::ApplyMotorConfigs(m_coralLeader, ee::CoralLeaderConfigs(), ee::kFlashConfigRetries);
   phoenix_util::ApplyMotorConfigs(m_coralFollower, ee::CoralMotorConfigs(),
                                   ee::kFlashConfigRetries);
   phoenix_util::ApplyMotorConfigs(m_algae, ee::AlgaeMotorConfigs(), ee::kFlashConfigRetries);

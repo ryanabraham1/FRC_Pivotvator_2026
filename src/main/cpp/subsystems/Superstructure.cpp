@@ -416,9 +416,11 @@ void Superstructure::ApplyRollers() {
     case Rollers::INTAKING_CORAL: {
       coral = g == Goal::INTAKE_GROUND ? ee::kCoralGroundIntakeVolts : ee::kCoralStationIntakeVolts;
       // A CANrange has the coral coming in: the rest of the way at index speed, so the CANrange
-      // at the other end stops it (the Talon's limit) right in the middle.
+      // at the other end stops it (the Talon's limit) right in the middle. Seen by one end only,
+      // toward the other (a coral the end effector came down onto may lie past the middle).
       if (m_endEffector.CoralSeen()) {
-        coral = std::copysign(ee::kCoralIndexVolts, coral);
+        const int side = m_endEffector.CoralSide();
+        coral = side != 0 ? side * ee::kCoralIndexVolts : std::copysign(ee::kCoralIndexVolts, coral);
       }
       break;
     }

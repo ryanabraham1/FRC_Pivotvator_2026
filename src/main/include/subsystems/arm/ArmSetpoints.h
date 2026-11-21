@@ -63,10 +63,12 @@ inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.03, true};
 inline constexpr Setpoint kL4Back{"L4_BACK", 100.0, 0.906, 55.0, 0.12, true};
 
 /**
- * Coral station, loaded over the back (the robot's back to the station, 0.36 m off it): the open
- * end points up at the chute. Over the front the wrist would have to fold back into the carriage.
+ * Coral station, loaded over the back (the robot's back to the station, 0.42 m off it): the open
+ * end points up at the chute, on the axis of a coral riding out on the chute's floor (a coral
+ * radius out from the bottom of the opening). Over the front the wrist would have to fold back
+ * into the carriage.
  */
-inline constexpr Setpoint kStation{"STATION", 134.05, 0.031, 57.95, 0.36};
+inline constexpr Setpoint kStation{"STATION", 134.05, 0.031, 57.95, 0.42};
 /** Coral on the carpet: elevator flat and 0.15 m out, end effector hanging straight down, so a
  * coral lying in front of the robot (0.80 m ahead of its centre, pointing at it) passes between
  * the wheel stacks 7 cm off the carpet. */

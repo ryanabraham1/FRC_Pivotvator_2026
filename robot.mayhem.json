@@ -921,8 +921,8 @@
           "name": "Left coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3315,
-            "y": 6.773,
+            "x": 1.3681,
+            "y": 6.7255,
             "heading": -0.9144,
             "translationTolerance": 0.05,
             "rotationTolerance": 0.06,
@@ -1058,8 +1058,8 @@
           "name": "Left coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3315,
-            "y": 6.773,
+            "x": 1.3681,
+            "y": 6.7255,
             "heading": -0.9144,
             "translationTolerance": 0.05,
             "rotationTolerance": 0.06,
@@ -1466,8 +1466,8 @@
           "name": "Right coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3315,
-            "y": 1.279,
+            "x": 1.3681,
+            "y": 1.3265,
             "heading": 0.9144,
             "translationTolerance": 0.05,
             "rotationTolerance": 0.06,
@@ -1603,8 +1603,8 @@
           "name": "Right coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3315,
-            "y": 1.279,
+            "x": 1.3681,
+            "y": 1.3265,
             "heading": 0.9144,
             "translationTolerance": 0.05,
             "rotationTolerance": 0.06,

@@ -135,6 +135,18 @@ so the robot never brakes hard with the elevator up.
 
 ## Simulation
 
+**Coral** (`sim/PhysicsWorldCoral.cpp`, Mayhem `CylinderPieces`): every coral is a rigid
+cylinder. It lies, stands, rolls, tips, and gets pushed by the bumpers, the elevator stages and the
+end effector's CAD outline. The reef's pipes, base, trough and core stop it. The wheels take a coral
+only once it is 3 cm into an opening of the coral path, lined up within 20 deg and 4 cm. The
+openings' first 5 cm are open for the compliant wheels' lead-in. The CANranges are Mayhem's
+emulated CANrange, wired as the coral Talon's remote hardware limits. A coral that a free branch's
+tip goes into slides down the pipe under gravity and friction, and counts once it rests. The
+station's coral rides out of the chute and falls into the end effector, or wherever it goes
+(station standoff 0.42 m: the coral's axis is a radius off the chute floor). Not modeled: the
+arm's force limit when it pinches a coral against the carpet or a wall, which is requested from
+Mayhem.
+
 ```bash
 ./gradlew build                     # roboRIO + desktop + every test
 B=build/install/frcUserProgramTest/osxuniversal/release

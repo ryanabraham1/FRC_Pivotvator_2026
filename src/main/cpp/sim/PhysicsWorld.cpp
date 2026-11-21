@@ -201,11 +201,10 @@ PhysicsWorld::PhysicsWorld()
     for (const auto& a : reefscape::StartingAlgae()) {
       m_fixedAlgae.push_back({a.x, a.y, a.z, true});
     }
-    for (const auto& c : reefscape::StagedCoral()) {
-      m_groundCoral.push_back({c.x, c.y, 0.0, true});
-    }
-    // The match preload.
-    PreloadCoral();
+  }
+  SetupCoral();
+  if (m_fieldEnabled) {
+    PreloadCoral();  // the match preload
   }
   // Goals: each alliance's barge net (algae falling in from above, behind the rim) and processor.
   for (bool red : {false, true}) {
@@ -265,6 +264,11 @@ void PhysicsWorld::AttachMotor(Mechanism mechanism, ctre::phoenix6::hardware::Ta
   auto motor = std::make_unique<MotorEntry>(
       MotorEntry{&device, device.GetDeviceID(), mechanism,
                  TalonFx{trapezoidal, foc, mayhem::sim::FromPhoenix(config)}});
+  if (mechanism == Mechanism::kCoralRollers) {
+    // The coral Talon's remote hardware limits: forward on the far CANrange, reverse on the open one.
+    motor->emulator.AttachCanRange(end_effector::kCoralOpenRangeId, &m_openRange);
+    motor->emulator.AttachCanRange(end_effector::kCoralFarRangeId, &m_farRange);
+  }
   m_motors.push_back(std::move(motor));
 }
 
@@ -342,12 +346,10 @@ arm::ArmState PhysicsWorld::ArmTrue() const {
   return {self.m_pivotPlant.Angle(), self.m_elevatorPlant.Position(), self.m_wristPlant.Angle()};
 }
 
-void PhysicsWorld::PreloadCoral() { m_coral = {Held::kSeated, 0.0}; }
 void PhysicsWorld::PreloadAlgae() {
   m_algae = {Held::kSeated, 0.0};
   m_algaeEe = {arm::kAlgaeCenterAlongM, arm::kAlgaeCenterUpM, 0.0};
 }
-void PhysicsWorld::PlaceCoral(double x, double y) { m_groundCoral.push_back({x, y, 0.0}); }
 void PhysicsWorld::PlaceAlgae(double x, double y) { m_algaeBalls->Spawn(x, y); }
 
 bool PhysicsWorld::BranchScored(bool red, int face, bool left, int level) const {
@@ -452,7 +454,12 @@ void PhysicsWorld::Step(double loopSeconds) {
         m->emulator.SetControl(mayhem::sim::NeutralOut{});
       }
     }
-    ApplyCoralHardwareLimits();
+    // The coral CANranges measure at 100 Hz (ShortRange100Hz); the Talon's limits and the code see
+    // their latest sample.
+    m_openRange.SetDistance(CoralRangeNow(true));
+    m_farRange.SetDistance(CoralRangeNow(false));
+    m_openRange.Step(kDt);
+    m_farRange.Step(kDt);
     StepMechanisms(kDt, bus);
     ApplyArmLoadToChassis();
     // The robot's collision box (pieces, other robots, overhead structures) is the chassis and the
@@ -468,12 +475,6 @@ void PhysicsWorld::Step(double loopSeconds) {
     m_metrics.maxTotalCurrent = std::max(m_metrics.maxTotalCurrent, current);
     UpdateMetrics(kDt);
     m_time += kDt;
-    // The coral CANrange measures at 100 Hz (ShortRange100Hz); the code sees its latest sample.
-    if (m_time - m_coralRangeSampleTime >= 0.010 - 1e-9) {
-      m_coralOpenRangeSample = CoralRangeNow(true);
-      m_coralFarRangeSample = CoralRangeNow(false);
-      m_coralRangeSampleTime = m_time;
-    }
   }
   frc::sim::RoboRioSim::SetVInVoltage(units::volt_t{m_battery.BusVoltage()});
   Publish();
@@ -516,11 +517,6 @@ void PhysicsWorld::ReadControls() {
       }
     }
     m->emulator.SetControl(*request);
-    if (m->mechanism == Mechanism::kCoralRollers && !m->follower) {
-      const auto* v = dynamic_cast<const ctre::phoenix6::controls::VoltageOut*>(applied.get());
-      m_coralRequestVolts = v ? v->Output.value() : 0.0;
-      m_coralIgnoreLimits = v && v->IgnoreHardwareLimits;
-    }
   }
 }
 
@@ -667,6 +663,7 @@ void PhysicsWorld::AddPoints(int points, const std::string& what) {
 
 void PhysicsWorld::StepGame(double dt) {
   StepCoral(dt);
+  m_coralPieces->Step(dt, &m_terrain, &m_coralObstacles);
   StepAlgae(dt);
   m_algaeBalls->Step(dt, &m_terrain, &m_obstacles);
 }
@@ -683,284 +680,6 @@ Vec3 PhysicsWorld::HeldCoralCenter() const {
   const Vec3 d = CoralDirectionWorld();
   const double back = arm::kCoralLengthM / 2 - m_coral.s;
   return {tip[0] - d[0] * back, tip[1] - d[1] * back, tip[2] - d[2] * back};
-}
-
-bool PhysicsWorld::TryCaptureCoral(const Vec3& c, const Vec3& d) {
-  if (!m_fieldEnabled) {
-    return false;
-  }
-  const bool red = WeAreRed();
-  const int alliance = red ? 1 : 0;
-  const double half = arm::kCoralLengthM / 2;
-  // A pipe goes onto the coral when its tip is inside the coral's bore, with the coral lined up
-  // with the pipe (it then slides down it).
-  const double play = arm::kCoralBoreRadiusM - arm::kPipeRadiusM;
-  for (int face = 0; face < 6; face++) {
-    const auto n = reefscape::FaceNormal(red, face);
-    for (bool left : {true, false}) {
-      for (int level = 2; level <= 4; level++) {
-        if (m_branches[alliance][face][left ? 0 : 1][level - 2]) {
-          continue;
-        }
-        const auto tip = reefscape::BranchTip(red, face, left, level);
-        const double pitch = level == 4 ? kPi / 2 : fc::reef::kBranchPitchDeg * kPi / 180;
-        const Vec3 axis{n.x * std::cos(pitch), n.y * std::cos(pitch), std::sin(pitch)};
-        const double aligned = -(d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]);
-        if (aligned < std::cos((level == 4 ? 50.0 : 35.0) * kPi / 180)) {
-          continue;
-        }
-        const Vec3 rel{tip.x - c[0], tip.y - c[1], tip.z - c[2]};
-        const double t = rel[0] * d[0] + rel[1] * d[1] + rel[2] * d[2];
-        const double rx = rel[0] - t * d[0], ry = rel[1] - t * d[1], rz = rel[2] - t * d[2];
-        if (t > half - 0.01 || t < -half || std::sqrt(rx * rx + ry * ry + rz * rz) > play) {
-          continue;
-        }
-        m_branches[alliance][face][left ? 0 : 1][level - 2] = true;
-        m_metrics.coralScored[level - 1]++;
-        m_metrics.scoredOwnHub++;
-        const bool autonomous = frc::DriverStation::IsAutonomous();
-        const int points = level == 2   ? (autonomous ? 4 : 3)
-                           : level == 3 ? (autonomous ? 6 : 4)
-                                        : (autonomous ? 7 : 5);
-        AddPoints(points, std::string{"coral "} + fc::reef::kFaceNames[face] +
-                              (left ? " left" : " right") + " L" + std::to_string(level));
-        // Slid down the pipe until it rests on it.
-        const double down = half - 0.04;
-        m_scoredCoral.push_back(frc::Pose3d{
-            units::meter_t{tip.x - axis[0] * down}, units::meter_t{tip.y - axis[1] * down},
-            units::meter_t{tip.z - axis[2] * down},
-            frc::Rotation3d{0_rad, units::radian_t{pitch}, units::radian_t{std::atan2(n.y, n.x)}}});
-        return true;
-      }
-    }
-    // The trough (L1): the coral's centre comes down into it in front of the face.
-    const auto fcenter = reefscape::FaceCenter(red, face);
-    const double out = (c[0] - fcenter.x) * n.x + (c[1] - fcenter.y) * n.y;
-    const double along = -(c[0] - fcenter.x) * n.y + (c[1] - fcenter.y) * n.x;
-    if (out > -0.02 && out < fc::reef::kTroughDepth + 0.08 && std::abs(along) < 0.42 &&
-        c[2] < fc::reef::kTroughTopHeight + 0.02 && c[2] > fc::reef::kTroughHeight - 0.05) {
-      m_trough[alliance]++;
-      m_metrics.coralScored[0]++;
-      m_metrics.scoredOwnHub++;
-      AddPoints(frc::DriverStation::IsAutonomous() ? 3 : 2,
-                std::string{"coral L1 trough "} + fc::reef::kFaceNames[face]);
-      m_scoredCoral.push_back(frc::Pose3d{
-          units::meter_t{fcenter.x + n.x * 0.09}, units::meter_t{fcenter.y + n.y * 0.09},
-          units::meter_t{fc::reef::kTroughTopHeight - 0.03},
-          frc::Rotation3d{0_rad, 0_rad, units::radian_t{std::atan2(n.y, n.x) + kPi / 2}}});
-      return true;
-    }
-  }
-  return false;
-}
-
-void PhysicsWorld::StepCoral(double dt) {
-  const arm::ArmState a = ArmTrue();
-  const double volts = RollerVolts(Mechanism::kCoralRollers);
-  // Positive roller speed pulls the coral in (toward seated).
-  const double surface = m_coralRoller.Velocity() * end_effector::kCoralWheelRadiusM;
-  switch (m_coral.state) {
-    case Held::kNone: {
-      if (std::abs(volts) < 2.0 || !m_fieldEnabled) {
-        m_stationTimer = 0;
-        if (m_fieldEnabled) {
-          StepStandingCoral(volts);  // the end effector can still come down over, or hit, one
-        }
-        break;
-      }
-      // Coral station: the human player drops a coral down the chute once the opening is there.
-      const Vec3 tip = ArmPointWorld(arm::CoralTip(a));
-      bool atChute = false;
-      for (bool red : {false, true}) {
-        for (const auto& c : reefscape::ChuteExits(red)) {
-          atChute |= Dist(tip, c.x, c.y, c.z) <= sc::coral::kStationCaptureM;
-        }
-      }
-      if (StepStandingCoral(volts)) {
-        return;
-      }
-      // The station's coral comes in the open end: the wheels must pull that way.
-      m_stationTimer = atChute && volts > 0 ? m_stationTimer + dt : 0;
-      // A coral lying on the carpet where the wheel stacks are, lined up with them.
-      const Vec3 seat = HeldCoralCenter();
-      const Vec3 d = CoralDirectionWorld();
-      // A ground coral comes in the far end: the wheels must pull that way.
-      if (volts < 0 && seat[2] < 0.15 && std::abs(d[2]) < 0.3) {
-        for (auto it = m_groundCoral.begin(); it != m_groundCoral.end(); ++it) {
-          // Lying along the coral path (its far end toward the opening), within 20 deg.
-          const double along = std::abs(std::cos(it->yaw - std::atan2(d[1], d[0])));
-          if (!it->standing && along >= 0.94 &&
-              std::hypot(seat[0] - it->x, seat[1] - it->y) <= sc::coral::kGroundCaptureM) {
-            m_groundCoral.erase(it);
-            // In through the far end (the end effector hangs down, open end toward the robot).
-            m_coral = {Held::kEntering, -sc::coral::kTravelM + 0.005};
-            m_metrics.intaked++;
-            return;
-          }
-        }
-      }
-      if (m_stationTimer >= sc::coral::kStationLoadSeconds * m_perturbation.stationDelayScale) {
-        m_coral = {Held::kEntering, sc::coral::kTravelM - 0.005};
-        m_metrics.intaked++;
-        m_stationTimer = 0;
-      }
-      break;
-    }
-    case Held::kEntering:
-    case Held::kLeaving:
-    case Held::kSeated: {
-      // The wheels carry it along the path (s: from centred, toward the open end). Nothing stops it
-      // inside: it leaves through whichever end the wheels drive it to.
-      const double ds = -surface * dt;
-      m_coral.s += ds;
-      m_coral.state = std::abs(ds) < 1e-7          ? Held::kSeated
-                      : (m_coral.s > 0) == (ds > 0) ? Held::kLeaving
-                                                    : Held::kEntering;
-      // Pushed out over a pipe (either end): the pipe goes into the coral and it is on the branch.
-      const Vec3 out = CoralDirectionWorld();
-      const Vec3 travel = m_coral.s > 0 ? out : Vec3{-out[0], -out[1], -out[2]};
-      if (m_coral.state == Held::kLeaving && TryCaptureCoral(HeldCoralCenter(), travel)) {
-        m_coral = {};
-        m_metrics.shotsFired++;
-        break;
-      }
-      if (m_coral.s >= sc::coral::kTravelM) {
-        ReleaseCoral(1);
-      } else if (m_coral.s <= -sc::coral::kTravelM) {
-        ReleaseCoral(-1);
-      }
-      break;
-    }
-  }
-  // Coral in the air: gravity, and onto a pipe if one goes into it, else onto the carpet.
-  for (auto it = m_flyingCoral.begin(); it != m_flyingCoral.end();) {
-    it->v[2] -= kGravity * dt;
-    for (int k = 0; k < 3; k++) {
-      it->c[k] += it->v[k] * dt;
-    }
-    if (TryCaptureCoral(it->c, it->d)) {
-      it = m_flyingCoral.erase(it);
-      continue;
-    }
-    // On the carpet, or into the reef's body (it drops off it in front of the face).
-    const double low = it->c[2] - std::abs(it->d[2]) * arm::kCoralLengthM / 2;
-    bool inReef = false;
-    for (bool red : {false, true}) {
-      const auto rc = fc::reef::Center(red);
-      inReef |= std::hypot(it->c[0] - rc.X().value(), it->c[1] - rc.Y().value()) <
-                    fc::reef::kFaceApothem - 0.05 &&
-                it->c[2] < 1.9;
-    }
-    if (low <= 0.057 || inReef) {
-      m_metrics.coralMissed++;
-      char text[160];
-      std::snprintf(text, sizeof(text), "coral missed at t=%.2f s, landed near (%.2f, %.2f)",
-                    m_time, it->c[0], it->c[1]);
-      m_metrics.scores.emplace_back(text);
-      m_groundCoral.push_back({std::clamp(it->c[0], 0.2, fc::kFieldLength - 0.2),
-                               std::clamp(it->c[1], 0.2, fc::kFieldWidth - 0.2),
-                               std::atan2(it->d[1], it->d[0])});
-      it = m_flyingCoral.erase(it);
-      continue;
-    }
-    ++it;
-  }
-}
-
-void PhysicsWorld::KnockOver(GroundCoral& c, double yaw, const char* by) {
-  // It pivots on its base and lands lying half a coral length that way; the algae balanced on it
-  // falls.
-  c.standing = false;
-  c.entered = false;
-  c.yaw = yaw;
-  const double bx = c.x, by0 = c.y;
-  c.x += std::cos(yaw) * arm::kCoralLengthM / 2;
-  c.y += std::sin(yaw) * arm::kCoralLengthM / 2;
-  for (auto& f : m_fixedAlgae) {
-    if (f.present && f.z < 0.8 && std::hypot(f.x - bx, f.y - by0) < 0.05) {
-      f.present = false;
-      m_algaeBalls->Spawn(f.x, f.y, f.z, Vec3{std::cos(yaw) * 0.5, std::sin(yaw) * 0.5, 0});
-    }
-  }
-  char text[160];
-  std::snprintf(text, sizeof(text), "staged coral knocked over by the %s at t=%.2f s", by, m_time);
-  m_metrics.hits.emplace_back(text);
-}
-
-bool PhysicsWorld::StepStandingCoral(double volts) {
-  const arm::ArmState a = ArmTrue();
-  const Vec3 tip = ArmPointWorld(arm::CoralTip(a));
-  const Vec3 d = CoralDirectionWorld();  // out of the open end
-  constexpr double kAlignCos = 0.966;    // 15 deg
-  // The coral's top goes into the opening off-centre by up to this: the compliant wheel stacks
-  // squish about 1/2 in each side and lead it in.
-  constexpr double kPlayM = 0.03;
-  // The end effector around the opening, as a cylinder about the coral path (m).
-  constexpr double kBodyRadiusM = 0.15;
-  const double length = arm::kCoralLengthM;
-  const auto pose = m_swerve->Pose3();
-  const double cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
-  for (auto it = m_groundCoral.begin(); it != m_groundCoral.end(); ++it) {
-    if (!it->standing) {
-      continue;
-    }
-    // The bumpers run into it: over it goes.
-    {
-      const double dx = it->x - pose.x, dy = it->y - pose.y;
-      const double along = dx * cy + dy * sy, side = -dx * sy + dy * cy;
-      const double reach = sc::robot::kBumperLengthM / 2 + 0.057;
-      if (std::abs(along) < reach && std::abs(side) < reach) {
-        KnockOver(*it, pose.yaw, "bumpers");
-        continue;
-      }
-    }
-    // The end effector's body (its CAD outline across the plates) runs into it: over it goes,
-    // pushed the way the robot faces. (Coming down over it lined up is the opening, not the body.)
-    if (!it->entered) {
-      bool hit = false;
-      for (double z : {0.03, 0.10, 0.17, 0.24, 0.29}) {
-        const Vec3 e = WorldToEe(a, {it->x, it->y, z});
-        if (std::abs(e[2]) < arm::kAlgaeWheelHalfWidthM + 0.057 &&
-            arm::EndEffectorHullDistance(e[0], e[1]) < 0.057) {
-          hit = true;
-          break;
-        }
-      }
-      if (hit) {
-        KnockOver(*it, pose.yaw, "end effector");
-        continue;
-      }
-    }
-    const Vec3 r{it->x - tip[0], it->y - tip[1], length - tip[2]};  // tip to the coral's top
-    if (std::hypot(r[0], r[1]) > 0.6) {
-      it->entered = false;
-      continue;
-    }
-    // Into the opening (against d), and off the path's axis.
-    const double depth = -(r[0] * d[0] + r[1] * d[1] + r[2] * d[2]);
-    const Vec3 off{r[0] + d[0] * depth, r[1] + d[1] * depth, r[2] + d[2] * depth};
-    const double lateral = std::sqrt(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]);
-    const bool aligned = -d[2] >= kAlignCos && lateral <= kPlayM;
-    if (depth <= 0) {
-      it->entered = aligned;  // above its top: lined up or not
-      continue;
-    }
-    if (depth >= length + 0.15 || lateral > kBodyRadiusM) {
-      continue;  // clear of it
-    }
-    if (!(aligned && it->entered)) {
-      continue;  // in the opening off-axis: the body check below decides
-    }
-    // Lined up and coming down over it: the wheels grip it once it is in far enough, and pull it
-    // up inside (positive: in through the open end).
-    if (volts > 0 && length - depth < sc::coral::kTravelM - 0.005) {
-      m_coral = {Held::kEntering, length - depth};
-      m_groundCoral.erase(it);
-      m_metrics.intaked++;
-      return true;
-    }
-  }
-  return false;
 }
 
 namespace {
@@ -1068,45 +787,6 @@ double PhysicsWorld::CoralRangeNow(bool openEnd) const {
   const double at = openEnd ? half - end_effector::kCoralRangeInsetM
                             : -half + end_effector::kCoralRangeInsetM;
   return std::abs(at - m_coral.s) <= half ? kToCoralM : kToFarWheelsM;
-}
-
-void PhysicsWorld::ApplyCoralHardwareLimits() {
-  // Forward (pulling in through the open end) stops on the far CANrange, reverse on the open one,
-  // as the Talon does from the CANranges' 100 Hz detection; brake mode then holds the wheels.
-  if (m_coralIgnoreLimits) {
-    return;
-  }
-  const bool forward = m_coralRequestVolts > 0 && m_coralFarRangeSample < end_effector::kCoralDetectM;
-  const bool reverse =
-      m_coralRequestVolts < 0 && m_coralOpenRangeSample < end_effector::kCoralDetectM;
-  if (!forward && !reverse) {
-    return;
-  }
-  for (auto& m : m_motors) {
-    if (m->mechanism == Mechanism::kCoralRollers && !m->follower) {
-      m->emulator.SetControl(mayhem::sim::NeutralOut{});
-    }
-  }
-}
-
-void PhysicsWorld::ReleaseCoral(int side) {
-  // Out of the rollers: it carries on along its axis at the rollers' surface speed, plus the
-  // robot's own velocity.
-  const Vec3 out = CoralDirectionWorld();
-  const Vec3 d{out[0] * side, out[1] * side, out[2] * side};
-  const Vec3 c = HeldCoralCenter();
-  const double speed = std::abs(m_coralRoller.Velocity()) * end_effector::kCoralWheelRadiusM;
-  const auto v = m_swerve->FieldVelocity();
-  m_flyingCoral.push_back({c, d, {d[0] * speed + v.vx, d[1] * speed + v.vy, d[2] * speed}});
-  m_coral = {};
-  if (side > 0) {
-    m_metrics.shotsFired++;
-  } else {
-    char text[120];
-    std::snprintf(text, sizeof(text), "coral ran out the far end of the end effector at t=%.2f s",
-                  m_time);
-    m_metrics.hits.emplace_back(text);
-  }
 }
 
 namespace {
@@ -1361,7 +1041,26 @@ void PhysicsWorld::UpdateMetrics(double dt) {
     m_metrics.beachedSeconds += dt;
   }
   m_wasBeached = m_swerve->Beached();
-  m_metrics.maxTiltDeg = std::max(m_metrics.maxTiltDeg, m_swerve->TiltAngle() * 180 / kPi);
+  {
+    // A wheel lifting (driven onto a coral, the arm's reaction, a bump): the first time it tilts
+    // past 3 deg, say where and what it is touching.
+    const double tilt = m_swerve->TiltAngle() * 180 / kPi;
+    if (tilt > 3.0 && m_metrics.maxTiltDeg <= 3.0) {
+      const auto pose = m_swerve->Pose3();
+      double nearest = 1e9;
+      for (const auto& c : m_coralPieces->Pieces()) {
+        if (c.state != mayhem::sim::CylinderState::Held && c.state != mayhem::sim::CylinderState::Removed) {
+          nearest = std::min(nearest, std::hypot(c.position[0] - pose.x, c.position[1] - pose.y));
+        }
+      }
+      char text[200];
+      std::snprintf(text, sizeof(text),
+                    "robot tilted %.1f deg at t=%.2f s at (%.2f, %.2f); nearest loose coral %.2f m from its centre",
+                    tilt, m_time, pose.x, pose.y, nearest);
+      m_metrics.hits.emplace_back(text);
+    }
+    m_metrics.maxTiltDeg = std::max(m_metrics.maxTiltDeg, tilt);
+  }
   if (!m_metrics.tippedOver && m_swerve->TippedOver()) {
     char text[120];
     std::snprintf(text, sizeof(text), "tipped over at t=%.2f s", m_time);
@@ -1387,31 +1086,8 @@ void PhysicsWorld::Publish() {
                                arm::ComponentPose(a, arm::Component::kStage1),
                                arm::ComponentPose(a, arm::Component::kCarriage),
                                arm::ComponentPose(a, arm::Component::kEndEffector)});
-  // Coral: on the carpet, on the branches, and in the end effector.
-  std::vector<frc::Pose3d> coral = m_scoredCoral;
-  for (const auto& g : m_groundCoral) {
-    // Lying on the carpet (its 4.5 in OD resting on it), or standing on end (centre half a coral
-    // up, axis vertical) with a staged algae balanced on top.
-    coral.push_back(
-        g.standing
-            ? frc::Pose3d{units::meter_t{g.x}, units::meter_t{g.y},
-                          units::meter_t{arm::kCoralLengthM / 2},
-                          frc::Rotation3d{0_rad, units::radian_t{-kPi / 2}, units::radian_t{g.yaw}}}
-            : frc::Pose3d{units::meter_t{g.x}, units::meter_t{g.y}, 0.057_m,
-                          frc::Rotation3d{0_rad, 0_rad, units::radian_t{g.yaw}}});
-  }
-  auto coralPose = [](const Vec3& c, const Vec3& d) {
-    return frc::Pose3d{
-        units::meter_t{c[0]}, units::meter_t{c[1]}, units::meter_t{c[2]},
-        frc::Rotation3d{0_rad, units::radian_t{-std::asin(std::clamp(d[2], -1.0, 1.0))},
-                        units::radian_t{std::atan2(d[1], d[0])}}};
-  };
-  if (m_coral.state != Held::kNone) {
-    coral.push_back(coralPose(HeldCoralCenter(), CoralDirectionWorld()));
-  }
-  for (const auto& f : m_flyingCoral) {
-    coral.push_back(coralPose(f.c, f.d));
-  }
+  // Coral: every piece (loose, held, on a branch), as the rigid bodies the sim moves.
+  const std::vector<frc::Pose3d> coral = mayhem::sim::ToPoses(m_coralPieces->Poses());
   m_coralLog.Set(coral);
   std::vector<frc::Translation3d> coralPoints;
   for (const auto& p : coral) {

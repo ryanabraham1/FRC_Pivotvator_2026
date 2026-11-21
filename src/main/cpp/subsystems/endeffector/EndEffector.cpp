@@ -67,6 +67,7 @@ void EndEffector::UpdateCoral() {
   // coral's edge).
   const bool gone = m_coralGoneDebouncer.Calculate(!open && !far);
   m_coralSeen = open || far || (m_coralSeen && !gone);
+  m_coralSide = open && !far ? 1 : far && !open ? -1 : 0;
   if (open && far) {
     m_hasCoral = true;
   } else if (gone) {

@@ -39,6 +39,11 @@ class EndEffector : public DisableSubsystem {
   bool HasAlgae() const { return m_hasAlgae; }
   /** Either CANrange sees a coral (one coming in, or held). */
   bool CoralSeen() const { return m_coralSeen; }
+  /**
+   * Which end a coral seen by only one CANrange is toward: +1 the open end, -1 the far end, 0 both
+   * (or neither) see it.
+   */
+  int CoralSide() const { return m_coralSide; }
   const EndEffectorIOInputs& Inputs() const { return m_inputs; }
 
  private:
@@ -54,6 +59,7 @@ class EndEffector : public DisableSubsystem {
   EndEffectorIOInputs m_inputs;
   double m_coralVolts = 0, m_algaeVolts = 0;
   bool m_hasCoral = false, m_hasAlgae = false;
+  int m_coralSide = 0;
   Detector m_algaeDetector;
   void UpdateCoral();
   frc::Debouncer m_coralGoneDebouncer{end_effector::kCoralGoneSeconds,
