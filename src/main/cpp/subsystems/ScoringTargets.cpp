@@ -1,0 +1,151 @@
+// Copyright (c) 2025 FRC 3256
+// https://github.com/Team3256
+//
+// Use of this source code is governed by a
+// license that can be found in the LICENSE file at
+// the root directory of this project.
+
+#include "subsystems/ScoringTargets.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numbers>
+
+#include "FieldConstants.h"
+
+namespace scoring_targets {
+namespace fc = field_constants;
+namespace sp = arm_setpoints;
+using Goal = Superstructure::Goal;
+
+namespace {
+frc::Pose2d Make(double x, double y, double heading) {
+  return {units::meter_t{x}, units::meter_t{y}, frc::Rotation2d{units::radian_t{heading}}};
+}
+/** Field-frame pose of a blue element, flipped for red. */
+frc::Pose2d ForAlliance(const frc::Pose2d& blue, bool red) {
+  return red ? fc::FlipRotational(blue) : blue;
+}
+double Distance(const frc::Pose2d& a, const frc::Pose2d& b) {
+  return a.Translation().Distance(b.Translation()).value();
+}
+}  // namespace
+
+frc::Pose2d BranchPose(int face, bool left, double standoff, bool red) {
+  const double psi = fc::reef::FaceNormal(face, false);
+  const double d = fc::reef::kFaceApothem + kBumperHalfM + kContactGapM + standoff;
+  const double side = left ? 1.0 : -1.0;
+  // Facing the reef (heading psi + pi), the robot's left is (sin psi, -cos psi).
+  const double x =
+      fc::reef::kCenterX + d * std::cos(psi) + side * fc::reef::kBranchHalfSpacing * std::sin(psi);
+  const double y =
+      fc::reef::kCenterY + d * std::sin(psi) - side * fc::reef::kBranchHalfSpacing * std::cos(psi);
+  return ForAlliance(Make(x, y, psi + std::numbers::pi), red);
+}
+
+frc::Pose2d FacePose(int face, double standoff, bool red) {
+  const double psi = fc::reef::FaceNormal(face, false);
+  const double d = fc::reef::kFaceApothem + kBumperHalfM + kContactGapM + standoff;
+  return ForAlliance(Make(fc::reef::kCenterX + d * std::cos(psi),
+                          fc::reef::kCenterY + d * std::sin(psi), psi + std::numbers::pi),
+                     red);
+}
+
+frc::Pose2d StationPose(bool leftStation, double standoff, bool red) {
+  namespace st = fc::station;
+  const double ax = leftStation ? st::kLeftFaceAX : st::kRightFaceAX;
+  const double ay = leftStation ? st::kLeftFaceAY : st::kRightFaceAY;
+  const double bx = leftStation ? st::kLeftFaceBX : st::kRightFaceBX;
+  const double by = leftStation ? st::kLeftFaceBY : st::kRightFaceBY;
+  const double length = std::hypot(bx - ax, by - ay);
+  // Normal into the field (positive x).
+  double nx = (by - ay) / length, ny = -(bx - ax) / length;
+  if (nx < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const double d = kBumperHalfM + kContactGapM + standoff;
+  return ForAlliance(
+      Make((ax + bx) / 2 + nx * d, (ay + by) / 2 + ny * d, std::atan2(ny, nx) + std::numbers::pi),
+      red);
+}
+
+frc::Pose2d ProcessorPose(double standoff, bool red) {
+  const double d = kBumperHalfM + kContactGapM + standoff;
+  return ForAlliance(Make(fc::processor::kBlueX, fc::processor::kBlueY + d, -std::numbers::pi / 2),
+                     red);
+}
+
+frc::Pose2d BargePose(const frc::Pose2d& robot, bool red) {
+  // Facing the net from the alliance's side; the algae flies about 0.6 m forward before it drops
+  // in.
+  constexpr double kBackFromNet = 0.62;
+  const frc::Pose2d asBlue = red ? fc::FlipRotational(robot) : robot;
+  const double y = std::clamp(asBlue.Y().value(), fc::barge::kBlueNetMinY + 0.45,
+                              fc::barge::kBlueNetMaxY - 0.45);
+  return ForAlliance(Make(fc::barge::kNetX - kBackFromNet, y, 0.0), red);
+}
+
+std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bool red) {
+  const auto nearestBranch = [&](const sp::Setpoint& level) {
+    Target best{robot, ""};
+    double bestDistance = std::numeric_limits<double>::infinity();
+    for (int face = 0; face < fc::reef::kFaces; face++) {
+      for (bool left : {true, false}) {
+        const frc::Pose2d p = BranchPose(face, left, level.standoffM, red);
+        const double d = Distance(p, robot);
+        if (d < bestDistance) {
+          bestDistance = d;
+          best = {p, std::string{fc::reef::kFaceNames[face]} + (left ? " left " : " right ") +
+                         std::string{level.name}};
+        }
+      }
+    }
+    return best;
+  };
+  const auto nearestFace = [&](const sp::Setpoint& level) {
+    Target best{robot, ""};
+    double bestDistance = std::numeric_limits<double>::infinity();
+    for (int face = 0; face < fc::reef::kFaces; face++) {
+      const frc::Pose2d p = FacePose(face, level.standoffM, red);
+      const double d = Distance(p, robot);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = {p, std::string{fc::reef::kFaceNames[face]} + " " + std::string{level.name}};
+      }
+    }
+    return best;
+  };
+  switch (goal) {
+    case Goal::PREP_L1:
+    case Goal::PREP_L2:
+    case Goal::PREP_L3:
+    case Goal::PREP_L4:
+      return nearestBranch(Superstructure::SetpointFor(goal));
+    case Goal::STOW:
+      // Holding a coral with no level picked yet: line up for L4.
+      if (hasCoral) {
+        return nearestBranch(sp::kL4);
+      }
+      return std::nullopt;
+    case Goal::INTAKE_ALGAE_LOW:
+    case Goal::INTAKE_ALGAE_HIGH:
+      return nearestFace(Superstructure::SetpointFor(goal));
+    case Goal::INTAKE_STATION: {
+      const frc::Pose2d left = StationPose(true, sp::kStation.standoffM, red);
+      const frc::Pose2d right = StationPose(false, sp::kStation.standoffM, red);
+      return Distance(left, robot) < Distance(right, robot) ? Target{left, "Left station"}
+                                                            : Target{right, "Right station"};
+    }
+    case Goal::PREP_PROCESSOR:
+      return Target{ProcessorPose(sp::kProcessor.standoffM, red), "Processor"};
+    case Goal::PREP_BARGE:
+    case Goal::STOW_ALGAE:
+      return Target{BargePose(robot, red), "Barge"};
+    default:
+      return std::nullopt;
+  }
+}
+
+}  // namespace scoring_targets

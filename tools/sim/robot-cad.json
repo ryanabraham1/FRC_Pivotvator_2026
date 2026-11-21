@@ -1,0 +1,39 @@
+{
+  "_comment": "AdvantageScope robot asset from the Onshape export 00. Main Unconstrained.glb (stowed: elevator flat, carriage in, wrist at its CAD pose). First tag the arm stages: uv run tools/sim/tag_arm_stages.py <glb> build/sim/robot.tagged.glb, then: uv run tools/sim/cad-to-advantagescope.py build/sim/robot.tagged.glb tools/sim/robot-cad.json --out ~/Library/Application\\ Support/AdvantageScope/userAssets (see docs/sim/README.md). CAD frame: z up, robot front is CAD -y, frame centre at CAD x=y=0, carpet at z=0. Components are logged in this order as RealOutputs/Sim/Components (true) and RealOutputs/Superstructure/Components (measured), from arm::ComponentPose (ArmComponents.h).",
+  "name": "Pivotvator 2025",
+  "frame": { "forward": "-y", "up": "+z", "origin": [0, 0, 0], "floor": 0 },
+  "units": 1.0,
+  "drop": [
+    "(?i)SHCS|BHCS|screw|locknut|\\bnut\\b|washer|rivet|bearing|bushing|spacer|standoff",
+    "Origin Cube"
+  ],
+  "targetMB": 30,
+  "components": [
+    {
+      "name": "Elevator fixed stage",
+      "_comment": "Fixed rails, elevator gearbox and its two Kraken X60s, the 64t pivot sprockets: rotate about the pivot tube.",
+      "match": ["\\[FIXED\\]$"],
+      "joint": { "type": "revolute", "axis": [0, -1, 0], "origin": [-0.238, 0, 0.343] }
+    },
+    {
+      "name": "Elevator stage 1",
+      "match": ["\\[STAGE1\\]$"],
+      "joint": { "type": "revolute", "axis": [0, -1, 0], "origin": [-0.238, 0, 0.343] }
+    },
+    {
+      "name": "Carriage",
+      "_comment": "Carriage tube, cable chain, belt clamps, the wrist motor and cycloidal housings.",
+      "match": ["\\[CARRIAGE\\]$"],
+      "joint": { "type": "revolute", "axis": [0, -1, 0], "origin": [-0.238, 0, 0.343] }
+    },
+    {
+      "name": "End effector",
+      "_comment": "Coral and algae rollers about the wrist axis (the 15T spline shaft, robot x 0.500, z 0.1965 stowed).",
+      "match": ["\\[EE\\]$"],
+      "joint": { "type": "revolute", "axis": [0, -1, 0], "origin": [0.500, 0, 0.1965] }
+    }
+  ],
+  "dropOutside": { "min": [-0.6, -0.6, -0.05], "max": [0.9, 0.6, 1.0] },
+  "dropBelowFloor": 0.035,
+  "quadric": false
+}

@@ -1,0 +1,400 @@
+// Copyright (c) 2025 FRC 3256
+// https://github.com/Team3256
+//
+// Use of this source code is governed by a
+// license that can be found in the LICENSE file at
+// the root directory of this project.
+
+#include "RobotContainer.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+#include <frc/DriverStation.h>
+#include <frc/RobotBase.h>
+#include <frc/smartdashboard/SmartDashboard.h>
+
+#include "sim/PhysicsWorld.h"
+#include "sim/SimMechs.h"
+#include "subsystems/ScoringTargets.h"
+#include "subsystems/arm/ArmSetpoints.h"
+#include "subsystems/arm/ElevatorConstants.h"
+#include "subsystems/arm/JointIOSim.h"
+#include "subsystems/arm/PivotConstants.h"
+#include "subsystems/arm/WristConstants.h"
+#include "subsystems/endeffector/EndEffectorIOSim.h"
+#include "subsystems/swerve/SwerveConstants.h"
+#include "subsystems/vision/VisionConstants.h"
+#include "subsystems/vision/VisionIOSim.h"
+#include "utils/Util.h"
+#ifndef ROBOT_DESKTOP_BUILD
+#include "subsystems/vision/VisionIOPhotonVision.h"
+#endif
+
+using namespace swerve_constants;
+
+namespace {
+bool IsSim() { return frc::RobotBase::IsSimulation(); }
+
+JointHardware PivotHardware() {
+  JointHardware h;
+  h.name = "Pivot";
+  h.leaderId = pivot::kLeaderMotorId;
+  for (std::size_t i = 0; i < pivot::kFollowerMotorIds.size(); i++) {
+    h.followers.emplace_back(pivot::kFollowerMotorIds[i], pivot::kFollowerOpposed[i]);
+  }
+  h.config = pivot::MotorConfigs();
+  h.useFoc = pivot::kUseFOC;
+  h.configRetries = pivot::kFlashConfigRetries;
+  h.updateFrequency = pivot::kUpdateFrequency;
+  h.mechanism = sim::Mechanism::kPivot;
+  return h;
+}
+
+JointHardware ElevatorHardware() {
+  JointHardware h;
+  h.name = "Elevator";
+  h.leaderId = elevator::kLeaderMotorId;
+  h.followers.emplace_back(elevator::kFollowerMotorId, elevator::kFollowerOpposed);
+  h.config = elevator::MotorConfigs();
+  h.useFoc = elevator::kUseFOC;
+  h.configRetries = elevator::kFlashConfigRetries;
+  h.updateFrequency = elevator::kUpdateFrequency;
+  h.mechanism = sim::Mechanism::kElevator;
+  return h;
+}
+
+JointHardware WristHardware() {
+  JointHardware h;
+  h.name = "Wrist";
+  h.leaderId = wrist::kMotorId;
+  h.config = wrist::MotorConfigs();
+  h.useFoc = wrist::kUseFOC;
+  h.configRetries = wrist::kFlashConfigRetries;
+  h.updateFrequency = wrist::kUpdateFrequency;
+  h.mechanism = sim::Mechanism::kWrist;
+  h.krakenX44 = true;
+  return h;
+}
+
+std::unique_ptr<JointIO> MakeJointIO(JointHardware hardware) {
+  if (IsSim()) {
+    return std::make_unique<JointIOSim>(std::move(hardware));
+  }
+  return std::make_unique<JointIOTalonFX>(std::move(hardware));
+}
+
+std::unique_ptr<EndEffectorIO> MakeEndEffectorIO() {
+  if (IsSim()) {
+    return std::make_unique<EndEffectorIOSim>();
+  }
+  return std::make_unique<EndEffectorIOTalonFX>();
+}
+
+std::vector<std::unique_ptr<VisionIO>> MakeVisionIO() {
+  std::vector<std::unique_ptr<VisionIO>> io;
+  const std::pair<std::string_view, frc::Transform3d> cameras[] = {
+      {vision::kFrontLeftCam, vision::kRobotToFrontLeftCam},
+      {vision::kFrontRightCam, vision::kRobotToFrontRightCam}};
+  for (const auto& [name, transform] : cameras) {
+    if (IsSim()) {
+      if (constants::feature_flags::kSimulateVision) {
+        // The camera sees the robot's true pose (plus noise), not the pose estimate.
+        io.push_back(std::make_unique<VisionIOSim>(
+            transform, [] { return sim::PhysicsWorld::Get().TruePose(); },
+            sim::PhysicsWorld::Get().GetPerturbation().visionNoise));
+      } else {
+        io.push_back(std::make_unique<VisionIO>());
+      }
+    } else {
+#ifndef ROBOT_DESKTOP_BUILD
+      io.push_back(std::make_unique<VisionIOPhotonVision>(name, transform));
+#else
+      io.push_back(std::make_unique<VisionIO>());
+#endif
+    }
+  }
+  return io;
+}
+
+/** sign(v) * v^2, inverted: the driver's squared stick response (stick forward is -1). */
+double SquareInput(double v) { return -(util::Signum(v) * v * v); }
+constexpr double kTwoPi = 2 * std::numbers::pi;
+}  // namespace
+
+RobotContainer::RobotContainer()
+    : m_logger{TunerConstants::kSpeedAt12Volts.value()},
+      m_pivot{true,
+              "Pivot",
+              MakeJointIO(PivotHardware()),
+              pivot::kToleranceRotations,
+              pivot::kMinRotations,
+              pivot::kMaxRotations},
+      m_elevator{true,
+                 "Elevator",
+                 MakeJointIO(ElevatorHardware()),
+                 elevator::kToleranceMeters,
+                 elevator::kMinMeters,
+                 elevator::kMaxMeters},
+      m_wrist{true,
+              "Wrist",
+              MakeJointIO(WristHardware()),
+              wrist::kToleranceRotations,
+              wrist::kMinRotations,
+              wrist::kMaxRotations},
+      m_endEffector{true, MakeEndEffectorIO()},
+      m_drivetrain{TunerConstants::CreateDrivetrain()},
+      m_vision{[this](const frc::Pose2d& pose, units::second_t timestamp,
+                      const std::array<double, 3>& stdDevs) {
+                 m_drivetrain.AddVisionMeasurement(pose, timestamp, stdDevs);
+               },
+               MakeVisionIO()},
+      m_superstructure{m_pivot, m_elevator, m_wrist, m_endEffector} {
+  // The robot boots stowed: elevator flat on its hardstops and fully in, rollers folded up.
+  const auto stow = arm_setpoints::kStow.State();
+  m_pivot.ResetPosition(stow.pivot / kTwoPi);
+  m_elevator.ResetPosition(stow.extension);
+  m_wrist.ResetPosition(stow.wrist / kTwoPi);
+  ConfigureMayhemAutoChooser();
+  ConfigureSwerve();
+  // Buttons' starting state, so a button already down at startup is not a press.
+  SampleDriverButtons();
+  frc::SmartDashboard::PutData("Field Visualize", &m_field2d);
+  if (IsSim()) {
+    SimMechs::GetInstance().PublishToNT();
+  }
+}
+
+void RobotContainer::ConfigureMayhemAutoChooser() {
+  // The project's routine order is the chooser order.
+  for (const auto& definition : mayhem_generated::routines) {
+    const auto* def = &definition;
+    m_mayhemAutoChooser.AddRoutine(std::string{def->name}, [this, def] {
+      return suite_autos::Routine(*def, m_drivetrain, m_superstructure);
+    });
+  }
+  frc::SmartDashboard::PutData("Mayhem Auto Chooser", &m_mayhemAutoChooser);
+}
+
+void RobotContainer::ConfigureSwerve() {
+  m_drive.WithDeadband(units::meters_per_second_t{deadbandMultiplier * MaxSpeed})
+      .WithRotationalDeadband(units::radians_per_second_t{deadbandMultiplier * MaxAngularRate})
+      .WithDriveRequestType(ctre::phoenix6::swerve::DriveRequestType::Velocity);
+  m_drivetrain.RegisterTelemetry([this](const subsystems::Drivetrain::SwerveDriveState& state) {
+    m_logger.Telemeterize(state);
+  });
+}
+
+double RobotContainer::ArmLimitedMaxSpeed() const {
+  namespace au = arm_up;
+  const double h = m_superstructure.ArmHeight();
+  const double f = std::clamp(
+      (h - au::kArmHeightFullSpeed) / (au::kArmHeightSlow - au::kArmHeightFullSpeed), 0.0, 1.0);
+  return MaxSpeed * (1.0 - f * (1.0 - au::kArmUpSpeedFraction));
+}
+
+ctre::phoenix6::swerve::requests::FieldCentric& RobotContainer::DriveRequest() {
+  namespace au = arm_up;
+  auto& hid = m_driverController;
+  const double maxSpeed = ArmLimitedMaxSpeed();
+  const double accelFraction = 1.0 - (1.0 - maxSpeed / MaxSpeed) / (1.0 - au::kArmUpSpeedFraction) *
+                                         (1.0 - au::kArmUpAccelFraction);
+  const double maxStep = au::kMaxDriverAccel * accelFraction * 0.02;
+  const double vx = SquareInput(hid.GetLeftY()) * maxSpeed;
+  const double vy = SquareInput(hid.GetLeftX()) * maxSpeed;
+  // Acceleration limit (lower with the arm up), on the requested velocity vector.
+  const double dx = vx - m_lastVx, dy = vy - m_lastVy;
+  const double step = std::hypot(dx, dy);
+  const double scale = step > maxStep ? maxStep / step : 1.0;
+  m_lastVx += dx * scale;
+  m_lastVy += dy * scale;
+  m_maxSpeedLog.Set(maxSpeed);
+  return m_drive.WithVelocityX(units::meters_per_second_t{m_lastVx})
+      .WithVelocityY(units::meters_per_second_t{m_lastVy})
+      .WithRotationalRate(units::radians_per_second_t{-hid.GetRightX() * MaxAngularRate});
+}
+
+void RobotContainer::SampleDriverButtons() {
+  auto& c = m_driverController;
+  m_a.Update(c.GetAButton());
+  m_b.Update(c.GetBButton());
+  m_x.Update(c.GetXButton());
+  m_y.Update(c.GetYButton());
+  m_leftTrigger.Update(c.GetLeftTriggerAxis() > 0.5);
+  m_rightTrigger.Update(c.GetRightTriggerAxis() > 0.5);
+  m_leftBumper.Update(c.GetLeftBumperButton());
+  m_rightBumper.Update(c.GetRightBumperButton());
+  const int pov = c.GetPOV();
+  m_povUp.Update(pov == 0);
+  m_povRight.Update(pov == 90);
+  m_povDown.Update(pov == 180);
+  m_povLeft.Update(pov == 270);
+  m_leftStick.Update(c.GetLeftStickButton());
+  m_rightStick.Update(c.GetRightStickButton());
+  m_back.Update(c.GetBackButton());
+  m_start.Update(c.GetStartButton());
+}
+
+void RobotContainer::UpdateDriverButtons() {
+  SampleDriverButtons();
+  // Presses while disabled, or during an auto, do nothing (and are not remembered for later).
+  if (!frc::DriverStation::IsEnabled() || IsAutoRunning()) {
+    m_superstructure.SetOperatorInputs({});
+    m_driveMode = DriveMode::kNormal;
+    return;
+  }
+  m_superstructure.SetOperatorInputs({.stationPressed = m_leftTrigger.Rose(),
+                                      .stationReleased = m_leftTrigger.Fell(),
+                                      .groundPressed = m_leftBumper.Rose(),
+                                      .groundReleased = m_leftBumper.Fell(),
+                                      .l1Pressed = m_a.Rose(),
+                                      .l2Pressed = m_b.Rose(),
+                                      .l3Pressed = m_x.Rose(),
+                                      .l4Pressed = m_y.Rose(),
+                                      .algaeHighPressed = m_povUp.Rose(),
+                                      .algaeLowPressed = m_povDown.Rose(),
+                                      .algaeGroundPressed = m_povLeft.Rose(),
+                                      .processorPressed = m_povRight.Rose(),
+                                      .bargePressed = m_leftStick.Rose(),
+                                      .stowPressed = m_back.Rose(),
+                                      .scoreHeld = m_rightTrigger.Get(),
+                                      .ejectHeld = m_rightStick.Get()});
+  if (m_start.Rose()) {
+    m_drivetrain.SeedFieldCentric();
+  }
+  m_driveMode = m_rightBumper.Get() && m_alignTarget ? DriveMode::kAlign : DriveMode::kNormal;
+}
+
+void RobotContainer::UpdateAutonomous() {
+  m_mayhemAutoChooser.Periodic();
+  const bool autoEnabled = frc::DriverStation::IsAutonomousEnabled();
+  if (autoEnabled && !m_autoEnabled) {
+    m_runningAuto = m_mayhemAutoChooser.SelectedRoutine();
+    if (m_runningAuto != nullptr) {
+      m_runningAuto->Start();
+    }
+  } else if (!autoEnabled && m_runningAuto != nullptr) {
+    m_runningAuto->Stop();
+    m_runningAuto = nullptr;
+  }
+  m_autoEnabled = autoEnabled;
+  if (m_runningAuto != nullptr) {
+    m_runningAuto->Periodic();
+  }
+}
+
+void RobotContainer::UpdateAlignTarget() {
+  const auto target = scoring_targets::For(m_superstructure.GetGoal(), m_superstructure.HasCoral(),
+                                           m_drivetrain.State().Pose, suite_autos::IsRed());
+  if (target) {
+    m_alignTarget = target->pose;
+    m_alignTargetNameLog.Set(target->name);
+    m_alignTargetObject->SetPose(target->pose);
+  } else {
+    m_alignTarget.reset();
+    m_alignTargetNameLog.Set("");
+    m_alignTargetObject->SetPoses(std::span<const frc::Pose2d>{});
+  }
+}
+
+void RobotContainer::UpdateDrive() {
+  if (!frc::DriverStation::IsEnabled() || IsAutoRunning()) {
+    m_lastVx = m_lastVy = 0;
+    return;
+  }
+  if (m_driveMode == DriveMode::kAlign && m_alignTarget) {
+    const double maxSpeed = std::min(align::kMaxSpeed, ArmLimitedMaxSpeed());
+    m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
+    const auto v = m_drivetrain.GetFieldRelativeSpeeds();
+    // Hand back to the driver smoothly (operator frame = field frame for blue, flipped for red).
+    const double sign = suite_autos::IsRed() ? -1.0 : 1.0;
+    m_lastVx = sign * v.vx.value();
+    m_lastVy = sign * v.vy.value();
+    return;
+  }
+  m_alignedLog.Set(false);
+  m_drivetrain.SetControl(DriveRequest());
+}
+
+RobotContainer::~RobotContainer() {
+  // Before any member goes away: the drivetrain holds references to requests owned here.
+  m_drivetrain.Shutdown();
+  if (IsSim()) {
+    sim::PhysicsWorld::Destroy();
+  }
+}
+
+void RobotContainer::BeginLoop() { m_drivetrain.InvalidateStateCache(); }
+
+void RobotContainer::Periodic() {
+  // Inputs first: mechanisms, then the drivetrain and vision into the pose estimate.
+  m_pivot.Periodic();
+  m_elevator.Periodic();
+  m_wrist.Periodic();
+  m_endEffector.Periodic();
+  m_drivetrain.Periodic();
+  m_vision.Periodic();
+
+  // Requests, then control.
+  UpdateAlignTarget();
+  UpdateDriverButtons();
+  UpdateAutonomous();
+  UpdateDrive();
+  m_driveModeLog.Set(IsAutoRunning()                    ? "Auto"
+                     : m_driveMode == DriveMode::kAlign ? "Align"
+                                                        : "Normal");
+  m_superstructure.Periodic();
+
+  m_field2d.SetRobotPose(m_drivetrain.State().Pose);
+  if (IsSim()) {
+    SimMechs::GetInstance().Update(m_superstructure.Measured(),
+                                   m_superstructure.CurrentSetpoint().State(),
+                                   m_superstructure.HasCoral(), m_superstructure.HasAlgae());
+  }
+  UpdateAutoPreview();
+}
+
+void RobotContainer::UpdateAutoPreview() {
+  if (!frc::DriverStation::IsDisabled()) {
+    if (m_autoPreviewShown) {
+      m_autoPathObject->SetPoses(std::span<const frc::Pose2d>{});
+      m_autoStartObject->SetPoses(std::span<const frc::Pose2d>{});
+      m_autoPreviewShown = false;
+      m_autoStartPose.reset();
+    }
+    return;
+  }
+  const std::string& selected = m_mayhemAutoChooser.Selected();
+  const bool red = suite_autos::IsRed();
+  if (!m_autoPreviewShown || selected != m_autoPreviewName || red != m_autoPreviewRed) {
+    m_autoPreviewShown = true;
+    m_autoPreviewName = selected;
+    m_autoPreviewRed = red;
+    m_autoStartPose.reset();
+    std::vector<frc::Pose2d> path;
+    if (const auto* def = suite_autos::Find(selected)) {
+      m_autoStartPose = suite_autos::ToWpi(suite_autos::Resolve(def->startPose, red));
+      path = suite_autos::Preview(*def, red);
+    }
+    m_autoPathObject->SetPoses(path);
+    if (m_autoStartPose) {
+      m_autoStartObject->SetPose(*m_autoStartPose);
+    } else {
+      m_autoStartObject->SetPoses(std::span<const frc::Pose2d>{});
+    }
+  }
+  if (m_autoStartPose) {
+    const frc::Pose2d& pose = m_drivetrain.State().Pose;
+    const double distance = pose.Translation().Distance(m_autoStartPose->Translation()).value();
+    const double heading =
+        std::abs((pose.Rotation() - m_autoStartPose->Rotation()).Degrees().value());
+    m_autoStartDistanceLog.Set(distance);
+    m_autoStartHeadingLog.Set(heading);
+    m_autoAtStart = distance <= kAutoStartToleranceMeters && heading <= kAutoStartToleranceDegrees;
+    m_autoAtStartLog.Set(m_autoAtStart);
+  } else {
+    m_autoAtStart = false;
+  }
+}

@@ -1,0 +1,49 @@
+// Copyright (c) 2025 FRC 3256
+// https://github.com/Team3256
+//
+// Use of this source code is governed by a
+// license that can be found in the LICENSE file at
+// the root directory of this project.
+
+#pragma once
+
+#include <cmath>
+#include <numbers>
+
+#include <frc/geometry/Pose2d.h>
+#include <frc/geometry/Rotation2d.h>
+
+#include "subsystems/swerve/generated/TunerConstants.h"
+
+namespace swerve_constants {
+
+inline constexpr double deadbandMultiplier = 0.15;
+inline constexpr double MaxSpeed = TunerConstants::kSpeedAt12Volts.value();
+inline constexpr double MaxAngularRate = 1.5 * std::numbers::pi;
+inline constexpr double SlowMaxSpeed = MaxSpeed * 0.3;
+inline constexpr double SlowMaxAngular = MaxAngularRate * 0.3;
+inline constexpr double SuperSlowMaxSpeed = MaxSpeed * 0.15;
+
+/**
+ * Driving with the arm up: the top speed and acceleration fall as the arm rises, so the robot does
+ * not tip (the CoM climbs from 0.14 m to ~0.45 m at L4). Full speed below kArmHeightFullSpeed,
+ * kArmUpSpeedFraction of it at kArmHeightSlow and above.
+ */
+namespace arm_up {
+inline constexpr double kArmHeightFullSpeed = 0.75;
+inline constexpr double kArmHeightSlow = 1.9;
+inline constexpr double kArmUpSpeedFraction = 0.35;
+inline constexpr double kArmUpAccelFraction = 0.35;
+/** Driver translation slew limit with the arm down (m/s^2). */
+inline constexpr double kMaxDriverAccel = 9.0;
+}  // namespace arm_up
+
+/** Auto-align (right bumper): PID straight to the target pose. */
+namespace align {
+inline constexpr double kTranslationKP = 4.0;
+inline constexpr double kRotationKP = 5.0;
+inline constexpr double kMaxSpeed = 3.0;
+inline constexpr double kMaxOmega = 4.0;
+}  // namespace align
+
+}  // namespace swerve_constants

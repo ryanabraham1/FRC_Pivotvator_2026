@@ -1,0 +1,3507 @@
+{
+  "format": "mayhem-suite",
+  "version": 1,
+  "revision": 1,
+  "id": "pivotvator-2025",
+  "name": "Pivotvator (2025 REEFSCAPE)",
+  "field": {
+    "name": "2025 REEFSCAPE",
+    "width": 17.548,
+    "height": 8.052
+  },
+  "robot": {
+    "name": "Pivotvator swerve (MK4n, Kraken X60)",
+    "length": 0.813,
+    "width": 0.813,
+    "start": {
+      "x": 7.2,
+      "y": 4.026,
+      "heading": 3.1416
+    },
+    "constraints": {
+      "maxVelocity": 4.2,
+      "maxAcceleration": 5.0,
+      "maxAngularVelocity": 6.0,
+      "maxAngularAcceleration": 12.0,
+      "translationKp": 5.0,
+      "rotationKp": 4.0,
+      "anticipateSpeedCaps": true
+    }
+  },
+  "signals": [
+    {
+      "key": "superstructure.hasCoral",
+      "name": "Holding a coral",
+      "type": "boolean",
+      "initial": true,
+      "category": "sensor"
+    },
+    {
+      "key": "superstructure.hasAlgae",
+      "name": "Holding an algae",
+      "type": "boolean",
+      "initial": false,
+      "category": "sensor"
+    },
+    {
+      "key": "superstructure.atGoal",
+      "name": "Arm at its goal",
+      "type": "boolean",
+      "initial": false,
+      "category": "sensor"
+    }
+  ],
+  "routines": [
+    {
+      "id": "leave",
+      "name": "Leave",
+      "start": {
+        "x": 7.2,
+        "y": 4.026,
+        "heading": 3.1416
+      },
+      "initial": "leave-drive",
+      "nodes": [
+        {
+          "id": "leave-drive",
+          "name": "Off the starting line",
+          "kind": "pose",
+          "goal": {
+            "x": 6.2,
+            "y": 4.026,
+            "heading": 3.1416,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 2.0,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "leave-done",
+          "name": "Done",
+          "kind": "finish",
+          "timeout": 1
+        }
+      ],
+      "transitions": [
+        {
+          "id": "t0",
+          "from": "leave-drive",
+          "to": "leave-done",
+          "condition": {
+            "kind": "always"
+          }
+        }
+      ]
+    },
+    {
+      "id": "center-l4",
+      "name": "Center L4",
+      "start": {
+        "x": 7.2,
+        "y": 4.026,
+        "heading": 3.1416
+      },
+      "initial": "center-l4-1-approach",
+      "nodes": [
+        {
+          "id": "center-l4-1-approach",
+          "name": "Approach H (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 6.4477,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.2,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-l4-1-drive",
+          "name": "Line up H (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 5.7477,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-l4-1-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-l4-1-score",
+          "name": "Score H (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-l4-1-backoff",
+          "name": "Back off H (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 6.1977,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "center-l4-done",
+          "name": "Done",
+          "kind": "finish",
+          "timeout": 1
+        }
+      ],
+      "transitions": [
+        {
+          "id": "t0",
+          "from": "center-l4-1-approach",
+          "to": "center-l4-1-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t1",
+          "from": "center-l4-1-drive",
+          "to": "center-l4-1-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t2",
+          "from": "center-l4-1-arm",
+          "to": "center-l4-1-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t3",
+          "from": "center-l4-1-score",
+          "to": "center-l4-1-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t4",
+          "from": "center-l4-1-backoff",
+          "to": "center-l4-done",
+          "condition": {
+            "kind": "always"
+          }
+        }
+      ]
+    },
+    {
+      "id": "center-barge",
+      "name": "Center L4 + 2 Barge",
+      "start": {
+        "x": 7.2,
+        "y": 4.026,
+        "heading": 3.1416
+      },
+      "initial": "center-barge-1-approach",
+      "nodes": [
+        {
+          "id": "center-barge-1-approach",
+          "name": "Approach H (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 6.4477,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.2,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-1-drive",
+          "name": "Line up H (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 5.7477,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-1-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-1-score",
+          "name": "Score H (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-1-backoff",
+          "name": "Back off H (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 6.1977,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "center-barge-2-algae",
+          "name": "GH low algae",
+          "kind": "pose",
+          "goal": {
+            "x": 5.8677,
+            "y": 4.0259,
+            "heading": 3.1416,
+            "translationTolerance": 0.04,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.1,
+                "key": "superstructure.algaeLow"
+              }
+            ]
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-2-grab",
+          "name": "Grab GH algae",
+          "kind": "action",
+          "action": "superstructure.algaeLow",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-2-back",
+          "name": "Back off GH",
+          "kind": "pose",
+          "goal": {
+            "x": 6.3677,
+            "y": 4.0259,
+            "heading": 3.1416,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 2.0,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-2-tobarge",
+          "name": "Toward the barge (net 1)",
+          "kind": "pose",
+          "goal": {
+            "x": 7.454,
+            "y": 5.35,
+            "heading": 0.0,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.7,
+                "key": "superstructure.barge"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-2-barge",
+          "name": "Barge (net 1)",
+          "kind": "pose",
+          "goal": {
+            "x": 8.154,
+            "y": 5.35,
+            "heading": 0.0,
+            "translationTolerance": 0.06,
+            "rotationTolerance": 0.05,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-2-armup",
+          "name": "Arm to barge",
+          "kind": "action",
+          "action": "superstructure.barge",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-2-throw",
+          "name": "Throw algae (net 1)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-3-toalgae",
+          "name": "Toward IJ",
+          "kind": "pose",
+          "goal": {
+            "x": 5.4685,
+            "y": 5.7219,
+            "heading": -2.0944,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.algaeHigh"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-3-algae",
+          "name": "IJ high algae",
+          "kind": "pose",
+          "goal": {
+            "x": 5.1185,
+            "y": 5.1157,
+            "heading": -2.0944,
+            "translationTolerance": 0.04,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-3-grab",
+          "name": "Grab IJ algae",
+          "kind": "action",
+          "action": "superstructure.algaeHigh",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-3-back",
+          "name": "Back off IJ",
+          "kind": "pose",
+          "goal": {
+            "x": 5.3685,
+            "y": 5.5487,
+            "heading": -2.0944,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 2.0,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-3-tobarge",
+          "name": "Toward the barge (net 2)",
+          "kind": "pose",
+          "goal": {
+            "x": 7.454,
+            "y": 6.25,
+            "heading": 0.0,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.7,
+                "key": "superstructure.barge"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-3-barge",
+          "name": "Barge (net 2)",
+          "kind": "pose",
+          "goal": {
+            "x": 8.154,
+            "y": 6.25,
+            "heading": 0.0,
+            "translationTolerance": 0.06,
+            "rotationTolerance": 0.05,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "center-barge-3-armup",
+          "name": "Arm to barge",
+          "kind": "action",
+          "action": "superstructure.barge",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-3-throw",
+          "name": "Throw algae (net 2)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "center-barge-done",
+          "name": "Done",
+          "kind": "finish",
+          "timeout": 1
+        }
+      ],
+      "transitions": [
+        {
+          "id": "t0",
+          "from": "center-barge-1-approach",
+          "to": "center-barge-1-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t1",
+          "from": "center-barge-1-drive",
+          "to": "center-barge-1-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t2",
+          "from": "center-barge-1-arm",
+          "to": "center-barge-1-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t3",
+          "from": "center-barge-1-score",
+          "to": "center-barge-1-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t4",
+          "from": "center-barge-1-backoff",
+          "to": "center-barge-2-algae",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t5",
+          "from": "center-barge-2-algae",
+          "to": "center-barge-2-grab",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t6",
+          "from": "center-barge-2-grab",
+          "to": "center-barge-2-back",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t7",
+          "from": "center-barge-2-back",
+          "to": "center-barge-2-tobarge",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t8",
+          "from": "center-barge-2-tobarge",
+          "to": "center-barge-2-barge",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t9",
+          "from": "center-barge-2-barge",
+          "to": "center-barge-2-armup",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t10",
+          "from": "center-barge-2-armup",
+          "to": "center-barge-2-throw",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t11",
+          "from": "center-barge-2-throw",
+          "to": "center-barge-3-toalgae",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t12",
+          "from": "center-barge-3-toalgae",
+          "to": "center-barge-3-algae",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t13",
+          "from": "center-barge-3-algae",
+          "to": "center-barge-3-grab",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t14",
+          "from": "center-barge-3-grab",
+          "to": "center-barge-3-back",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t15",
+          "from": "center-barge-3-back",
+          "to": "center-barge-3-tobarge",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t16",
+          "from": "center-barge-3-tobarge",
+          "to": "center-barge-3-barge",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t17",
+          "from": "center-barge-3-barge",
+          "to": "center-barge-3-armup",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t18",
+          "from": "center-barge-3-armup",
+          "to": "center-barge-3-throw",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t19",
+          "from": "center-barge-3-throw",
+          "to": "center-barge-done",
+          "condition": {
+            "kind": "always"
+          }
+        }
+      ]
+    },
+    {
+      "id": "left-coral",
+      "name": "Left 3 Coral L4",
+      "start": {
+        "x": 7.2,
+        "y": 6.15,
+        "heading": 3.1416
+      },
+      "initial": "left-coral-1-approach",
+      "nodes": [
+        {
+          "id": "left-coral-1-approach",
+          "name": "Approach IJ right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 5.3262,
+            "y": 5.804,
+            "heading": -2.0944,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.45,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-1-drive",
+          "name": "Line up IJ right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 4.9762,
+            "y": 5.1978,
+            "heading": -2.0944,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "left-coral-1-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-1-score",
+          "name": "Score IJ right (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-1-backoff",
+          "name": "Back off IJ right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 5.2012,
+            "y": 5.5875,
+            "heading": -2.0944,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "left-coral-2-toward",
+          "name": "Toward left station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.6,
+            "y": 6.4244,
+            "heading": 2.2272,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.intakeStation"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-2-station",
+          "name": "Left coral station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.1728,
+            "y": 6.9789,
+            "heading": 2.2272,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "left-coral-2-load",
+          "name": "Load coral (left station)",
+          "kind": "action",
+          "action": "superstructure.intakeStation",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-2-approach",
+          "name": "Approach KL left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.6524,
+            "y": 5.804,
+            "heading": -1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.75,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-2-drive",
+          "name": "Line up KL left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 4.0024,
+            "y": 5.1978,
+            "heading": -1.0472,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "left-coral-2-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-2-score",
+          "name": "Score KL left (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-2-backoff",
+          "name": "Back off KL left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.7774,
+            "y": 5.5875,
+            "heading": -1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "left-coral-3-toward",
+          "name": "Toward left station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.6,
+            "y": 6.4244,
+            "heading": 2.2272,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.intakeStation"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-3-station",
+          "name": "Left coral station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.1728,
+            "y": 6.9789,
+            "heading": 2.2272,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "left-coral-3-load",
+          "name": "Load coral (left station)",
+          "kind": "action",
+          "action": "superstructure.intakeStation",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-3-approach",
+          "name": "Approach KL right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.3678,
+            "y": 5.6397,
+            "heading": -1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.75,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-3-drive",
+          "name": "Line up KL right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.7178,
+            "y": 5.0335,
+            "heading": -1.0472,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "left-coral-3-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-3-score",
+          "name": "Score KL right (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-3-backoff",
+          "name": "Back off KL right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.4928,
+            "y": 5.4232,
+            "heading": -1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "left-coral-4-toward",
+          "name": "Toward left station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.6,
+            "y": 6.4244,
+            "heading": 2.2272,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.intakeStation"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-4-station",
+          "name": "Left coral station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.1728,
+            "y": 6.9789,
+            "heading": 2.2272,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "left-coral-4-load",
+          "name": "Load coral (left station)",
+          "kind": "action",
+          "action": "superstructure.intakeStation",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "left-coral-done",
+          "name": "Done",
+          "kind": "finish",
+          "timeout": 1
+        }
+      ],
+      "transitions": [
+        {
+          "id": "t0",
+          "from": "left-coral-1-approach",
+          "to": "left-coral-1-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t1",
+          "from": "left-coral-1-drive",
+          "to": "left-coral-1-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t2",
+          "from": "left-coral-1-arm",
+          "to": "left-coral-1-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t3",
+          "from": "left-coral-1-score",
+          "to": "left-coral-1-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t4",
+          "from": "left-coral-1-backoff",
+          "to": "left-coral-2-toward",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t5",
+          "from": "left-coral-2-toward",
+          "to": "left-coral-2-station",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t6",
+          "from": "left-coral-2-station",
+          "to": "left-coral-2-load",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t7",
+          "from": "left-coral-2-load",
+          "to": "left-coral-2-approach",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t8",
+          "from": "left-coral-2-approach",
+          "to": "left-coral-2-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t9",
+          "from": "left-coral-2-drive",
+          "to": "left-coral-2-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t10",
+          "from": "left-coral-2-arm",
+          "to": "left-coral-2-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t11",
+          "from": "left-coral-2-score",
+          "to": "left-coral-2-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t12",
+          "from": "left-coral-2-backoff",
+          "to": "left-coral-3-toward",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t13",
+          "from": "left-coral-3-toward",
+          "to": "left-coral-3-station",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t14",
+          "from": "left-coral-3-station",
+          "to": "left-coral-3-load",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t15",
+          "from": "left-coral-3-load",
+          "to": "left-coral-3-approach",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t16",
+          "from": "left-coral-3-approach",
+          "to": "left-coral-3-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t17",
+          "from": "left-coral-3-drive",
+          "to": "left-coral-3-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t18",
+          "from": "left-coral-3-arm",
+          "to": "left-coral-3-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t19",
+          "from": "left-coral-3-score",
+          "to": "left-coral-3-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t20",
+          "from": "left-coral-3-backoff",
+          "to": "left-coral-4-toward",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t21",
+          "from": "left-coral-4-toward",
+          "to": "left-coral-4-station",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t22",
+          "from": "left-coral-4-station",
+          "to": "left-coral-4-load",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t23",
+          "from": "left-coral-4-load",
+          "to": "left-coral-done",
+          "condition": {
+            "kind": "always"
+          }
+        }
+      ]
+    },
+    {
+      "id": "right-coral",
+      "name": "Right 3 Coral L4",
+      "start": {
+        "x": 7.2,
+        "y": 1.902,
+        "heading": 3.1416
+      },
+      "initial": "right-coral-1-approach",
+      "nodes": [
+        {
+          "id": "right-coral-1-approach",
+          "name": "Approach EF left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 5.3262,
+            "y": 2.2478,
+            "heading": 2.0944,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.45,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-1-drive",
+          "name": "Line up EF left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 4.9762,
+            "y": 2.854,
+            "heading": 2.0944,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "right-coral-1-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-1-score",
+          "name": "Score EF left (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-1-backoff",
+          "name": "Back off EF left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 5.2012,
+            "y": 2.4643,
+            "heading": 2.0944,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "right-coral-2-toward",
+          "name": "Toward right station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.6,
+            "y": 1.6276,
+            "heading": -2.2272,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.intakeStation"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-2-station",
+          "name": "Right coral station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.1728,
+            "y": 1.0731,
+            "heading": -2.2272,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "right-coral-2-load",
+          "name": "Load coral (right station)",
+          "kind": "action",
+          "action": "superstructure.intakeStation",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-2-approach",
+          "name": "Approach CD right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.6524,
+            "y": 2.2478,
+            "heading": 1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.75,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-2-drive",
+          "name": "Line up CD right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 4.0024,
+            "y": 2.854,
+            "heading": 1.0472,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "right-coral-2-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-2-score",
+          "name": "Score CD right (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-2-backoff",
+          "name": "Back off CD right (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.7774,
+            "y": 2.4643,
+            "heading": 1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "right-coral-3-toward",
+          "name": "Toward right station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.6,
+            "y": 1.6276,
+            "heading": -2.2272,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.intakeStation"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-3-station",
+          "name": "Right coral station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.1728,
+            "y": 1.0731,
+            "heading": -2.2272,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "right-coral-3-load",
+          "name": "Load coral (right station)",
+          "kind": "action",
+          "action": "superstructure.intakeStation",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-3-approach",
+          "name": "Approach CD left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.3678,
+            "y": 2.4121,
+            "heading": 1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.75,
+                "key": "superstructure.prepL4"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-3-drive",
+          "name": "Line up CD left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.7178,
+            "y": 3.0183,
+            "heading": 1.0472,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.3,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "right-coral-3-arm",
+          "name": "Arm to L4",
+          "kind": "action",
+          "action": "superstructure.prepL4",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-3-score",
+          "name": "Score CD left (L4)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-3-backoff",
+          "name": "Back off CD left (L4)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.4928,
+            "y": 2.6286,
+            "heading": 1.0472,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.25
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "maxAcceleration": 2.5
+          }
+        },
+        {
+          "id": "right-coral-4-toward",
+          "name": "Toward right station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.6,
+            "y": 1.6276,
+            "heading": -2.2272,
+            "translationTolerance": 0.12,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.3,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.5,
+                "key": "superstructure.intakeStation"
+              }
+            ]
+          },
+          "timeout": 4.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-4-station",
+          "name": "Right coral station",
+          "kind": "pose",
+          "goal": {
+            "x": 1.1728,
+            "y": 1.0731,
+            "heading": -2.2272,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true
+          },
+          "timeout": 5.0,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.6,
+            "translationKp": 3.0
+          }
+        },
+        {
+          "id": "right-coral-4-load",
+          "name": "Load coral (right station)",
+          "kind": "action",
+          "action": "superstructure.intakeStation",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "right-coral-done",
+          "name": "Done",
+          "kind": "finish",
+          "timeout": 1
+        }
+      ],
+      "transitions": [
+        {
+          "id": "t0",
+          "from": "right-coral-1-approach",
+          "to": "right-coral-1-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t1",
+          "from": "right-coral-1-drive",
+          "to": "right-coral-1-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t2",
+          "from": "right-coral-1-arm",
+          "to": "right-coral-1-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t3",
+          "from": "right-coral-1-score",
+          "to": "right-coral-1-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t4",
+          "from": "right-coral-1-backoff",
+          "to": "right-coral-2-toward",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t5",
+          "from": "right-coral-2-toward",
+          "to": "right-coral-2-station",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t6",
+          "from": "right-coral-2-station",
+          "to": "right-coral-2-load",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t7",
+          "from": "right-coral-2-load",
+          "to": "right-coral-2-approach",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t8",
+          "from": "right-coral-2-approach",
+          "to": "right-coral-2-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t9",
+          "from": "right-coral-2-drive",
+          "to": "right-coral-2-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t10",
+          "from": "right-coral-2-arm",
+          "to": "right-coral-2-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t11",
+          "from": "right-coral-2-score",
+          "to": "right-coral-2-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t12",
+          "from": "right-coral-2-backoff",
+          "to": "right-coral-3-toward",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t13",
+          "from": "right-coral-3-toward",
+          "to": "right-coral-3-station",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t14",
+          "from": "right-coral-3-station",
+          "to": "right-coral-3-load",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t15",
+          "from": "right-coral-3-load",
+          "to": "right-coral-3-approach",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t16",
+          "from": "right-coral-3-approach",
+          "to": "right-coral-3-drive",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t17",
+          "from": "right-coral-3-drive",
+          "to": "right-coral-3-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t18",
+          "from": "right-coral-3-arm",
+          "to": "right-coral-3-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t19",
+          "from": "right-coral-3-score",
+          "to": "right-coral-3-backoff",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t20",
+          "from": "right-coral-3-backoff",
+          "to": "right-coral-4-toward",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t21",
+          "from": "right-coral-4-toward",
+          "to": "right-coral-4-station",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t22",
+          "from": "right-coral-4-station",
+          "to": "right-coral-4-load",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t23",
+          "from": "right-coral-4-load",
+          "to": "right-coral-done",
+          "condition": {
+            "kind": "always"
+          }
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "machines": [
+      {
+        "format": "mayhem-machine",
+        "version": 1,
+        "id": "Superstructure",
+        "name": "Superstructure goal",
+        "description": "Where the arm (pivot, elevator, wrist) is going: stowed, an intake pose, or a scoring pose. Driver buttons and the auto pick it; getting a piece or scoring one brings it home.",
+        "initial": "STOW",
+        "stateChannel": "/RealOutputs/Superstructure/Goal",
+        "states": [
+          {
+            "id": "STOW",
+            "name": "Stowed",
+            "description": "Elevator flat and in, rollers folded up inside the frame.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "STOW_ALGAE",
+            "name": "Stowed with algae",
+            "description": "Elevator tilted up 14 deg so the algae rides over the bumper.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKE_STATION",
+            "name": "Coral station",
+            "description": "Rollers lined up with the station chute (hold left trigger).",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKE_GROUND",
+            "name": "Ground coral",
+            "description": "Rollers pointing down at the carpet (hold left bumper).",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "PREP_L1",
+            "name": "L1",
+            "description": "Coral over the trough.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "PREP_L2",
+            "name": "L2",
+            "description": "Coral 45 deg down onto the L2 branch.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "PREP_L3",
+            "name": "L3",
+            "description": "Coral along the L3 branch.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "PREP_L4",
+            "name": "L4",
+            "description": "Elevator up, coral over the L4 post.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKE_ALGAE_LOW",
+            "name": "Low reef algae",
+            "description": "Algae roller at the L2-L3 algae.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKE_ALGAE_HIGH",
+            "name": "High reef algae",
+            "description": "Algae roller at the L3-L4 algae.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKE_ALGAE_GROUND",
+            "name": "Ground algae",
+            "description": "Algae roller at an algae on the carpet or on a staged coral.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "PREP_PROCESSOR",
+            "name": "Processor",
+            "description": "Algae low and forward, at the processor opening.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "PREP_BARGE",
+            "name": "Barge",
+            "description": "Elevator vertical and up, algae over the net.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          }
+        ],
+        "inputs": [
+          {
+            "key": "stationPressed",
+            "name": "Left trigger pressed (coral station intake)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/stationPressed"
+          },
+          {
+            "key": "stationReleased",
+            "name": "Left trigger released",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/stationReleased"
+          },
+          {
+            "key": "groundPressed",
+            "name": "Left bumper pressed (ground coral intake)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/groundPressed"
+          },
+          {
+            "key": "groundReleased",
+            "name": "Left bumper released",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/groundReleased"
+          },
+          {
+            "key": "l1Pressed",
+            "name": "A pressed (L1)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/l1Pressed"
+          },
+          {
+            "key": "l2Pressed",
+            "name": "B pressed (L2)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/l2Pressed"
+          },
+          {
+            "key": "l3Pressed",
+            "name": "X pressed (L3)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/l3Pressed"
+          },
+          {
+            "key": "l4Pressed",
+            "name": "Y pressed (L4)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/l4Pressed"
+          },
+          {
+            "key": "algaeHighPressed",
+            "name": "D-pad up pressed (high reef algae)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/algaeHighPressed"
+          },
+          {
+            "key": "algaeLowPressed",
+            "name": "D-pad down pressed (low reef algae)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/algaeLowPressed"
+          },
+          {
+            "key": "algaeGroundPressed",
+            "name": "D-pad left pressed (ground algae)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/algaeGroundPressed"
+          },
+          {
+            "key": "processorPressed",
+            "name": "D-pad right pressed (processor)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/processorPressed"
+          },
+          {
+            "key": "bargePressed",
+            "name": "Left stick pressed (barge)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/bargePressed"
+          },
+          {
+            "key": "stowPressed",
+            "name": "Back pressed (stow)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/stowPressed"
+          },
+          {
+            "key": "autoRequest",
+            "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
+            "type": "string",
+            "initial": "",
+            "category": "auto",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/autoRequest"
+          },
+          {
+            "key": "hasCoral",
+            "name": "Holding a coral (rollers stalled on it)",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/hasCoral"
+          },
+          {
+            "key": "hasAlgae",
+            "name": "Holding an algae (roller stalled on it)",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/hasAlgae"
+          },
+          {
+            "key": "enabled",
+            "name": "Robot enabled",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/enabled"
+          },
+          {
+            "key": "stopAll",
+            "name": "Stop everything (auto ended or failed, test mode)",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/stopAll"
+          },
+          {
+            "key": "pieceReleased",
+            "name": "The end effector just scored its piece",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "event": true,
+            "channel": "/RealOutputs/Mayhem/States/Superstructure/inputs/pieceReleased",
+            "derivedFrom": [
+              {
+                "machine": "EndEffector",
+                "key": "hasCoral"
+              },
+              {
+                "machine": "EndEffector",
+                "key": "hasAlgae"
+              }
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "id": "any-to-STOW",
+            "from": "*",
+            "to": "STOW",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "enabled",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "stopAll",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Disabled or stop all"
+          },
+          {
+            "id": "any-to-STOW-2",
+            "from": "*",
+            "to": "STOW",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "stowPressed",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "autoRequest",
+                  "op": "eq",
+                  "value": "STOW"
+                }
+              ]
+            },
+            "name": "Stow (Back)"
+          },
+          {
+            "id": "any-to-INTAKE_STATION",
+            "from": "*",
+            "to": "INTAKE_STATION",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "stationPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "STATION"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Station intake"
+          },
+          {
+            "id": "any-to-INTAKE_GROUND",
+            "from": "*",
+            "to": "INTAKE_GROUND",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "groundPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "GROUND"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Ground intake"
+          },
+          {
+            "id": "INTAKE_STATION-to-STOW",
+            "from": "INTAKE_STATION",
+            "to": "STOW",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "stationReleased",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Got a coral, or released"
+          },
+          {
+            "id": "INTAKE_GROUND-to-STOW",
+            "from": "INTAKE_GROUND",
+            "to": "STOW",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "groundReleased",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Got a coral, or released"
+          },
+          {
+            "id": "any-to-PREP_L1",
+            "from": "*",
+            "to": "PREP_L1",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "l1Pressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "L1"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "L1 (A)"
+          },
+          {
+            "id": "any-to-PREP_L2",
+            "from": "*",
+            "to": "PREP_L2",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "l2Pressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "L2"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "L2 (B)"
+          },
+          {
+            "id": "any-to-PREP_L3",
+            "from": "*",
+            "to": "PREP_L3",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "l3Pressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "L3"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "L3 (X)"
+          },
+          {
+            "id": "any-to-PREP_L4",
+            "from": "*",
+            "to": "PREP_L4",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "l4Pressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "L4"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "L4 (Y)"
+          },
+          {
+            "id": "any-to-INTAKE_ALGAE_LOW",
+            "from": "*",
+            "to": "INTAKE_ALGAE_LOW",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "algaeLowPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "ALGAE_LOW"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Low algae (D-pad down)"
+          },
+          {
+            "id": "any-to-INTAKE_ALGAE_HIGH",
+            "from": "*",
+            "to": "INTAKE_ALGAE_HIGH",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "algaeHighPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "ALGAE_HIGH"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "High algae (D-pad up)"
+          },
+          {
+            "id": "any-to-INTAKE_ALGAE_GROUND",
+            "from": "*",
+            "to": "INTAKE_ALGAE_GROUND",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "algaeGroundPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "ALGAE_GROUND"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Ground algae (D-pad left)"
+          },
+          {
+            "id": "INTAKE_ALGAE_LOW-to-STOW_ALGAE",
+            "from": "INTAKE_ALGAE_LOW",
+            "to": "STOW_ALGAE",
+            "condition": {
+              "kind": "signal",
+              "key": "hasAlgae",
+              "op": "eq",
+              "value": true
+            },
+            "name": "Got the algae"
+          },
+          {
+            "id": "INTAKE_ALGAE_HIGH-to-STOW_ALGAE",
+            "from": "INTAKE_ALGAE_HIGH",
+            "to": "STOW_ALGAE",
+            "condition": {
+              "kind": "signal",
+              "key": "hasAlgae",
+              "op": "eq",
+              "value": true
+            },
+            "name": "Got the algae"
+          },
+          {
+            "id": "INTAKE_ALGAE_GROUND-to-STOW_ALGAE",
+            "from": "INTAKE_ALGAE_GROUND",
+            "to": "STOW_ALGAE",
+            "condition": {
+              "kind": "signal",
+              "key": "hasAlgae",
+              "op": "eq",
+              "value": true
+            },
+            "name": "Got the algae"
+          },
+          {
+            "id": "any-to-PREP_PROCESSOR",
+            "from": "*",
+            "to": "PREP_PROCESSOR",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "processorPressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "PROCESSOR"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Processor (D-pad right)"
+          },
+          {
+            "id": "any-to-PREP_BARGE",
+            "from": "*",
+            "to": "PREP_BARGE",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "bargePressed",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoRequest",
+                      "op": "eq",
+                      "value": "BARGE"
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Barge (left stick)"
+          },
+          {
+            "id": "any-to-STOW-3",
+            "from": "*",
+            "to": "STOW",
+            "condition": {
+              "kind": "signal",
+              "key": "pieceReleased",
+              "op": "eq",
+              "value": true
+            },
+            "name": "Scored: come home",
+            "except": [
+              "STOW",
+              "STOW_ALGAE",
+              "INTAKE_STATION",
+              "INTAKE_GROUND",
+              "INTAKE_ALGAE_LOW",
+              "INTAKE_ALGAE_HIGH",
+              "INTAKE_ALGAE_GROUND"
+            ]
+          },
+          {
+            "id": "STOW-to-STOW_ALGAE",
+            "from": "STOW",
+            "to": "STOW_ALGAE",
+            "condition": {
+              "kind": "signal",
+              "key": "hasAlgae",
+              "op": "eq",
+              "value": true
+            },
+            "name": "Holding algae"
+          },
+          {
+            "id": "STOW_ALGAE-to-STOW",
+            "from": "STOW_ALGAE",
+            "to": "STOW",
+            "condition": {
+              "kind": "signal",
+              "key": "hasAlgae",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Algae gone"
+          }
+        ]
+      },
+      {
+        "format": "mayhem-machine",
+        "version": 1,
+        "id": "ArmSequence",
+        "name": "Arm motion sequence",
+        "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way, and goes back out (with the wrist) once the pivot is close.",
+        "initial": "IDLE",
+        "selection": "priority",
+        "stateChannel": "/RealOutputs/Superstructure/ArmPhase",
+        "states": [
+          {
+            "id": "IDLE",
+            "name": "Idle",
+            "description": "Disabled: motors off.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "RETRACTING",
+            "name": "Retracting",
+            "description": "Elevator in first; the pivot holds where it is.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "SWINGING",
+            "name": "Swinging",
+            "description": "Pivot to the goal angle with the elevator in.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "EXTENDING",
+            "name": "Extending",
+            "description": "Elevator and wrist to the goal.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "HOLDING",
+            "name": "At goal",
+            "description": "Everything at the goal.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          }
+        ],
+        "inputs": [
+          {
+            "key": "enabled",
+            "name": "Robot enabled",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/ArmSequence/inputs/enabled"
+          },
+          {
+            "key": "pivotNear",
+            "name": "Pivot within 6 deg of the goal (leaves at 10 deg)",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/ArmSequence/inputs/pivotNear"
+          },
+          {
+            "key": "extensionSafe",
+            "name": "Elevator in far enough to swing (under 0.12 m)",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/ArmSequence/inputs/extensionSafe"
+          },
+          {
+            "key": "atGoal",
+            "name": "Pivot, elevator and wrist all at the goal",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/ArmSequence/inputs/atGoal"
+          }
+        ],
+        "transitions": [
+          {
+            "id": "any-to-IDLE",
+            "from": "*",
+            "to": "IDLE",
+            "condition": {
+              "kind": "signal",
+              "key": "enabled",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Disabled"
+          },
+          {
+            "id": "any-to-RETRACTING",
+            "from": "*",
+            "to": "RETRACTING",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "pivotNear",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "extensionSafe",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Elevator in before the pivot swings"
+          },
+          {
+            "id": "any-to-SWINGING",
+            "from": "*",
+            "to": "SWINGING",
+            "condition": {
+              "kind": "signal",
+              "key": "pivotNear",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Pivot to the goal"
+          },
+          {
+            "id": "any-to-EXTENDING",
+            "from": "*",
+            "to": "EXTENDING",
+            "condition": {
+              "kind": "signal",
+              "key": "atGoal",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Elevator and wrist to the goal"
+          },
+          {
+            "id": "any-to-HOLDING",
+            "from": "*",
+            "to": "HOLDING",
+            "condition": {
+              "kind": "always"
+            },
+            "name": "At the goal"
+          }
+        ]
+      },
+      {
+        "format": "mayhem-machine",
+        "version": 1,
+        "id": "EndEffector",
+        "name": "End effector",
+        "description": "What the rollers are doing: intaking a coral or an algae, scoring it, ejecting, or idle (holding whatever it has).",
+        "initial": "IDLE",
+        "stateChannel": "/RealOutputs/Superstructure/EndEffector",
+        "states": [
+          {
+            "id": "IDLE",
+            "name": "Idle",
+            "description": "Hold voltage on any piece it has; otherwise off.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKING_CORAL",
+            "name": "Intaking coral",
+            "description": "Coral rollers pulling in until the coral seats.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "INTAKING_ALGAE",
+            "name": "Intaking algae",
+            "description": "Algae roller pulling in until the ball seats.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "SCORING_CORAL",
+            "name": "Scoring coral",
+            "description": "Coral rollers pushing the coral onto the branch (slower for L1).",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "SCORING_ALGAE",
+            "name": "Scoring algae",
+            "description": "Algae roller out: gently into the processor, full speed over the barge net.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "EJECTING",
+            "name": "Ejecting",
+            "description": "Every roller out.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          }
+        ],
+        "inputs": [
+          {
+            "key": "scoreHeld",
+            "name": "Right trigger held (score)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/scoreHeld"
+          },
+          {
+            "key": "ejectHeld",
+            "name": "Right stick held (eject everything)",
+            "type": "boolean",
+            "initial": false,
+            "category": "operator",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/ejectHeld"
+          },
+          {
+            "key": "autoScore",
+            "name": "Auto is scoring",
+            "type": "boolean",
+            "initial": false,
+            "category": "auto",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/autoScore"
+          },
+          {
+            "key": "hasCoral",
+            "name": "Holding a coral",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/hasCoral"
+          },
+          {
+            "key": "hasAlgae",
+            "name": "Holding an algae",
+            "type": "boolean",
+            "initial": false,
+            "category": "sensor",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/hasAlgae"
+          },
+          {
+            "key": "enabled",
+            "name": "Robot enabled",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/enabled"
+          },
+          {
+            "key": "wantCoral",
+            "name": "Goal is a coral intake",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/wantCoral",
+            "derivedFrom": [
+              {
+                "machine": "Superstructure",
+                "key": "stationPressed"
+              },
+              {
+                "machine": "Superstructure",
+                "key": "groundPressed"
+              }
+            ]
+          },
+          {
+            "key": "wantAlgae",
+            "name": "Goal is an algae intake",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/wantAlgae",
+            "derivedFrom": [
+              {
+                "machine": "Superstructure",
+                "key": "algaeLowPressed"
+              },
+              {
+                "machine": "Superstructure",
+                "key": "algaeHighPressed"
+              },
+              {
+                "machine": "Superstructure",
+                "key": "algaeGroundPressed"
+              }
+            ]
+          },
+          {
+            "key": "coralScorePose",
+            "name": "Goal is a reef level (L1-L4)",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/coralScorePose",
+            "derivedFrom": [
+              {
+                "machine": "Superstructure",
+                "key": "l1Pressed"
+              },
+              {
+                "machine": "Superstructure",
+                "key": "l4Pressed"
+              }
+            ]
+          },
+          {
+            "key": "algaeScorePose",
+            "name": "Goal is the processor or the barge",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/algaeScorePose",
+            "derivedFrom": [
+              {
+                "machine": "Superstructure",
+                "key": "processorPressed"
+              },
+              {
+                "machine": "Superstructure",
+                "key": "bargePressed"
+              }
+            ]
+          },
+          {
+            "key": "armAtGoal",
+            "name": "Arm at its goal",
+            "type": "boolean",
+            "initial": false,
+            "category": "internal",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/armAtGoal",
+            "derivedFrom": [
+              {
+                "machine": "ArmSequence",
+                "key": "atGoal"
+              }
+            ]
+          },
+          {
+            "key": "stateTime",
+            "name": "Seconds in this state",
+            "type": "number",
+            "initial": 0,
+            "unit": "s",
+            "category": "timer",
+            "channel": "/RealOutputs/Mayhem/States/EndEffector/inputs/stateTime"
+          }
+        ],
+        "transitions": [
+          {
+            "id": "any-to-IDLE",
+            "from": "*",
+            "to": "IDLE",
+            "condition": {
+              "kind": "signal",
+              "key": "enabled",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Disabled"
+          },
+          {
+            "id": "any-to-EJECTING",
+            "from": "*",
+            "to": "EJECTING",
+            "condition": {
+              "kind": "signal",
+              "key": "ejectHeld",
+              "op": "eq",
+              "value": true
+            },
+            "name": "Eject (right stick)",
+            "except": [
+              "EJECTING"
+            ]
+          },
+          {
+            "id": "EJECTING-to-IDLE",
+            "from": "EJECTING",
+            "to": "IDLE",
+            "condition": {
+              "kind": "signal",
+              "key": "ejectHeld",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Released"
+          },
+          {
+            "id": "IDLE-to-SCORING_CORAL",
+            "from": "IDLE",
+            "to": "SCORING_CORAL",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "scoreHeld",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoScore",
+                      "op": "eq",
+                      "value": true
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "coralScorePose",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "armAtGoal",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Score coral"
+          },
+          {
+            "id": "IDLE-to-SCORING_ALGAE",
+            "from": "IDLE",
+            "to": "SCORING_ALGAE",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "any",
+                  "conditions": [
+                    {
+                      "kind": "signal",
+                      "key": "scoreHeld",
+                      "op": "eq",
+                      "value": true
+                    },
+                    {
+                      "kind": "signal",
+                      "key": "autoScore",
+                      "op": "eq",
+                      "value": true
+                    }
+                  ]
+                },
+                {
+                  "kind": "signal",
+                  "key": "algaeScorePose",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "armAtGoal",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "name": "Score algae"
+          },
+          {
+            "id": "IDLE-to-INTAKING_CORAL",
+            "from": "IDLE",
+            "to": "INTAKING_CORAL",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "wantCoral",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Intake coral"
+          },
+          {
+            "id": "IDLE-to-INTAKING_ALGAE",
+            "from": "IDLE",
+            "to": "INTAKING_ALGAE",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "wantAlgae",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Intake algae"
+          },
+          {
+            "id": "INTAKING_CORAL-to-IDLE",
+            "from": "INTAKING_CORAL",
+            "to": "IDLE",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "wantCoral",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Seated, or cancelled"
+          },
+          {
+            "id": "INTAKING_ALGAE-to-IDLE",
+            "from": "INTAKING_ALGAE",
+            "to": "IDLE",
+            "condition": {
+              "kind": "any",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "wantAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Seated, or cancelled"
+          },
+          {
+            "id": "SCORING_CORAL-to-IDLE",
+            "from": "SCORING_CORAL",
+            "to": "IDLE",
+            "condition": {
+              "kind": "signal",
+              "key": "hasCoral",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Coral released"
+          },
+          {
+            "id": "SCORING_ALGAE-to-IDLE",
+            "from": "SCORING_ALGAE",
+            "to": "IDLE",
+            "condition": {
+              "kind": "signal",
+              "key": "hasAlgae",
+              "op": "eq",
+              "value": false
+            },
+            "name": "Algae released"
+          },
+          {
+            "id": "SCORING_CORAL-to-IDLE-2",
+            "from": "SCORING_CORAL",
+            "to": "IDLE",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "scoreHeld",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "autoScore",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "stateTime",
+                  "op": "gt",
+                  "value": 0.5
+                }
+              ]
+            },
+            "name": "Score cancelled"
+          },
+          {
+            "id": "SCORING_ALGAE-to-IDLE-2",
+            "from": "SCORING_ALGAE",
+            "to": "IDLE",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "scoreHeld",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "autoScore",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "stateTime",
+                  "op": "gt",
+                  "value": 0.5
+                }
+              ]
+            },
+            "name": "Score cancelled"
+          }
+        ]
+      }
+    ]
+  }
+}

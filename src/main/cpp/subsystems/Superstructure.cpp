@@ -1,0 +1,321 @@
+// Copyright (c) 2025 FRC 3256
+// https://github.com/Team3256
+//
+// Use of this source code is governed by a
+// license that can be found in the LICENSE file at
+// the root directory of this project.
+
+#include "subsystems/Superstructure.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include <frc/DriverStation.h>
+#include <frc/Timer.h>
+
+#include "logging/LoggedTracer.h"
+#include "subsystems/arm/ElevatorConstants.h"
+#include "subsystems/arm/Joint.h"
+#include "subsystems/arm/PivotConstants.h"
+#include "subsystems/arm/WristConstants.h"
+#include "subsystems/endeffector/EndEffector.h"
+#include "subsystems/endeffector/EndEffectorConstants.h"
+
+namespace sp = arm_setpoints;
+namespace ee = end_effector;
+using Goal = Superstructure::Goal;
+using ArmPhase = Superstructure::ArmPhase;
+using Rollers = Superstructure::Rollers;
+
+namespace {
+constexpr double kTwoPi = 2 * std::numbers::pi;
+double ToRotations(double radians) { return radians / kTwoPi; }
+}  // namespace
+
+Superstructure::Superstructure(Joint& pivot, Joint& elevator, Joint& wrist,
+                               EndEffector& endEffector)
+    : m_pivot{pivot}, m_elevator{elevator}, m_wrist{wrist}, m_endEffector{endEffector} {
+  // The clock times Settle(); every declared input is logged each loop for the Mayhem viewer.
+  auto clock = [] { return frc::Timer::GetFPGATimestamp().value(); };
+  m_goalMachine.Attach(m_goalObserver, clock, mayhem::InputLogging::On);
+  m_armMachine.Attach(m_armObserver, clock, mayhem::InputLogging::On);
+  m_rollerMachine.Attach(m_rollerObserver, clock, mayhem::InputLogging::On);
+}
+
+const sp::Setpoint& Superstructure::SetpointFor(Goal goal) {
+  switch (goal) {
+    case Goal::STOW:
+      return sp::kStow;
+    case Goal::STOW_ALGAE:
+      return sp::kStowAlgae;
+    case Goal::INTAKE_STATION:
+      return sp::kStation;
+    case Goal::INTAKE_GROUND:
+      return sp::kGroundCoral;
+    case Goal::PREP_L1:
+      return sp::kL1;
+    case Goal::PREP_L2:
+      return sp::kL2;
+    case Goal::PREP_L3:
+      return sp::kL3;
+    case Goal::PREP_L4:
+      return sp::kL4;
+    case Goal::INTAKE_ALGAE_LOW:
+      return sp::kAlgaeLow;
+    case Goal::INTAKE_ALGAE_HIGH:
+      return sp::kAlgaeHigh;
+    case Goal::INTAKE_ALGAE_GROUND:
+      return sp::kAlgaeGround;
+    case Goal::PREP_PROCESSOR:
+      return sp::kProcessor;
+    case Goal::PREP_BARGE:
+      return sp::kBarge;
+  }
+  return sp::kStow;
+}
+
+bool Superstructure::HasCoral() const { return m_endEffector.HasCoral(); }
+bool Superstructure::HasAlgae() const { return m_endEffector.HasAlgae(); }
+void Superstructure::AssumeCoralPreload() { m_endEffector.AssumeCoralPreload(); }
+
+arm::ArmState Superstructure::Measured() const {
+  return {m_pivot.Position() * kTwoPi, m_elevator.Position(), m_wrist.Position() * kTwoPi};
+}
+
+bool Superstructure::IsCoralScorePose() const {
+  const Goal g = GetGoal();
+  return g == Goal::PREP_L1 || g == Goal::PREP_L2 || g == Goal::PREP_L3 || g == Goal::PREP_L4;
+}
+
+bool Superstructure::IsAlgaeScorePose() const {
+  const Goal g = GetGoal();
+  return g == Goal::PREP_PROCESSOR || g == Goal::PREP_BARGE;
+}
+
+bool Superstructure::ReadyToScore() const {
+  return AtGoal() && ((IsCoralScorePose() && HasCoral()) || (IsAlgaeScorePose() && HasAlgae()));
+}
+
+// ------------------------------------------------------------------------------- feedforward
+double Superstructure::PivotFeedforward(const arm::ArmState& s) {
+  const double rotorTorque = -arm::PivotGravityTorque(s) / (pivot::kGearRatio * pivot::kMotorCount);
+  return rotorTorque * pivot::kVoltsPerRotorNm;
+}
+
+double Superstructure::ElevatorFeedforward(const arm::ArmState& s) {
+  const double rotorTorque = -arm::ElevatorGravityForce(s) * elevator::kPulleyRadiusM /
+                             (elevator::kGearRatio * elevator::kMotorCount);
+  return rotorTorque * elevator::kVoltsPerRotorNm;
+}
+
+double Superstructure::WristFeedforward(const arm::ArmState& s) {
+  return -arm::WristGravityTorque(s) / wrist::kGearRatio * wrist::kVoltsPerRotorNm;
+}
+
+// ----------------------------------------------------------------------------------- machines
+void Superstructure::UpdateGoalMachine(bool enabled) {
+  auto& in = m_goalMachine.In();
+  in.enabled = enabled;
+  in.stopAll = m_stopAll;
+  in.stationPressed = m_operator.stationPressed;
+  in.stationReleased = m_operator.stationReleased;
+  in.groundPressed = m_operator.groundPressed;
+  in.groundReleased = m_operator.groundReleased;
+  in.l1Pressed = m_operator.l1Pressed;
+  in.l2Pressed = m_operator.l2Pressed;
+  in.l3Pressed = m_operator.l3Pressed;
+  in.l4Pressed = m_operator.l4Pressed;
+  in.algaeHighPressed = m_operator.algaeHighPressed;
+  in.algaeLowPressed = m_operator.algaeLowPressed;
+  in.algaeGroundPressed = m_operator.algaeGroundPressed;
+  in.processorPressed = m_operator.processorPressed;
+  in.bargePressed = m_operator.bargePressed;
+  in.stowPressed = m_operator.stowPressed;
+  in.autoRequest = m_autoRequest;
+  in.hasCoral = HasCoral();
+  in.hasAlgae = HasAlgae();
+  in.pieceReleased = m_pieceReleased;
+  m_goalMachine.Settle();
+}
+
+void Superstructure::UpdateArmMachine(bool enabled) {
+  const sp::Setpoint& goal = CurrentSetpoint();
+  const arm::ArmState target = goal.State();
+  const double pivotError = std::abs(m_pivot.Position() - ToRotations(target.pivot)) * 360.0;
+  // Hysteresis: near inside 6 deg, far again only beyond 10 deg.
+  if (pivotError <= sp::kPivotNearDeg) {
+    m_pivotNear = true;
+  } else if (pivotError > sp::kPivotFarDeg) {
+    m_pivotNear = false;
+  }
+  const bool atGoal = m_atGoalDebouncer.Calculate(
+      m_pivotNear && m_pivot.AtPosition(ToRotations(target.pivot)) &&
+      m_elevator.AtPosition(target.extension) && m_wrist.AtPosition(ToRotations(target.wrist)));
+  const ArmPhase before = m_armMachine.Current();
+  auto& in = m_armMachine.In();
+  in.enabled = enabled;
+  in.pivotNear = m_pivotNear;
+  in.extensionSafe = m_elevator.Position() <= sp::kSafeExtensionM;
+  in.atGoal = atGoal;
+  m_armMachine.Settle();
+  if (m_armMachine.Is(ArmPhase::RETRACTING) && before != ArmPhase::RETRACTING) {
+    m_retractHoldPivot = m_pivot.Position();
+  }
+}
+
+void Superstructure::UpdateRollerMachine(bool enabled) {
+  const Goal g = GetGoal();
+  const Rollers before = m_rollerMachine.Current();
+  auto& in = m_rollerMachine.In();
+  in.enabled = enabled;
+  in.scoreHeld = m_operator.scoreHeld;
+  in.ejectHeld = m_operator.ejectHeld;
+  in.autoScore = m_autoScore;
+  in.hasCoral = HasCoral();
+  in.hasAlgae = HasAlgae();
+  in.wantCoral = g == Goal::INTAKE_STATION || g == Goal::INTAKE_GROUND;
+  in.wantAlgae =
+      g == Goal::INTAKE_ALGAE_LOW || g == Goal::INTAKE_ALGAE_HIGH || g == Goal::INTAKE_ALGAE_GROUND;
+  in.coralScorePose = IsCoralScorePose();
+  in.algaeScorePose = IsAlgaeScorePose();
+  in.armAtGoal = AtGoal();
+  m_rollerMachine.Settle();
+  // A piece left the end effector at a scoring pose: the goal machine sends the arm home next loop.
+  const bool coralOut =
+      before == Rollers::SCORING_CORAL && m_rollerMachine.Is(Rollers::IDLE) && !HasCoral();
+  const bool algaeOut =
+      before == Rollers::SCORING_ALGAE && m_rollerMachine.Is(Rollers::IDLE) && !HasAlgae();
+  m_pieceReleased = coralOut || algaeOut;
+  if (m_pieceReleased) {
+    m_scored++;
+  }
+}
+
+// ------------------------------------------------------------------------------------ outputs
+void Superstructure::ApplyArm() {
+  if (m_armMachine.Is(ArmPhase::IDLE)) {
+    m_pivot.Off();
+    m_elevator.Off();
+    m_wrist.Off();
+    return;
+  }
+  const arm::ArmState goal = CurrentSetpoint().State();
+  const arm::ArmState now = Measured();
+  // Gravity feedforward at the measured pose (the CAD mass model, ArmKinematics.h).
+  const double pivotFf = PivotFeedforward(now);
+  const double elevatorFf = ElevatorFeedforward(now);
+  const double wristFf = WristFeedforward(now);
+  const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
+  switch (m_armMachine.Current()) {
+    case ArmPhase::RETRACTING:
+      m_pivot.SetPosition(m_retractHoldPivot, pivotFf);
+      m_elevator.SetPosition(safeExtension, elevatorFf);
+      m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
+      break;
+    case ArmPhase::SWINGING:
+      m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf);
+      m_elevator.SetPosition(safeExtension, elevatorFf);
+      m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
+      break;
+    case ArmPhase::EXTENDING:
+    case ArmPhase::HOLDING:
+    default:
+      m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf);
+      m_elevator.SetPosition(goal.extension, elevatorFf);
+      m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
+      break;
+  }
+}
+
+void Superstructure::ApplyRollers() {
+  if (!frc::DriverStation::IsEnabled()) {
+    m_endEffector.Off();
+    return;
+  }
+  const Goal g = GetGoal();
+  double coral = HasCoral() ? ee::kCoralHoldVolts : 0.0;
+  double algae = HasAlgae() ? ee::kAlgaeHoldVolts : 0.0;
+  switch (m_rollerMachine.Current()) {
+    case Rollers::INTAKING_CORAL:
+      coral = g == Goal::INTAKE_GROUND ? ee::kCoralGroundIntakeVolts : ee::kCoralStationIntakeVolts;
+      break;
+    case Rollers::INTAKING_ALGAE:
+      algae = ee::kAlgaeIntakeVolts;
+      break;
+    case Rollers::SCORING_CORAL:
+      coral = g == Goal::PREP_L1 ? ee::kCoralL1ScoreVolts : ee::kCoralScoreVolts;
+      break;
+    case Rollers::SCORING_ALGAE:
+      algae = g == Goal::PREP_BARGE ? ee::kAlgaeBargeVolts : ee::kAlgaeProcessorVolts;
+      break;
+    case Rollers::EJECTING:
+      coral = algae = ee::kEjectVolts;
+      break;
+    case Rollers::IDLE:
+    default:
+      break;
+  }
+  m_endEffector.SetVoltages(coral, algae);
+}
+
+void Superstructure::Periodic() {
+  const bool enabled = frc::DriverStation::IsEnabled();
+  if (enabled && !m_everEnabled) {
+    // Every match starts with a coral in the end effector: assume it, and let the hold voltage
+    // confirm it (stalls) or clear it (spins freely) within a few loops.
+    m_everEnabled = true;
+    AssumeCoralPreload();
+  }
+  if (!enabled) {
+    m_operator = {};
+    m_autoScore = false;
+  }
+  // Goal first (driver and auto requests are events: used by the first step only), then the arm
+  // sequence toward that goal, then the rollers.
+  UpdateGoalMachine(enabled);
+  UpdateArmMachine(enabled);
+  UpdateRollerMachine(enabled);
+  ApplyArm();
+  ApplyRollers();
+
+  // Slow phases are reported, never acted on.
+  const bool armSlow = !m_armMachine.Is(ArmPhase::HOLDING) && !m_armMachine.Is(ArmPhase::IDLE) &&
+                       m_armMachine.StateTime() > kArmSlowWarnSeconds;
+  const bool scoreSlow =
+      (m_rollerMachine.Is(Rollers::SCORING_CORAL) || m_rollerMachine.Is(Rollers::SCORING_ALGAE)) &&
+      m_rollerMachine.StateTime() > kScoreSlowWarnSeconds;
+  m_armSlowAlert.Set(armSlow);
+  m_scoreSlowAlert.Set(scoreSlow);
+  m_faultLog.Set(armSlow     ? "Arm has not reached its goal"
+                 : scoreSlow ? "Piece has not left the end effector"
+                             : "");
+  // One-loop requests are used up.
+  m_autoRequest.clear();
+  m_stopAll = false;
+  Publish();
+  logging::LoggedTracer::Record("Superstructure");
+}
+
+void Superstructure::Publish() {
+  const auto& goal = CurrentSetpoint();
+  const arm::ArmState now = Measured();
+  m_goalLog.Set(std::string{m_goalMachine.StateName()});
+  m_armPhaseLog.Set(std::string{m_armMachine.StateName()});
+  m_rollersLog.Set(std::string{m_rollerMachine.StateName()});
+  m_goalPivotLog.Set(goal.pivotDeg);
+  m_goalExtensionLog.Set(goal.extensionM);
+  m_goalWristLog.Set(goal.wristDeg);
+  m_pivotLog.Set(now.pivot / arm::kDeg);
+  m_extensionLog.Set(now.extension);
+  m_wristLog.Set(now.wrist / arm::kDeg);
+  m_armHeightLog.Set(arm::ArmTopHeight(now));
+  m_atGoalLog.Set(AtGoal());
+  m_readyLog.Set(ReadyToScore());
+  m_scoredLog.Set(m_scored);
+  m_componentsLog.Set(
+      std::vector<frc::Pose3d>{arm::ComponentPose(now, arm::Component::kFixedStage),
+                               arm::ComponentPose(now, arm::Component::kStage1),
+                               arm::ComponentPose(now, arm::Component::kCarriage),
+                               arm::ComponentPose(now, arm::Component::kEndEffector)});
+}

@@ -1,0 +1,158 @@
+// Copyright (c) 2025 FRC 3256
+// https://github.com/Team3256
+//
+// Use of this source code is governed by a
+// license that can be found in the LICENSE file at
+// the root directory of this project.
+
+#pragma once
+
+#include <string>
+#include <string_view>
+
+#include <frc/Alert.h>
+#include <frc/filter/Debouncer.h>
+#include <frc/geometry/Pose3d.h>
+
+#include "commands/MayhemObserver.h"
+#include "commands/MayhemProject.h"
+#include "logging/Logger.h"
+#include "subsystems/arm/ArmComponents.h"
+#include "subsystems/arm/ArmKinematics.h"
+#include "subsystems/arm/ArmSetpoints.h"
+
+class Joint;
+class EndEffector;
+
+/**
+ * Runs the robot's three Mayhem state machines (robot.mayhem.json, spec in
+ * tools/mayhem/machines.json) and drives the arm and rollers from their states:
+ *  - Superstructure: the goal (stowed, an intake pose, or a scoring pose), from driver buttons and
+ *    auto requests; getting a piece or scoring it brings it home.
+ *  - ArmSequence: how the arm gets there safely (elevator in before a long pivot swing).
+ *  - EndEffector: what the rollers do (intake, hold, score, eject).
+ * Each loop: SetOperatorInputs() and the auto's requests, then Periodic().
+ */
+class Superstructure {
+ public:
+  using Goal = mayhem_generated::Superstructure::State;
+  using ArmPhase = mayhem_generated::ArmSequence::State;
+  using Rollers = mayhem_generated::EndEffector::State;
+
+  Superstructure(Joint& pivot, Joint& elevator, Joint& wrist, EndEffector& endEffector);
+
+  /** The driver's buttons this loop: presses/releases are edges, helds are levels. */
+  struct OperatorInputs {
+    bool stationPressed = false, stationReleased = false;  // left trigger
+    bool groundPressed = false, groundReleased = false;    // left bumper
+    bool l1Pressed = false, l2Pressed = false, l3Pressed = false, l4Pressed = false;  // A B X Y
+    bool algaeHighPressed = false, algaeLowPressed = false;  // D-pad up / down
+    bool algaeGroundPressed = false;                         // D-pad left
+    bool processorPressed = false;                           // D-pad right
+    bool bargePressed = false;                               // left stick
+    bool stowPressed = false;                                // back
+    bool scoreHeld = false;                                  // right trigger
+    bool ejectHeld = false;                                  // right stick
+  };
+  /** Call once per loop before Periodic(); all false while disabled or during an auto. */
+  void SetOperatorInputs(const OperatorInputs& inputs) { m_operator = inputs; }
+
+  // Autonomous requests, applied by the next Periodic().
+  /** Ask for a goal by its name in the Superstructure machine's autoRequest input ("L4", ...). */
+  void Request(std::string_view goal) { m_autoRequest = std::string{goal}; }
+  void SetAutoScore(bool scoring) { m_autoScore = scoring; }
+  /** Everything home and off (the auto ended or failed, or test mode started). */
+  void StopAll() {
+    m_stopAll = true;
+    m_autoScore = false;
+  }
+  /** The match starts with a coral in the end effector. */
+  void AssumeCoralPreload();
+
+  /** Ticks the state machines and drives the mechanisms. Call once per loop, after the inputs. */
+  void Periodic();
+
+  Goal GetGoal() const { return m_goalMachine.Current(); }
+  ArmPhase GetArmPhase() const { return m_armMachine.Current(); }
+  Rollers GetRollers() const { return m_rollerMachine.Current(); }
+  std::string_view GoalName() const { return m_goalMachine.StateName(); }
+  std::string_view ArmPhaseName() const { return m_armMachine.StateName(); }
+  std::string_view RollersName() const { return m_rollerMachine.StateName(); }
+  static const arm_setpoints::Setpoint& SetpointFor(Goal goal);
+  const arm_setpoints::Setpoint& CurrentSetpoint() const { return SetpointFor(GetGoal()); }
+
+  bool HasCoral() const;
+  bool HasAlgae() const;
+  /** The arm is holding the goal pose. */
+  bool AtGoal() const { return m_armMachine.Is(ArmPhase::HOLDING); }
+  /** Pieces scored (coral or algae released at a scoring pose) since boot. */
+  int ScoredCount() const { return m_scored; }
+  /** Measured joint angles. */
+  arm::ArmState Measured() const;
+  /** How high the arm reaches right now (m); drive speed is limited as it rises. */
+  double ArmHeight() const { return arm::ArmTopHeight(Measured()); }
+  /** Ready-to-score light: holding a piece at a scoring pose. */
+  bool ReadyToScore() const;
+
+  static std::string_view ToString(Goal goal) {
+    return mayhem_generated::Superstructure::Machine::Name(goal);
+  }
+
+  /** Volts each joint needs to hold the arm still against gravity at {@code state}. */
+  static double PivotFeedforward(const arm::ArmState& state);
+  static double ElevatorFeedforward(const arm::ArmState& state);
+  static double WristFeedforward(const arm::ArmState& state);
+
+ private:
+  void UpdateGoalMachine(bool enabled);
+  void UpdateArmMachine(bool enabled);
+  void UpdateRollerMachine(bool enabled);
+  void ApplyArm();
+  void ApplyRollers();
+  bool IsCoralScorePose() const;
+  bool IsAlgaeScorePose() const;
+  void Publish();
+
+  Joint& m_pivot;
+  Joint& m_elevator;
+  Joint& m_wrist;
+  EndEffector& m_endEffector;
+
+  OperatorInputs m_operator;
+  std::string m_autoRequest;
+  bool m_autoScore = false, m_stopAll = false;
+  bool m_pieceReleased = false;
+  int m_scored = 0;
+  bool m_pivotNear = false;
+  bool m_everEnabled = false;
+  double m_retractHoldPivot = 0;  // rotations: where the pivot waits while the elevator comes in
+
+  MayhemObserver m_goalObserver{"Superstructure"}, m_armObserver{"ArmSequence"},
+      m_rollerObserver{"EndEffector"};
+  mayhem_generated::Superstructure::Machine m_goalMachine;
+  mayhem_generated::ArmSequence::Machine m_armMachine;
+  mayhem_generated::EndEffector::Machine m_rollerMachine;
+
+  frc::Debouncer m_atGoalDebouncer{0.04_s, frc::Debouncer::DebounceType::kRising};
+  static constexpr double kArmSlowWarnSeconds = 3.0;
+  static constexpr double kScoreSlowWarnSeconds = 1.5;
+  frc::Alert m_armSlowAlert{"Arm: has not reached its goal.", frc::Alert::AlertType::kWarning};
+  frc::Alert m_scoreSlowAlert{"End effector: piece has not left.", frc::Alert::AlertType::kWarning};
+
+  logging::Output<std::string> m_goalLog{"Superstructure/Goal"};
+  logging::Output<std::string> m_armPhaseLog{"Superstructure/ArmPhase"};
+  logging::Output<std::string> m_rollersLog{"Superstructure/EndEffector"};
+  logging::Output<double> m_goalPivotLog{"Superstructure/GoalPivotDegrees"};
+  logging::Output<double> m_goalExtensionLog{"Superstructure/GoalExtensionMeters"};
+  logging::Output<double> m_goalWristLog{"Superstructure/GoalWristDegrees"};
+  logging::Output<double> m_pivotLog{"Superstructure/PivotDegrees"};
+  logging::Output<double> m_extensionLog{"Superstructure/ExtensionMeters"};
+  logging::Output<double> m_wristLog{"Superstructure/WristDegrees"};
+  logging::Output<double> m_armHeightLog{"Superstructure/ArmHeightMeters"};
+  logging::Output<bool> m_atGoalLog{"Superstructure/AtGoal"};
+  logging::Output<bool> m_readyLog{"Superstructure/ReadyToScore"};
+  logging::Output<double> m_scoredLog{"Superstructure/Scored"};
+  /** The arm's three moving parts as AdvantageScope components (measured), robot frame. */
+  logging::Output<std::vector<frc::Pose3d>> m_componentsLog{"Superstructure/Components"};
+  logging::Output<std::string> m_faultLog{"Superstructure/Fault"};
+};

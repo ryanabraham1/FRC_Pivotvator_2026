@@ -1,0 +1,40 @@
+name: CI
+on: push
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the Mayhem project, generated header and vendored headers
+        run: tools/mayhem/export.sh --check
+      - name: Check C++ formatting (clang-format)
+        run: |
+          clang-format --version
+          find src -name '*.cpp' -o -name '*.h' | xargs clang-format --dry-run --Werror
+
+  build:
+    # The type of runner that the job will run on
+    runs-on: ubuntu-latest
+
+    # This grabs the WPILib docker container
+    container: wpilib/roborio-cross-ubuntu:2025-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Declares the repository safe and not under dubious ownership.
+      - name: Add repository to git safe directories
+        run: git config --global --add safe.directory $GITHUB_WORKSPACE
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Install the roboRIO toolchain for this GradleRIO version
+        run: ./gradlew installRoboRioToolchain
+
+      # Compiles for the roboRIO and the desktop, and runs every unit and simulation test.
+      - name: Build robot code and run tests
+        run: ./gradlew build

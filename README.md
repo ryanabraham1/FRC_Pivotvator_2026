@@ -1,0 +1,99 @@
+# FRC Pivotvator 2026 (2025 REEFSCAPE)
+
+C++ robot code for a swerve robot with a **pivoting elevator** ("pivotvator"): a two-stage
+belt-in-tube elevator on a pivot at the back of the frame, a wrist on the carriage, and an end
+effector that holds a coral (between two stacks of compliant wheels) and an algae (on a top row of
+flex wheels). Everything runs through [Mayhem](https://github.com/ryanabraham1/Mayhem): the state
+machines and autos live in `robot.mayhem.json`, the C++ runtime is Mayhem's, and the whole robot
+program runs on Mayhem's physics engine in simulation (drivetrain, arm, rollers, battery, field and
+every game piece) with the CAD as the 3D model.
+
+## The robot, from the CAD
+
+Geometry, gear ratios, travel and masses come from the Onshape export `00. Main Unconstrained.glb`.
+
+| Mechanism | Motors (CAN ID) | Reduction (from the CAD) | Range |
+| --- | --- | --- | --- |
+| Pivot | 4 Kraken X60 (20 leader, 21, 22, 23; 22/23 mirrored) | 12:64 × 16:62 × #35 chain 12:64 = **110.2:1** | 0° (stowed on the 3D-printed stops) to 100° |
+| Elevator | 2 Kraken X60 (24, 25; their 50t gears mesh, so 25 is opposed) | 12:50 to a 36t HTD5 pulley = **23.15 rotor rot/m** | 0.813 m (stage 1 0.442 + carriage 0.371, from the hardstops) |
+| Wrist | Kraken X44 (26) | 12:36 HTD5 belt × Thrifty cycloidal (**ratio not in the CAD**, see below) | −130° to +100° |
+| Coral rollers | 2 Kraken X44 (27, 28 opposed) | 12:40 × 14:40 = **9.52:1**, 4 in compliant wheels | |
+| Algae roller | Kraken X60 (29) | 12:52 × #25 chain 14:22 = **6.81:1**, nine 2 in flex wheels | |
+| Drivetrain | SDS MK4n, Kraken X60 drive/steer (IDs 0–7), Pigeon 2 (1) | 5.90:1 | module centres ±0.258 m (CAD) |
+
+The arm's mass model (`src/main/include/subsystems/arm/ArmKinematics.h`) is each part's CAD volume
+times its material density (COTS motors at catalog weight): fixed stage 5.25 kg, stage 1 1.18 kg,
+carriage 2.39 kg, end effector 4.55 kg, each with its CAD centre of mass. The robot code uses it for
+gravity feedforward on all three joints, and the simulator for the arm's inertia, gravity and the
+load it puts on the chassis (tipping).
+
+**Not in the CAD — measure or set these before trusting them on the real robot:**
+
+- `wrist::kCycloidalRatio` (`WristConstants.h`, set to 25:1): the CAD models the Thrifty cycloidals
+  as envelopes (bore + housing), so their reduction can't be read from it.
+- Camera mounts (`VisionConstants.h`): no cameras in the CAD; two front-corner cameras are assumed.
+- Battery, bumpers and electronics masses (`sim/SimConstants.h`); the MK4n modules are placeholder
+  blocks in the CAD and are counted at the SDS weight.
+- Game-piece sensors: the CAD has none, so possession is read from the rollers stalling against a
+  seated piece under hold voltage (`EndEffector.cpp`). A CANrange or beam break would be more
+  robust if one is added.
+- Wrist zero: the wrist must be folded up (stowed, +90°) at boot; there is no absolute encoder.
+
+## Driver controls (Xbox, port 0)
+
+| Input | Does |
+| --- | --- |
+| Left stick / right stick X | Drive field-centric / turn. Top speed and acceleration drop as the arm rises (anti-tip). |
+| **A / B / X / Y** | Arm to **L1 / L2 / L3 / L4** |
+| **Right trigger** (hold) | Score what's held at the current pose (coral at a reef level, algae at the processor or barge). The arm goes home by itself once the piece leaves. |
+| **Right bumper** (hold) | **Auto-align** to the goal's target: nearest branch for the level, nearest reef face for algae, nearest coral station, the processor, or the barge spot. |
+| Left trigger (hold) | Coral station intake; stows by itself once a coral is in. |
+| Left bumper (hold) | Ground coral intake |
+| D-pad up / down / left | High reef algae / low reef algae / ground algae |
+| D-pad right | Processor |
+| Left stick click | Barge |
+| Right stick click (hold) | Eject everything |
+| Back | Stow |
+| Start | Reset field-centric heading |
+
+## How the code fits together
+
+Three Mayhem state machines (`tools/mayhem/machines.json`, applied to `robot.mayhem.json`, generated
+into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstructure.cpp`:
+
+- **Superstructure** (goal): STOW, the intakes, PREP_L1–L4, the algae poses, processor, barge.
+- **ArmSequence** (priority): RETRACTING → SWINGING → EXTENDING → HOLDING. The elevator comes in before
+  any long pivot swing and goes back out (with the wrist) once the pivot is within 6°.
+- **EndEffector**: IDLE (holding), INTAKING_CORAL/ALGAE, SCORING_CORAL/ALGAE, EJECTING.
+
+Arm setpoints (`ArmSetpoints.h`) were solved with the arm's inverse kinematics from the field
+geometry (`FieldConstants.h`) for the robot standing where `ScoringTargets.cpp` puts it;
+`ArmTest.cpp` checks every branch, algae and the station chute against those poses.
+
+## Autos (`robot.mayhem.json`)
+
+| Auto | What it does | Sim score |
+| --- | --- | --- |
+| Leave | Off the starting line | 3 |
+| Center L4 | Preload on H, L4 | 10 |
+| Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
+| Left 3 Coral L4 | IJ, then KL ×2 from the left coral station; loads a 4th for teleop | 24 |
+| Right 3 Coral L4 | The same on the processor side (EF, CD ×2) | 24 |
+
+Every auto runs on both alliances (red is the blue routine rotated about the field centre) with
+zero wall, reef or station contacts in the sim (`AutoTest.cpp`). Pose steps raise the arm on a path
+marker partway in, approach the last 0.7 m straight-on at 1.3 m/s (anticipated, gentle final gain)
+so the robot never brakes hard with the elevator up.
+
+## Simulation
+
+```bash
+./gradlew build                     # roboRIO + desktop + every test
+B=build/install/frcUserProgramTest/osxuniversal/release
+$B/frcUserProgramTest --gtest_filter='EveryAuto/*'      # every auto, both alliances, full field
+ROBOT_SIM_REALTIME=1 $B/frcUserProgramTest --gtest_filter=...   # wall-clock pace, to watch live
+./gradlew simulateNative            # the robot program in real time, with the sim GUI
+```
+
+See [docs/sim/README.md](docs/sim/README.md) for what's simulated and the 3D model, and
+[docs/mayhem/README.md](docs/mayhem/README.md) for the Mayhem integration.

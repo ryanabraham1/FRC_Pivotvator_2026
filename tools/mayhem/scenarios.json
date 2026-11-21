@@ -1,0 +1,74 @@
+{
+  "scenarios": [
+    {
+      "name": "Y raises the arm to L4 and holds it",
+      "steps": ["teleop", "wait 0.5", "press Y", "wait 2"],
+      "expect": [
+        "Superstructure is PREP_L4 by 0.6 s",
+        "ArmSequence is HOLDING by 2.0 s",
+        "Superstructure never STOW_ALGAE"
+      ]
+    },
+    {
+      "name": "Back brings the arm home from L4 (elevator in first)",
+      "steps": ["teleop", "wait 0.5", "press Y", "wait 2", "press Back", "wait 2"],
+      "expect": [
+        "Superstructure is STOW at 2.7 s",
+        "ArmSequence reaches RETRACTING",
+        "ArmSequence is HOLDING at 4.4 s"
+      ]
+    },
+    {
+      "name": "Buttons do nothing while disabled",
+      "steps": ["disabled", "wait 0.3", "press Y", "press Up", "hold LT 0.5", "wait 0.5"],
+      "expect": [
+        "Superstructure never PREP_L4",
+        "Superstructure never INTAKE_ALGAE_HIGH",
+        "Superstructure never INTAKE_STATION"
+      ]
+    },
+    {
+      "name": "Right bumper lines up on the nearest branch and the right trigger scores L4",
+      "field": true,
+      "steps": ["teleop", "wait 0.5", "press Y", "down RB", "wait 3.5", "up RB", "hold RT 0.6", "wait 1.5"],
+      "expect": [
+        "Superstructure is PREP_L4 by 0.7 s",
+        "End effector reaches SCORING_CORAL",
+        "Superstructure is STOW at 6.0 s",
+        "no collisions"
+      ]
+    },
+    {
+      "name": "Coral station: eject the preload, then left trigger + right bumper loads a coral",
+      "field": true,
+      "steps": ["teleop", "wait 0.3", "hold RS 1", "wait 0.3", "down LT", "down RB", "wait 4.5", "up RB", "up LT", "wait 0.5"],
+      "expect": [
+        "End effector is EJECTING by 0.5 s",
+        "Superstructure reaches INTAKE_STATION",
+        "End effector reaches INTAKING_CORAL",
+        "Superstructure is STOW by 6.0 s",
+        "no collisions"
+      ]
+    },
+    {
+      "name": "Low reef algae to the processor",
+      "field": true,
+      "steps": ["teleop", "wait 0.3", "press Down", "down RB", "wait 3", "up RB", "press Right", "down RB", "wait 3.5", "up RB", "hold RT 0.6", "wait 1"],
+      "expect": [
+        "Superstructure reaches INTAKE_ALGAE_LOW",
+        "Superstructure reaches STOW_ALGAE",
+        "Superstructure reaches PREP_PROCESSOR",
+        "End effector reaches SCORING_ALGAE",
+        "no collisions"
+      ]
+    },
+    {
+      "name": "Right stick ejects everything",
+      "steps": ["teleop", "wait 0.3", "hold RS 1", "wait 0.5"],
+      "expect": [
+        "End effector is EJECTING by 0.5 s",
+        "End effector is IDLE at 1.6 s"
+      ]
+    }
+  ]
+}
