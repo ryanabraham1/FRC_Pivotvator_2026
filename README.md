@@ -91,14 +91,14 @@ geometry (`FieldConstants.h`) for the robot standing where `ScoringTargets.cpp` 
 | --- | --- | --- |
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
-| Back 3 Coral L4 | Preload on A over the back, then the middle and left staged coral (pushed over, ground intake) onto B and K, all L4 over the back: no turning between pickup and reef (~13.7 s) | 24 |
+| ABBA 3 Coral + 1 Held | 2910's 2025 "ABBA" plan with our arm: preload on A L4 over the back, then the middle staged coral to B L4, the right one to B L3 (knocking AB's high algae off, as 2910's L3s did), and the left one taken and held for teleop. One drive straight to each scoring pose, the arm triggered at the start of the leg, no stopping at the staged coral (~12 s) | 20 + held |
 | Staged 3 Coral L4 | Preload on IJ, then the two staged coral nearest the left side (pushed over and taken with the ground intake) onto K and L, all L4 (~12.7 s) | 24 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
 | Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (done at ~14.5 s) | 24 |
 | Right 3 Coral L4 | The same on the processor side (EF, CD ×2) | 24 |
 
-Four coral in 15 s is out of reach for now: the arm is the bottleneck, about 3.3 s of every cycle
-(back L4 to the ground pose 2.0 s: elevator in, ~100 deg pivot swing; back up 1.3 s).
+Placing a fourth coral in 15 s is out of reach for now: the arm is the bottleneck, about 3.3 s of
+every cycle (back L4 to the ground pose 2.0 s: elevator in, ~100 deg pivot swing; back up 1.3 s).
 
 Every auto runs on both alliances (red is the blue routine rotated about the field centre) with
 zero wall, reef or station contacts in the sim (`AutoTest.cpp`). Pose steps raise the arm on a path

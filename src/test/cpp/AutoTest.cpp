@@ -23,6 +23,10 @@ struct Expected {
   int minPoints;
   int coralL4;
   int algaeNet;
+  /** The plan knocks reef algae off on purpose (L3 under a high algae, as 2910 did). */
+  bool knocksReefAlgae = false;
+  /** Ends the auto holding a coral for teleop. */
+  bool endsHoldingCoral = false;
 };
 // What each auto scores in the sim (leave + coral + algae).
 constexpr Expected kExpected[] = {
@@ -32,7 +36,7 @@ constexpr Expected kExpected[] = {
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
     {"Staged 3 Coral L4", 24, 3, 0},
-    {"Back 3 Coral L4", 24, 3, 0},
+    {"ABBA 3 Coral + 1 Held", 23, 2, 0, true, true},
 };
 
 struct Param {
@@ -78,7 +82,12 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   EXPECT_EQ(m.obstacleHits, 0) << events;
   EXPECT_EQ(m.armHits, 0) << events;
   EXPECT_EQ(m.armReefHits, 0) << events;
-  EXPECT_EQ(m.algaeKnockedOff, 0) << events;
+  if (!e.knocksReefAlgae) {
+    EXPECT_EQ(m.algaeKnockedOff, 0) << events;
+  }
+  if (e.endsHoldingCoral) {
+    EXPECT_TRUE(sim::PhysicsWorld::Get().HoldsCoral()) << events;
+  }
   EXPECT_FALSE(m.tippedOver) << events;
   EXPECT_LT(m.maxTiltDeg, 2.0) << events;
   EXPECT_FALSE(m.brownedOut);
