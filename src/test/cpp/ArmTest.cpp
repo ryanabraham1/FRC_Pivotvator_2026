@@ -14,6 +14,7 @@
 
 #include "FieldConstants.h"
 #include "sim/Reefscape2025.h"
+#include "subsystems/ReefClearance.h"
 #include "subsystems/ScoringTargets.h"
 #include "subsystems/Superstructure.h"
 #include "subsystems/arm/ArmKinematics.h"
@@ -134,15 +135,15 @@ TEST(ArmSetpointTest, BackPosesPutTheCoralsFarEndAtEveryBranch) {
 TEST(ArmSetpointTest, AlgaePosesReachTheReefAlgae) {
   namespace fc = field_constants;
   for (int face = 0; face < 6; face++) {
-    const auto& s = fc::reef::kHighAlgae[face] ? sp::kAlgaeHigh : sp::kAlgaeLow;
+    const auto& s = field_constants::reef::kHighAlgae[face] ? sp::kAlgaeHigh : sp::kAlgaeLow;
     const auto robot = scoring_targets::FacePose(face, s.standoffM, false);
     const auto seat = ToField(robot, arm::AlgaeCenter(s.State()));
     const auto n = reefscape::FaceNormal(false, face);
     const reefscape::Point3 algae{
-        fc::reef::kCenterX + n.x * fc::reef::kAlgaeRadialPosition,
-        fc::reef::kCenterY + n.y * fc::reef::kAlgaeRadialPosition,
-        fc::reef::kHighAlgae[face] ? fc::reef::kHighAlgaeHeight : fc::reef::kLowAlgaeHeight};
-    EXPECT_LT(Distance(seat, algae), 0.12) << fc::reef::kFaceNames[face];
+        field_constants::reef::kCenterX + n.x * field_constants::reef::kAlgaeRadialPosition,
+        field_constants::reef::kCenterY + n.y * field_constants::reef::kAlgaeRadialPosition,
+        field_constants::reef::kHighAlgae[face] ? field_constants::reef::kHighAlgaeHeight : field_constants::reef::kLowAlgaeHeight};
+    EXPECT_LT(Distance(seat, algae), 0.12) << field_constants::reef::kFaceNames[face];
   }
 }
 
@@ -184,4 +185,32 @@ TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
   for (const auto& s : {sp::kStowAlgae, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), true), 0.0) << s.name;
   }
+}
+
+// Every reef scoring pose is clear of the reef's pipes and base at the standoff it scores from
+// (ReefClearance.h, the robot's keep-out), so the keep-out never stops the robot short of it.
+TEST(ReefClearanceTest, ScoringPosesAreFreeAtTheirStandoff) {
+  namespace rc = reef_clearance;
+  namespace sp = arm_setpoints;
+  struct Case {
+    const sp::Setpoint* setpoint;
+    double toward;  // +1: the reef in front, -1: behind
+  };
+  for (const Case& c : {Case{&sp::kL2, 1}, Case{&sp::kL3, 1}, Case{&sp::kL4, 1},
+                        Case{&sp::kL2Back, -1}, Case{&sp::kL3Back, -1}, Case{&sp::kL4Back, -1}}) {
+    rc::Blocked b;
+    rc::AddPose(c.setpoint->State(), {c.toward, -1}, b, rc::kPoseMarginM);
+    const double gap = c.setpoint->standoffM + scoring_targets::kContactGapM;
+    const auto free = rc::FreeAround(b, gap);
+    std::printf("%-8s gap %.3f free [%.3f, %.3f]\n", std::string(c.setpoint->name).c_str(), gap,
+                free.lo, free.hi);
+    EXPECT_FALSE(rc::IsBlocked(b, gap)) << c.setpoint->name;
+  }
+  // Stowed, the end effector reaches 0.28 m out past the front bumper, low (CAD stow): the
+  // reef's base keeps the front that far off; nothing reaches past the back bumper.
+  rc::Blocked front, back;
+  rc::AddPose(sp::kStow.State(), {1, field_constants::reef::kHighAlgaeHeight}, front);
+  rc::AddPose(sp::kStow.State(), {-1, field_constants::reef::kHighAlgaeHeight}, back);
+  EXPECT_FALSE(rc::IsBlocked(back, 0.0));
+  EXPECT_NEAR(rc::FreeAround(front, 1.0).lo, 0.30, 0.03);
 }

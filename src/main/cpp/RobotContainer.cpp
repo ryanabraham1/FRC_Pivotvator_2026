@@ -16,6 +16,7 @@
 #include <frc/RobotBase.h>
 #include <frc/smartdashboard/SmartDashboard.h>
 
+#include "FieldConstants.h"
 #include "sim/PhysicsWorld.h"
 #include "sim/SimMechs.h"
 #include "subsystems/ScoringTargets.h"
@@ -358,10 +359,12 @@ void RobotContainer::UpdateDrive() {
       m_drivetrain.DriveToPose(backedOut(align::kApproachDistance), maxSpeed, align::kMaxOmega,
                                0.08, 0.1);
       m_alignedLog.Set(false);
-    } else if (!m_alignCommitted && !m_superstructure.AtGoal() && out < align::kArmWaitDistance) {
-      // The arm is still moving: wait in the lane, clear of the reef / station / algae, so it
-      // never swings into them, then drive the last bit in with it set (wheels onto the algae
-      // through the mouth, coral square onto the branch).
+    } else if (!m_alignCommitted && !m_superstructure.AtGoal() && out < align::kArmWaitDistance &&
+               scoring_targets::ReefBumperGap(*m_alignTarget, suite_autos::IsRed()) > 0.5) {
+      // Away from the reef (a station, the processor), the arm is still moving: wait in the lane
+      // so it never swings into the wall, then drive the last bit in with it set. At the reef the
+      // robot drives straight in: the reef keep-out (ReefClearance.h) holds it off only as far
+      // as the arm's move needs.
       m_drivetrain.DriveToPose(backedOut(align::kArmWaitDistance), maxSpeed, align::kMaxOmega);
       m_alignedLog.Set(false);
     } else {
@@ -409,15 +412,27 @@ void RobotContainer::Periodic() {
   m_drivetrain.SetTipState({m_superstructure.Mass(), m_superstructure.PivotSwinging(),
                             m_superstructure.PivotAccelRad()});
   {
+    // The reef against the arm's move, from its real pipes (ReefClearance.h): the arm starts a
+    // move only from a clear distance, and the drive keeps the robot in the clear stretch while
+    // it moves, so the robot can drive straight in as the arm rises.
     const frc::Pose2d pose = m_drivetrain.State().Pose;
     const bool red = suite_autos::IsRed();
-    using Goal = Superstructure::Goal;
-    const Goal g = m_superstructure.GetGoal();
-    // Any long arm move, either side: the end effector sweeps through the reef algae (rising to L4
-    // or coming back down the elevator line, swinging between reef poses). Auto-align and the
-    // autos set the arm this far out, then drive in.
-    m_superstructure.SetReefClear(scoring_targets::ReefBumperGap(pose, red) >=
-                                  scoring_targets::kReefSwingGapM);
+    const double gap = scoring_targets::ReefBumperGap(pose, red);
+    const int face = scoring_targets::NearestReefFace(pose, red);
+    namespace reef = field_constants::reef;
+    const double n = reef::FaceNormal(face, red);
+    reef_clearance::Facing facing;
+    // Into the reef is against the face's outward normal.
+    facing.towardReef = -std::cos(pose.Rotation().Radians().value() - n);
+    facing.algaeHeight = reef::kHighAlgae[face] ? reef::kHighAlgaeHeight : reef::kLowAlgaeHeight;
+    m_superstructure.SetReefContext(gap, facing);
+    const auto free = m_superstructure.ReefFreeGap();
+    // Near the reef the bumpers stay off it too (scoring poses stand kContactGapM off).
+    const bool near = gap < 1.0;
+    m_drivetrain.SetReefKeepOut({near, std::cos(n), std::sin(n), gap,
+                                 near ? std::max(free.lo, 0.0) : free.lo, free.hi});
+    m_reefFreeLoLog.Set(std::max(free.lo, -1.0));
+    m_reefFreeHiLog.Set(std::min(free.hi, 5.0));
   }
   UpdateDriverButtons();
   UpdateAutonomous();

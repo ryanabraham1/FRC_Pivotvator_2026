@@ -10,9 +10,11 @@
 #include <numbers>
 
 #include "subsystems/AntiTip.h"
+#include "subsystems/ReefClearance.h"
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <frc/Alert.h>
 #include <frc/filter/Debouncer.h>
@@ -86,8 +88,19 @@ class Superstructure {
     return SetpointFor(GetGoal(), m_backSide);
   }
 
-  /** Whether the arm can make a long move without reaching the reef (from the robot's pose). */
-  void SetReefClear(bool clear) { m_reefClear = clear; }
+  /**
+   * Where the robot is relative to the nearest reef face (bumper gap, m, and how the arm faces it).
+   * Works out the gaps the rest of the arm's move would reach into the reef from
+   * (ReefClearance.h): the arm only starts a long move from a free gap, and ReefFreeGap() says how
+   * far the robot may move in or out meanwhile.
+   */
+  void SetReefContext(double gap, const reef_clearance::Facing& facing);
+  /** The free stretch of reef gaps around the robot's for the rest of the arm's move (m). */
+  reef_clearance::Interval ReefFreeGap() const { return m_reefFree; }
+  /** Arm poses the rest of the move goes through (robot frame), for the reef check. */
+  std::vector<arm::ArmState> RemainingArmPath() const;
+  /** Where the pivot stops if it is swinging away from {@code goal} (rad). */
+  double PivotStop(const arm::ArmState& now, const arm::ArmState& goal) const;
   /** The whole robot's mass state at the measured arm pose (anti-tip). */
   const anti_tip::MassState& Mass() const { return m_mass; }
   /** The pivot's current profile acceleration (rad/s^2) and whether it is swinging. */
@@ -138,7 +151,8 @@ class Superstructure {
    * elevator (the CAD stow angle), turning once the pivot has arrived.
    */
   static double SwingWristAngle(const arm::ArmState& now, const arm::ArmState& goal,
-                                double extension, bool holdingAlgae);
+                                double extension, bool holdingAlgae,
+                                double pivotStop);
 
  private:
   void UpdateGoalMachine(bool enabled);
@@ -163,6 +177,11 @@ class Superstructure {
   bool m_pivotNear = false;
   bool m_everEnabled = false;
   bool m_reefClear = true;
+  reef_clearance::Interval m_reefFree{-1e9, 1e9};
+  double m_reefGap = 1e9;
+  std::string_view m_reefClearedFor;
+  reef_clearance::Facing m_reefFacing;
+  void UpdateReef();
   anti_tip::MassState m_mass{anti_tip::kBaseMassKg, 0, 0.14, 4.0};
   double m_pivotAccel = 0.0;
   Overlap m_overlap;

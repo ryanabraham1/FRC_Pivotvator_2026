@@ -48,10 +48,7 @@ std::optional<Target> For(Superstructure::Goal goal, bool hasCoral, const frc::P
 bool ReefIsBehind(const frc::Pose2d& robot, bool red);
 /** Gap between the robot's bumpers and the nearest reef face (m; the hexagon, not its centre). */
 double ReefBumperGap(const frc::Pose2d& robot, bool red);
-/**
- * The arm can come home without reaching the reef (or a reef algae) on either side: the bumpers at
- * least this far from the reef.
- */
-inline constexpr double kReefSwingGapM = 0.43;
+/** The reef face (0..5) the robot is outside of (the one ReefBumperGap measures to). */
+int NearestReefFace(const frc::Pose2d& robot, bool red);
 
 }  // namespace scoring_targets

@@ -12,6 +12,9 @@
 #include <string>
 #include <vector>
 
+#include <cstdio>
+#include <cstdlib>
+
 #include <gtest/gtest.h>
 
 #include "RobotHarness.h"
@@ -74,6 +77,10 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
     events += "\n  score: " + s;
   for (const auto& s : m.hits)
     events += "\n  " + s;
+  if (std::getenv("AUTO_EVENTS")) {
+    std::printf("%s (%s): %d points, max tilt %.2f deg%s\n", e.name, red ? "red" : "blue", m.points,
+                m.maxTiltDeg, events.c_str());
+  }
   EXPECT_GE(m.points, e.minPoints) << events;
   EXPECT_EQ(m.coralScored[3], e.coralL4) << events;
   EXPECT_EQ(m.algaeNet, e.algaeNet) << events;

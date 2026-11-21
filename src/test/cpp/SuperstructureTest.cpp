@@ -119,7 +119,7 @@ TEST(SuperstructureTest, EachLevelButtonScoresOnItsBranch) {
     FieldRobot r{BackedOut(at)};
     ASSERT_TRUE(r.ArmThenIn(at, c.button, 2.5)) << "L" << c.level;
     EXPECT_EQ(r.ss().GetGoal(), c.goal) << "L" << c.level;
-    EXPECT_TRUE(r.ss().ReadyToScore());
+    EXPECT_TRUE(r.ss().ReadyToScore()) << "L" << c.level;
     r.Score();
     EXPECT_EQ(r.metrics().coralScored[c.level - 1], 1) << "L" << c.level;
     EXPECT_EQ(r.metrics().armReefHits, 0) << "L" << c.level;

@@ -59,7 +59,7 @@ inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
  * L3 drops the coral straight onto the pipe; L2, 16 cm off the reef, meets it 26 deg off its axis.
  */
 inline constexpr Setpoint kL2Back{"L2_BACK", 109.0, 0.0, 42.0, 0.16, true};
-inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.0, true};
+inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.03, true};
 inline constexpr Setpoint kL4Back{"L4_BACK", 100.0, 0.906, 55.0, 0.12, true};
 
 /**

@@ -73,12 +73,17 @@ into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstruc
   the wrist turns to its goal only if the end effector (and a held algae) stays clear of the carpet
   and bumpers the whole way (`Superstructure::SwingWristAngle`, checked against the CAD outline of
   the end effector); otherwise it waits in line with the elevator and turns once the pivot is there.
-- Within 0.43 m of the reef the arm makes no long move at all (pivot, elevator and wrist hold):
-  raising to L4 or coming back down the elevator line, or swinging between reef poses, the end
-  effector would sweep through the reef algae. Auto-align and the autos set the arm out there and
-  then drive in; after scoring, back off and it comes home.
-- Auto-align waits 0.45 m back in its lane until the arm is at its goal, then drives in, so the arm
-  never swings into the reef or a reef algae.
+- **Reef keep-out** (`ReefClearance.h`): instead of a fixed "stay 0.43 m away while the arm moves",
+  the robot code works out, from the reef's real pipes (2025 field model), its base and its algae,
+  which bumper-to-reef gaps the rest of the arm's move (elevator stages and the end effector's CAD
+  outline, sampled along the sequence it will run) would reach into the reef from. A move starts
+  only from a clear gap (else the whole arm holds, RETRACTING); while it runs, the drivetrain caps
+  the robot's speed along the face normal so it can always stop inside the clear stretch
+  (`Drivetrain::SetReefKeepOut`, braking within the anti-tip limit). So the robot drives straight
+  in while the arm rises, and only slows if the arm is late, like 2910's single drive-to-point
+  approach. After scoring it backs off only as far as the arm's way home needs.
+- Auto-align at the reef drives straight in under the same keep-out; at a station or the
+  processor it waits 0.45 m back in its lane until the arm is at its goal.
 - **EndEffector**: IDLE (holding), INTAKING_CORAL/ALGAE, SCORING_CORAL/ALGAE, EJECTING.
 
 Arm setpoints (`ArmSetpoints.h`) were solved with the arm's inverse kinematics from the field

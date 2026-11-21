@@ -1,0 +1,170 @@
+// Copyright (c) 2025 FRC 3256
+// https://github.com/Team3256
+//
+// Use of this source code is governed by a
+// license that can be found in the LICENSE file at
+// the root directory of this project.
+
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <vector>
+
+#include "FieldConstants.h"
+#include "subsystems/arm/ArmKinematics.h"
+
+/**
+ * Where the arm can be relative to the reef, from the reef's real pipes (the 2025 field model,
+ * the same ones the sim's arm-in-the-reef check uses), its base and its algae.
+ *
+ * Instead of one fixed "stay this far away while the arm moves" distance, this works out, for an
+ * arm pose (or the rest of an arm move), which bumper-to-reef gaps would put some part of the arm
+ * (elevator stages, end effector outline) into a pipe: a set of blocked gap intervals. The robot
+ * may then drive straight in while the arm moves, as long as it never drives into a blocked gap;
+ * the drivetrain slows it only when the arm is late (Drivetrain::SetReefKeepOut).
+ *
+ * The arm is in the robot's x-z plane; the robot is taken as lined up on a branch (the branch's
+ * pipes in that plane: the worst case), at an angle to the face normal of `facing`.
+ */
+namespace reef_clearance {
+
+/** Clearance kept from every pipe, the base and an algae while the arm moves (m). */
+inline constexpr double kMarginM = 0.02;
+/**
+ * At the scoring pose itself: the CAD poses sit closer than that (front L4: the elevator's
+ * bottom stage 6 mm off the post; front L3: the end effector's open end 3 mm off the pipe tip the
+ * coral goes onto), and the robot only drives that last bit in once the arm is set.
+ */
+inline constexpr double kPoseMarginM = 0.002;
+inline constexpr double kPipeRadiusM = 0.021;
+/** The base under the trough: flats 0.82 m from the centre, up to 0.47 m. */
+inline constexpr double kBaseApothemM = 0.82, kBaseTopM = 0.47;
+
+/** One branch's pipes (r out from the reef centre along the face normal, z up). */
+struct Pipe {
+  double r0, z0, r1, z1;
+};
+inline constexpr std::array<Pipe, 5> kBranchPipes = {{{0.537, 0.46, 0.537, 1.45},
+                                                      {0.537, 0.625, 0.776, 0.795},
+                                                      {0.537, 1.03, 0.776, 1.20},
+                                                      {0.537, 1.38, 0.78, 1.58},
+                                                      {0.78, 1.58, 0.78, 1.83}}};
+inline constexpr std::size_t kL4Post = 4;
+
+struct Interval {
+  double lo, hi;
+};
+
+/** Blocked bumper gaps (m), unsorted, may overlap. */
+using Blocked = std::vector<Interval>;
+
+/** How the arm sits relative to the nearest reef face. */
+struct Facing {
+  /** cos of the angle between the robot's +x and the direction into the reef (face normal). */
+  double towardReef = 0;
+  /** That face's algae height (m), or < 0 for none to count. */
+  double algaeHeight = -1;
+};
+
+namespace detail {
+/** r-extent at height z of a capsule (segment, radius rho) in the r-z plane; false if none. */
+inline bool CapsuleAt(const Pipe& p, double rho, double z, double& lo, double& hi) {
+  lo = std::numeric_limits<double>::infinity();
+  hi = -lo;
+  constexpr int kSamples = 32;
+  for (int k = 0; k <= kSamples; k++) {
+    const double t = static_cast<double>(k) / kSamples;
+    const double r = p.r0 + (p.r1 - p.r0) * t, zs = p.z0 + (p.z1 - p.z0) * t;
+    const double dz = zs - z;
+    if (std::abs(dz) > rho) {
+      continue;
+    }
+    const double w = std::sqrt(rho * rho - dz * dz);
+    lo = std::min(lo, r - w);
+    hi = std::max(hi, r + w);
+  }
+  return lo <= hi;
+}
+
+/** Adds the gaps at which a point (u toward the reef from the robot centre, z) is in something. */
+inline void AddPoint(double u, double z, bool inChannel, const Facing& f, double margin,
+                     Blocked& out) {
+  // Robot centre at r = apothem + half bumper + gap, so the point is at r = that - u.
+  const double offset = u - field_constants::reef::kFaceApothem - arm::kBumperHalfLengthM;
+  for (std::size_t i = 0; i < kBranchPipes.size(); i++) {
+    if (inChannel && i == kL4Post) {
+      continue;  // the post goes in between the wheel stacks, into the coral
+    }
+    double lo = 0, hi = 0;
+    if (CapsuleAt(kBranchPipes[i], kPipeRadiusM + margin, z, lo, hi)) {
+      out.push_back({lo + offset, hi + offset});
+    }
+  }
+  // (Within the bumpers' footprint the bumpers meet the base first.)
+  if (z < kBaseTopM + margin && u > arm::kBumperHalfLengthM) {
+    out.push_back({-1e9, kBaseApothemM + margin + offset});
+  }
+  if (f.algaeHeight > 0) {
+    const double rho = arm::kAlgaeRadiusM + margin, dz = z - f.algaeHeight;
+    if (std::abs(dz) < rho) {
+      const double w = std::sqrt(rho * rho - dz * dz);
+      out.push_back({field_constants::reef::kAlgaeRadialPosition - w + offset,
+                     field_constants::reef::kAlgaeRadialPosition + w + offset});
+    }
+  }
+}
+}  // namespace detail
+
+/** Adds the gaps blocked for one arm pose. */
+inline void AddPose(const arm::ArmState& a, const Facing& f, Blocked& out,
+                    double margin = kMarginM) {
+  const double toward = f.towardReef;
+  // The elevator stages (0.07-0.21 m below the elevator line, the wrist side; CAD).
+  const double length = arm::kWristAlongM + a.extension + 0.04;
+  for (int k = 0; k <= 16; k++) {
+    for (double below : {0.07, 0.14, 0.21}) {
+      const arm::Point p = arm::ElevatorPoint(a.pivot, length * k / 16, below);
+      detail::AddPoint(p.x * toward, p.z, false, f, margin, out);
+    }
+  }
+  // The end effector's CAD outline (a held coral stays inside it).
+  for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
+    const auto& p = arm::kEndEffectorHull[i];
+    const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
+    for (int k = 0; k < 4; k++) {
+      const double t = k / 4.0;
+      const double along = p[0] + (q[0] - p[0]) * t;
+      const arm::Point w = arm::EndEffectorPoint(a, along, p[1] + (q[1] - p[1]) * t);
+      detail::AddPoint(w.x * toward, w.z, along > 0.06 && along < 0.20, f, margin, out);
+    }
+  }
+}
+
+/** True if gap g is in a blocked interval. */
+inline bool IsBlocked(const Blocked& b, double g) {
+  return std::any_of(b.begin(), b.end(), [g](const Interval& i) { return g >= i.lo && g <= i.hi; });
+}
+
+/**
+ * The free stretch of gaps around g: the robot may move between lo and hi (m) without the arm
+ * reaching into anything. lo = hi = g when g itself is blocked.
+ */
+inline Interval FreeAround(const Blocked& b, double g) {
+  if (IsBlocked(b, g)) {
+    return {g, g};
+  }
+  Interval free{-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()};
+  for (const auto& i : b) {
+    if (i.hi < g) {
+      free.lo = std::max(free.lo, i.hi);
+    } else if (i.lo > g) {
+      free.hi = std::min(free.hi, i.lo);
+    }
+  }
+  return free;
+}
+
+}  // namespace reef_clearance

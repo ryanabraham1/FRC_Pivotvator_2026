@@ -120,6 +120,8 @@ class RobotContainer {
   Superstructure::Goal m_sideChosenFor = Superstructure::Goal::STOW;
   /** Driven in with the arm at its goal: no more waiting back for the arm on this target. */
   bool m_alignCommitted = false;
+  logging::Output<double> m_reefFreeLoLog{"Superstructure/ReefFreeGap/Lo"};
+  logging::Output<double> m_reefFreeHiLog{"Superstructure/ReefFreeGap/Hi"};
   logging::Output<double> m_autoStartDistanceLog{"Auto/StartPoseErrorMeters"};
   logging::Output<double> m_autoStartHeadingLog{"Auto/StartPoseErrorDegrees"};
   logging::Output<bool> m_autoAtStartLog{"Auto/AtStartPose"};

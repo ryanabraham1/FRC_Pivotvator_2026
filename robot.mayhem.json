@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 12,
+  "revision": 14,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -2480,43 +2480,53 @@
             "handoffRadius": 0.5
           },
           "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 3.0,
+            "maxAcceleration": 3.5
+          }
         },
         {
-          "id": "abba-1-corner",
-          "name": "Past the KL/AB corner",
+          "id": "abba-1-arc1",
+          "name": "Around the KL/AB corner",
           "kind": "pose",
           "goal": {
-            "x": 2.55,
-            "y": 5.25,
+            "x": 3.3,
+            "y": 5.5,
             "heading": 3.1416,
-            "translationTolerance": 0.12,
+            "translationTolerance": 0.15,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 0.5,
+            "velocityTolerance": 3.0,
             "settleTime": 0,
-            "handoffRadius": 0.4
+            "handoffRadius": 0.35,
+            "stop": false,
+            "markers": []
           },
           "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 3.0,
+            "maxAcceleration": 3.5
+          }
         },
         {
-          "id": "abba-1-approach",
-          "name": "Off A",
+          "id": "abba-1-arc2",
+          "name": "Onto the AB side",
           "kind": "pose",
           "goal": {
-            "x": 2.5008,
-            "y": 4.1902,
+            "x": 2.62,
+            "y": 4.75,
             "heading": 3.1416,
-            "translationTolerance": 0.08,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
-            "handoffRadius": 0,
-            "stop": true,
+            "translationTolerance": 0.15,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 3.0,
+            "settleTime": 0,
+            "handoffRadius": 0.35,
+            "stop": false,
             "markers": [
               {
                 "kind": "event",
-                "t": 0.35,
+                "t": 0.0,
                 "key": "superstructure.prepL4Back"
               }
             ]
@@ -2524,8 +2534,8 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.5,
-            "translationKp": 3
+            "maxVelocity": 2.2,
+            "maxAcceleration": 3.0
           }
         },
         {
@@ -2542,19 +2552,13 @@
             "settleTime": 0.06,
             "handoffRadius": 0,
             "stop": true,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0.0,
-                "key": "superstructure.prepL4Back"
-              }
-            ]
+            "markers": []
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "maxAcceleration": 3.5,
+            "maxAcceleration": 3.0,
             "translationKp": 3.5
           }
         },
@@ -2591,7 +2595,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.intakeGround"
               }
             ]
@@ -2628,7 +2632,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL4Back"
               }
             ]
@@ -2636,8 +2640,8 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 1.5,
-            "maxAcceleration": 3.5,
+            "maxVelocity": 1.6,
+            "maxAcceleration": 3.0,
             "translationKp": 3.5
           }
         },
@@ -2674,7 +2678,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.intakeGround"
               }
             ]
@@ -2695,19 +2699,19 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
-          "id": "abba-3-in",
-          "name": "Back in to B (L3 over the back)",
+          "id": "abba-3-arc",
+          "name": "Up from staged coral 3",
           "kind": "pose",
           "goal": {
-            "x": 3.2308,
-            "y": 3.8616,
+            "x": 2.45,
+            "y": 3.25,
             "heading": 3.1416,
-            "translationTolerance": 0.03,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
-            "handoffRadius": 0,
-            "stop": true,
+            "translationTolerance": 0.15,
+            "rotationTolerance": 0.2,
+            "velocityTolerance": 3.0,
+            "settleTime": 0,
+            "handoffRadius": 0.35,
+            "stop": false,
             "markers": [
               {
                 "kind": "event",
@@ -2716,11 +2720,34 @@
               }
             ]
           },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 2.2,
+            "maxAcceleration": 3.0
+          }
+        },
+        {
+          "id": "abba-3-in",
+          "name": "Back in to B (L3 over the back)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.2008,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.03,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0,
+            "stop": true,
+            "markers": []
+          },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 1.5,
-            "maxAcceleration": 3.5,
+            "maxVelocity": 1.6,
+            "maxAcceleration": 3.0,
             "translationKp": 3.5
           }
         },
@@ -2751,22 +2778,22 @@
         {
           "id": "t0",
           "from": "abba-1-around",
-          "to": "abba-1-corner",
+          "to": "abba-1-arc1",
           "condition": {
             "kind": "always"
           }
         },
         {
           "id": "t1",
-          "from": "abba-1-corner",
-          "to": "abba-1-approach",
+          "from": "abba-1-arc1",
+          "to": "abba-1-arc2",
           "condition": {
             "kind": "always"
           }
         },
         {
           "id": "t2",
-          "from": "abba-1-approach",
+          "from": "abba-1-arc2",
           "to": "abba-1-in",
           "condition": {
             "kind": "always"
@@ -2847,13 +2874,21 @@
         {
           "id": "t12",
           "from": "abba-3-take",
-          "to": "abba-3-in",
+          "to": "abba-3-arc",
           "condition": {
             "kind": "always"
           }
         },
         {
           "id": "t13",
+          "from": "abba-3-arc",
+          "to": "abba-3-in",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t14",
           "from": "abba-3-in",
           "to": "abba-3-arm",
           "condition": {
@@ -2861,7 +2896,7 @@
           }
         },
         {
-          "id": "t14",
+          "id": "t15",
           "from": "abba-3-arm",
           "to": "abba-3-score",
           "condition": {
@@ -2869,7 +2904,7 @@
           }
         },
         {
-          "id": "t15",
+          "id": "t16",
           "from": "abba-3-score",
           "to": "abba-done",
           "condition": {
@@ -3725,7 +3760,7 @@
         "version": 1,
         "id": "ArmSequence",
         "name": "Arm motion sequence",
-        "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way (and the pivot waits there while the reef is in reach of the swing), and goes back out (with the wrist) once the pivot is close. The wrist turns during a swing only if the end effector stays clear of the carpet and bumpers.",
+        "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way, and goes back out (with the wrist) once the pivot is close. Near the reef, the arm only moves when the rest of its move stays out of the reef's pipes, base and algae from where the robot is (ReefClearance.h); the drive then keeps the robot in that clear stretch. The wrist turns during a swing only if the end effector stays clear of the carpet and bumpers.",
         "initial": "IDLE",
         "selection": "priority",
         "stateChannel": "/RealOutputs/Superstructure/ArmPhase",
@@ -3739,7 +3774,7 @@
           {
             "id": "RETRACTING",
             "name": "Retracting",
-            "description": "Elevator in first, the pivot holding where it is. Within 0.43 m of the reef, the whole arm holds until the robot backs off (raising, lowering or swinging there, the end effector would sweep through the reef algae).",
+            "description": "Elevator in first, the pivot holding where it is. If the rest of the move would reach into the reef from where the robot is, the whole arm holds instead, until the robot moves to a clear distance.",
             "source": "src/main/cpp/subsystems/Superstructure.cpp"
           },
           {
@@ -3780,7 +3815,7 @@
           },
           {
             "key": "extensionSafe",
-            "name": "Elevator in far enough to swing (under 0.12 m)",
+            "name": "Elevator in far enough to start the swing (under 0.25 m)",
             "type": "boolean",
             "initial": false,
             "category": "sensor",
@@ -3796,7 +3831,7 @@
           },
           {
             "key": "reefClear",
-            "name": "Arm can make a long move without reaching the reef or its algae: bumpers at least 0.43 m off the reef",
+            "name": "The rest of the arm's move stays out of the reef's pipes, base and algae from the robot's current distance to the reef (real pipe geometry)",
             "type": "boolean",
             "initial": false,
             "category": "sensor",
@@ -3821,26 +3856,26 @@
             "from": "*",
             "to": "RETRACTING",
             "condition": {
-              "kind": "all",
+              "kind": "any",
               "conditions": [
                 {
                   "kind": "signal",
-                  "key": "pivotNear",
+                  "key": "reefClear",
                   "op": "eq",
                   "value": false
                 },
                 {
-                  "kind": "any",
+                  "kind": "all",
                   "conditions": [
                     {
                       "kind": "signal",
-                      "key": "extensionSafe",
+                      "key": "pivotNear",
                       "op": "eq",
                       "value": false
                     },
                     {
                       "kind": "signal",
-                      "key": "reefClear",
+                      "key": "extensionSafe",
                       "op": "eq",
                       "value": false
                     }
@@ -3848,7 +3883,7 @@
                 }
               ]
             },
-            "name": "Elevator in, and the reef out of reach, before the pivot swings"
+            "name": "The reef out of reach of the rest of the move; elevator in before the pivot swings"
           },
           {
             "id": "any-to-SWINGING",

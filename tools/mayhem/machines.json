@@ -175,7 +175,7 @@
     {
       "id": "ArmSequence",
       "name": "Arm motion sequence",
-      "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way (and the pivot waits there while the reef is in reach of the swing), and goes back out (with the wrist) once the pivot is close. The wrist turns during a swing only if the end effector stays clear of the carpet and bumpers.",
+      "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way, and goes back out (with the wrist) once the pivot is close. Near the reef, the arm only moves when the rest of its move stays out of the reef's pipes, base and algae from where the robot is (ReefClearance.h); the drive then keeps the robot in that clear stretch. The wrist turns during a swing only if the end effector stays clear of the carpet and bumpers.",
       "selection": "priority",
       "initial": "IDLE",
       "stateChannel": "/RealOutputs/Superstructure/ArmPhase",
@@ -187,9 +187,9 @@
         },
         "sensor": {
           "pivotNear": "Pivot within 6 deg of the goal (leaves at 10 deg)",
-          "extensionSafe": "Elevator in far enough to swing (under 0.12 m)",
+          "extensionSafe": "Elevator in far enough to start the swing (under 0.25 m)",
           "atGoal": "Pivot, elevator and wrist all at the goal",
-          "reefClear": "Arm can make a long move without reaching the reef or its algae: bumpers at least 0.43 m off the reef"
+          "reefClear": "The rest of the arm's move stays out of the reef's pipes, base and algae from the robot's current distance to the reef (real pipe geometry)"
         }
       },
       "states": {
@@ -199,7 +199,7 @@
         },
         "RETRACTING": {
           "name": "Retracting",
-          "description": "Elevator in first, the pivot holding where it is. Within 0.43 m of the reef, the whole arm holds until the robot backs off (raising, lowering or swinging there, the end effector would sweep through the reef algae)."
+          "description": "Elevator in first, the pivot holding where it is. If the rest of the move would reach into the reef from where the robot is, the whole arm holds instead, until the robot moves to a clear distance."
         },
         "SWINGING": {
           "name": "Swinging",
@@ -216,7 +216,7 @@
       },
       "transitions": [
         "* -> IDLE: !enabled  # Disabled",
-        "* -> RETRACTING: !pivotNear && (!extensionSafe || !reefClear)  # Elevator in, and the reef out of reach, before the pivot swings",
+        "* -> RETRACTING: !reefClear || (!pivotNear && !extensionSafe)  # The reef out of reach of the rest of the move; elevator in before the pivot swings",
         "* -> SWINGING: !pivotNear  # Pivot to the goal",
         "* -> EXTENDING: !atGoal  # Elevator and wrist to the goal",
         "* -> HOLDING: always  # At the goal"

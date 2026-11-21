@@ -92,6 +92,18 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
    */
   frc::ChassisSpeeds LimitForTip(const frc::ChassisSpeeds& field);
 
+  /**
+   * Reef keep-out for the arm's move (Superstructure::ReefFreeGap): the robot may drive straight
+   * in while the arm moves, but never to a bumper gap the arm would reach into the reef from.
+   * Its speed along the face normal is capped so it can still stop at either end of the free
+   * stretch [lo, hi] (m). {@code nx, ny}: the face's outward normal (field frame).
+   */
+  struct ReefKeepOut {
+    bool active = false;
+    double nx = 1, ny = 0, gap = 0, lo = -1e9, hi = 1e9;
+  };
+  void SetReefKeepOut(const ReefKeepOut& keepOut) { m_reefKeepOut = keepOut; }
+
   /** Call once per loop before any drive method: operator perspective and logging. */
   void Periodic();
 
@@ -130,6 +142,10 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
 
  private:
   ctre::phoenix6::swerve::requests::ApplyFieldSpeeds m_suiteRequest;
+  ReefKeepOut m_reefKeepOut;
+  frc::ChassisSpeeds LimitForReef(const frc::ChassisSpeeds& field);
+  logging::Output<double> m_reefKeepOutInLog{"Drivetrain/ReefKeepOut/MaxIn"};
+  logging::Output<double> m_reefKeepOutOutLog{"Drivetrain/ReefKeepOut/MaxOut"};
   TipState m_tip{anti_tip::MassState{anti_tip::kBaseMassKg, 0, 0.14, 4.0}};
   logging::Output<double> m_tipAccelLog{"Drivetrain/AntiTipAccelLimit"};
   std::array<double, 2> m_tipCommand{0, 0};

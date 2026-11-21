@@ -97,8 +97,48 @@ frc::ChassisSpeeds Drivetrain::GetFieldRelativeSpeeds() {
   return frc::ChassisSpeeds::FromRobotRelativeSpeeds(st.Speeds, st.Pose.Rotation());
 }
 
-frc::ChassisSpeeds Drivetrain::LimitForTip(const frc::ChassisSpeeds& field) {
+frc::ChassisSpeeds Drivetrain::LimitForReef(const frc::ChassisSpeeds& field) {
+  const auto& k = m_reefKeepOut;
+  if (!k.active) {
+    m_reefKeepOutInLog.Set(-1);
+    m_reefKeepOutOutLog.Set(-1);
+    return field;
+  }
+  // Braking toward an end of the free stretch: within what the anti-tip slew after this allows
+  // in that direction (so it can follow), with some to spare.
+  const double yaw = State().Pose.Rotation().Radians().value();
+  const auto brakeToward = [&](double sign) {  // braking along sign * outward normal
+    const double ux = sign * (k.nx * std::cos(yaw) + k.ny * std::sin(yaw));
+    const double uy = sign * (-k.nx * std::sin(yaw) + k.ny * std::cos(yaw));
+    return std::min(2.5, 0.7 * anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging,
+                                                       m_tip.pivotAccel));
+  };
+  const double brakeIn = brakeToward(1.0), brakeOut = brakeToward(-1.0);
+  const double vx = field.vx.value(), vy = field.vy.value();
+  const double out = vx * k.nx + vy * k.ny;  // away from the reef
+  // From where the robot will be once the wheels follow the command (their velocity loops lag
+  // ~60 ms), with 5 mm in hand.
+  constexpr double kLagS = 0.06, kSpareM = 0.005;
+  const auto measured = GetFieldRelativeSpeeds();
+  const double vOut = measured.vx.value() * k.nx + measured.vy.value() * k.ny;
+  const double roomIn = k.gap - k.lo - kSpareM - std::max(0.0, -vOut) * kLagS;
+  const double roomOut = k.hi - k.gap - kSpareM - std::max(0.0, vOut) * kLagS;
+  const double maxIn = std::sqrt(2 * brakeIn * std::max(0.0, roomIn));
+  const double maxOut = std::sqrt(2 * brakeOut * std::max(0.0, roomOut));
+  m_reefKeepOutInLog.Set(std::min(maxIn, 10.0));
+  m_reefKeepOutOutLog.Set(std::min(maxOut, 10.0));
+  const double limited = std::clamp(out, -maxIn, maxOut);
+  if (limited == out) {
+    return field;
+  }
+  const double d = limited - out;
+  return frc::ChassisSpeeds{units::meters_per_second_t{vx + d * k.nx},
+                            units::meters_per_second_t{vy + d * k.ny}, field.omega};
+}
+
+frc::ChassisSpeeds Drivetrain::LimitForTip(const frc::ChassisSpeeds& requested) {
   constexpr double kLoop = 0.02;
+  const frc::ChassisSpeeds field = LimitForReef(requested);
   // A slew on the command itself (from the last limited command), so the wheels' velocity loops
   // follow a ramp; re-synced to the measured velocity if they drift apart (a bump, a new mode).
   const auto measured = GetFieldRelativeSpeeds();

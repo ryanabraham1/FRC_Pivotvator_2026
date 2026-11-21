@@ -61,6 +61,21 @@ double ReefBumperGap(const frc::Pose2d& robot, bool red) {
   return out - fc::reef::kFaceApothem - kBumperHalfM;
 }
 
+int NearestReefFace(const frc::Pose2d& robot, bool red) {
+  const frc::Translation2d d = robot.Translation() - fc::reef::Center(red);
+  int best = 0;
+  double out = -std::numeric_limits<double>::infinity();
+  for (int face = 0; face < fc::reef::kFaces; face++) {
+    const double n = fc::reef::FaceNormal(face, red);
+    const double r = d.X().value() * std::cos(n) + d.Y().value() * std::sin(n);
+    if (r > out) {
+      out = r;
+      best = face;
+    }
+  }
+  return best;
+}
+
 frc::Pose2d FacePose(int face, double standoff, bool red) {
   const double psi = fc::reef::FaceNormal(face, false);
   const double d = fc::reef::kFaceApothem + kBumperHalfM + kContactGapM + standoff;

@@ -121,7 +121,7 @@ double Superstructure::ElevatorFeedforward(const arm::ArmState& s, const arm::Pa
 }
 
 double Superstructure::SwingWristAngle(const arm::ArmState& now, const arm::ArmState& goal,
-                                       double extension, bool holdingAlgae) {
+                                       double extension, bool holdingAlgae, double pivotStop) {
   const auto clear = [&](double pivot, double wrist) {
     return arm::EndEffectorClearance({pivot, extension, wrist}, holdingAlgae) >=
            sp::kSwingClearanceM;
@@ -129,13 +129,133 @@ double Superstructure::SwingWristAngle(const arm::ArmState& now, const arm::ArmS
   constexpr int kSamples = 12;
   for (int i = 0; i <= kSamples; i++) {
     const double t = static_cast<double>(i) / kSamples;
-    // Turning to the goal angle where the pivot is now, then swinging with it.
+    // Turning to the goal angle where the pivot is now (or as far as it still goes the other way
+    // before it turns round, if it is swinging away from the goal), then swinging with it.
     if (!clear(now.pivot, now.wrist + (goal.wrist - now.wrist) * t) ||
+        !clear(pivotStop, now.wrist + (goal.wrist - now.wrist) * t) ||
+        !clear(now.pivot + (pivotStop - now.pivot) * t, goal.wrist) ||
         !clear(now.pivot + (goal.pivot - now.pivot) * t, goal.wrist)) {
       return sp::kWristTravelDeg * arm::kDeg;
     }
   }
   return goal.wrist;
+}
+
+std::vector<arm::ArmState> Superstructure::RemainingArmPath() const {
+  // The sequence ApplyArm runs (elevator in, swing, elevator and wrist out), sampled from where
+  // the arm is now. The wrist is taken at both ends of each turn it makes (it turns faster than
+  // the pivot swings).
+  const arm::ArmState goal = CurrentSetpoint().State();
+  const arm::ArmState now = Measured();
+  std::vector<arm::ArmState> path;
+  const auto lerp = [](double a, double b, double t) { return a + (b - a) * t; };
+  constexpr int kSamples = 10;
+  if (m_pivotNear) {
+    for (int i = 0; i <= kSamples; i++) {
+      const double t = static_cast<double>(i) / kSamples;
+      path.push_back({lerp(now.pivot, goal.pivot, t), lerp(now.extension, goal.extension, t),
+                      lerp(now.wrist, goal.wrist, t)});
+    }
+    return path;
+  }
+  const double swingExtension =
+      std::min(now.extension, std::max(m_overlap.swingStartExtension, goal.extension));
+  const double swingWrist = SwingWristAngle(now, goal, swingExtension, HasAlgae(), PivotStop(now, goal));
+  for (int i = 0; i <= kSamples; i++) {  // elevator in, the pivot holding
+    const double t = static_cast<double>(i) / kSamples;
+    path.push_back({now.pivot, lerp(now.extension, swingExtension, t), now.wrist});
+    path.push_back({now.pivot, lerp(now.extension, swingExtension, t), swingWrist});
+  }
+  // The swing: the elevator keeps coming in to the swing extension (ApplyArm, SWINGING), which
+  // takes it well under a fifth of the swing; count the first fifth at the start extension.
+  const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
+  const double inExtension = std::min(swingExtension, std::max(now.extension, safeExtension));
+  for (int i = 0; i <= 2 * kSamples; i++) {
+    const double t = static_cast<double>(i) / (2 * kSamples);
+    const double e = t <= 0.2 ? swingExtension : std::min(swingExtension, safeExtension);
+    path.push_back({lerp(now.pivot, goal.pivot, t), std::max(e, std::min(inExtension, e)),
+                    swingWrist});
+  }
+  const double outFrom = std::min(swingExtension, safeExtension);
+  for (int i = 0; i <= kSamples; i++) {  // out to the goal
+    const double t = static_cast<double>(i) / kSamples;
+    path.push_back({goal.pivot, lerp(outFrom, goal.extension, t), lerp(swingWrist, goal.wrist, t)});
+    path.push_back({goal.pivot, lerp(outFrom, goal.extension, t), goal.wrist});
+  }
+  return path;
+}
+
+void Superstructure::SetReefContext(double gap, const reef_clearance::Facing& facing) {
+  m_reefGap = gap;
+  m_reefFacing = facing;
+  UpdateReef();
+}
+
+void Superstructure::UpdateReef() {
+  namespace rc = reef_clearance;
+  const double gap = m_reefGap;
+  const rc::Facing& facing = m_reefFacing;
+  if (gap > 1.6) {  // nothing of the arm reaches that far
+    m_reefClear = true;
+    m_reefClearedFor = CurrentSetpoint().name;
+    m_reefFree = {-1e9, 1e9};
+    return;
+  }
+  // A goal that is itself into the face's algae (knocking it off on purpose, or taking it): the
+  // algae doesn't count.
+  rc::Facing f = facing;
+  if (f.algaeHeight > 0) {
+    const auto& sp = CurrentSetpoint();
+    rc::Blocked atGoal;
+    rc::AddPose(sp.State(), f, atGoal, rc::kPoseMarginM);
+    if (rc::IsBlocked(atGoal, sp.standoffM + 0.02)) {
+      f.algaeHeight = -1;
+    }
+  }
+  rc::Blocked blocked;
+  const auto path = RemainingArmPath();
+  const arm::ArmState goal = CurrentSetpoint().State();
+  for (const auto& a : path) {
+    // At (or within a hair of) the goal pose itself: ReefClearance.h kPoseMarginM.
+    const bool atGoal = std::abs(a.pivot - goal.pivot) < 2 * arm::kDeg &&
+                        std::abs(a.extension - goal.extension) < 0.02 &&
+                        std::abs(a.wrist - goal.wrist) < 3 * arm::kDeg;
+    rc::AddPose(a, f, blocked, atGoal ? rc::kPoseMarginM : rc::kMarginM);
+  }
+  // A move is cleared once, as it starts (from a clear gap for all of it). From then on it isn't
+  // stopped part-way (the pivot would brake mid-swing, and a pose held at the goal still counts):
+  // the drive keeps the robot out of its blocked gaps, and only the arm's pose now actually
+  // touching something stops it.
+  const std::string_view goalName = CurrentSetpoint().name;
+  const bool committed = m_reefClearedFor == goalName && !m_armMachine.Is(ArmPhase::RETRACTING);
+  if (committed) {
+    rc::Blocked now;
+    rc::AddPose(Measured(), f, now, 0.0);
+    m_reefClear = !rc::IsBlocked(now, gap);
+  } else {
+    m_reefClear = !rc::IsBlocked(blocked, gap);
+  }
+  m_reefClearedFor = m_reefClear ? goalName : std::string_view{};
+  if (m_reefClear) {
+    m_reefFree = rc::FreeAround(blocked, gap);
+    return;
+  }
+  // The arm holds where it is (RETRACTING) until the robot moves to a gap the move is clear
+  // from: only the pose it holds limits the drive. Already into something: out only.
+  rc::Blocked now;
+  rc::AddPose(Measured(), f, now, rc::kPoseMarginM);
+  m_reefFree = rc::IsBlocked(now, gap) ? rc::Interval{gap, 1e9} : rc::FreeAround(now, gap);
+}
+
+double Superstructure::PivotStop(const arm::ArmState& now, const arm::ArmState& goal) const {
+  // Swinging away from the goal (the goal changed mid-swing): where the pivot stops before it
+  // turns round, at its profile's acceleration.
+  const double v = m_pivot.Velocity() * 2 * std::numbers::pi;
+  const double a = std::max(m_pivotAccel, pivot::kMinAccelRotPerS2) * 2 * std::numbers::pi;
+  if (v * (goal.pivot - now.pivot) >= 0) {
+    return now.pivot;
+  }
+  return now.pivot + v * std::abs(v) / (2 * a);
 }
 
 double Superstructure::WristFeedforward(const arm::ArmState& s, const arm::Payload& payload) {
@@ -248,7 +368,8 @@ void Superstructure::ApplyArm() {
     m_reefHoldValid = false;
   }
   const double swingWrist =
-      SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae());
+      SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae(),
+                      PivotStop(now, goal));
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
       m_pivot.SetPosition(m_retractHoldPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
@@ -335,6 +456,7 @@ void Superstructure::Periodic() {
   // Goal first (driver and auto requests are events: used by the first step only), then the arm
   // sequence toward that goal, then the rollers.
   UpdateGoalMachine(enabled);
+  UpdateReef();  // for the goal just set
   UpdateArmMachine(enabled);
   UpdateRollerMachine(enabled);
   ApplyArm();
