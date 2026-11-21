@@ -50,5 +50,11 @@ bool ReefIsBehind(const frc::Pose2d& robot, bool red);
 double ReefBumperGap(const frc::Pose2d& robot, bool red);
 /** The reef face (0..5) the robot is outside of (the one ReefBumperGap measures to). */
 int NearestReefFace(const frc::Pose2d& robot, bool red);
+/**
+ * Facing the alliance wall at the nearest staged coral (within kStagedAlgaeRangeM), its algae
+ * seated in the staged-algae pose (ArmSetpoints.h kAlgaeStaged); empty when none is that close.
+ */
+inline constexpr double kStagedAlgaeRangeM = 2.5;
+std::optional<frc::Pose2d> StagedAlgaePose(const frc::Pose2d& robot, bool red);
 
 }  // namespace scoring_targets

@@ -97,6 +97,13 @@ frc::ChassisSpeeds Drivetrain::GetFieldRelativeSpeeds() {
   return frc::ChassisSpeeds::FromRobotRelativeSpeeds(st.Speeds, st.Pose.Rotation());
 }
 
+namespace {
+/** The reef keep-out plans its stops with at most this braking (m/s^2), and at most 0.7 of what
+ * the anti-tip model allows in that direction (a little under the align's kBrakeAccel, so the
+ * keep-out, not the align, sets the last bit of a reef approach). */
+constexpr double kReefKeepOutMaxBrake = 4.5;
+}  // namespace
+
 frc::ChassisSpeeds Drivetrain::LimitForReef(const frc::ChassisSpeeds& field) {
   const auto& k = m_reefKeepOut;
   if (!k.active) {
@@ -110,7 +117,7 @@ frc::ChassisSpeeds Drivetrain::LimitForReef(const frc::ChassisSpeeds& field) {
   const auto brakeToward = [&](double sign) {  // braking along sign * outward normal
     const double ux = sign * (k.nx * std::cos(yaw) + k.ny * std::sin(yaw));
     const double uy = sign * (-k.nx * std::sin(yaw) + k.ny * std::cos(yaw));
-    return std::min(2.5, 0.7 * anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging,
+    return std::min(kReefKeepOutMaxBrake, 0.7 * anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging,
                                                        m_tip.pivotAccel));
   };
   const double brakeIn = brakeToward(1.0), brakeOut = brakeToward(-1.0);
@@ -237,9 +244,20 @@ bool Drivetrain::DriveToPose(const frc::Pose2d& target, double maxSpeed, double 
   const double ey = target.Y().value() - pose.Y().value();
   const double distance = std::hypot(ex, ey);
   // Proportional on distance, capped, and never faster than the robot can stop in the distance
-  // left (so it arrives without bumping what it lines up on); straight at the target.
+  // left (so it arrives without bumping what it lines up on); straight at the target. The stop is
+  // planned within what the anti-tip model allows for braking along the way in (0.7 of it, as the
+  // reef keep-out does): hard with the arm down, gently with it up or swinging.
+  double brake = swerve_constants::align::kBrakeAccel;
+  if (distance > 1e-6) {
+    const double yaw = pose.Rotation().Radians().value();
+    const double bx = -ex / distance, by = -ey / distance;  // braking: away from the target
+    const double ux = bx * std::cos(yaw) + by * std::sin(yaw);
+    const double uy = -bx * std::sin(yaw) + by * std::cos(yaw);
+    brake = std::min(brake, 0.7 * anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging,
+                                                          m_tip.pivotAccel));
+  }
   const double speed = std::min({maxSpeed, swerve_constants::align::kTranslationKP * distance,
-                                 std::sqrt(2 * swerve_constants::align::kBrakeAccel * distance)});
+                                 std::sqrt(2 * brake * distance)});
   const double vx = distance > 1e-6 ? speed * ex / distance : 0.0;
   const double vy = distance > 1e-6 ? speed * ey / distance : 0.0;
   const double headingError =

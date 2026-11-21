@@ -71,48 +71,51 @@
       ]
     },
     {
-      "name": "A lines up on the nearest branch and the right trigger scores L1",
+      "name": "A + right bumper + right trigger held: L1 scores the moment the robot is lined up",
       "field": true,
-      "steps": ["teleop", "wait 0.5", "press A", "down RB", "wait 3.5", "up RB", "hold RT 0.6", "wait 1.5"],
+      "steps": ["teleop", "wait 0.5", "press A", "down RB", "down RT", "wait 2", "up RT", "up RB", "wait 1"],
       "expect": [
         "Superstructure is PREP_L1 by 0.7 s",
-        "End effector reaches SCORING_CORAL",
-        "Superstructure is STOW at 6.0 s",
+        "End effector is IDLE at 1.1 s",
+        "End effector is SCORING_CORAL by 1.8 s",
+        "Superstructure is STOW at 3.0 s",
         "no collisions"
       ]
     },
     {
-      "name": "B scores L2 on a high-algae face (AB)",
+      "name": "B scores L2 on a high-algae face (AB), trigger held through the line-up",
       "field": true,
-      "steps": ["teleop", "wait 0.3", "stick left -0.7 -0.5", "wait 0.8", "stick left 0 0", "wait 0.5", "press B", "down RB", "wait 3.5", "up RB", "hold RT 0.6", "wait 1.5"],
+      "steps": ["teleop", "wait 0.3", "stick left -0.7 -0.5", "wait 0.8", "stick left 0 0", "wait 0.5", "press B", "down RB", "down RT", "wait 2.5", "up RT", "up RB", "wait 1"],
       "expect": [
         "Superstructure is PREP_L2 by 1.8 s",
-        "End effector reaches SCORING_CORAL",
-        "Superstructure is STOW at 7.0 s",
-        "no collisions"
+        "End effector is SCORING_CORAL by 3.0 s",
+        "Superstructure is STOW at 4.0 s",
+        "no collisions",
+        "no tip-over"
       ]
     },
     {
       "name": "X scores L3 on AB, knocking the face's algae off on the way in",
       "field": true,
-      "steps": ["teleop", "wait 0.3", "stick left -0.7 -0.5", "wait 0.8", "stick left 0 0", "wait 0.5", "press X", "down RB", "wait 3.5", "up RB", "hold RT 0.6", "wait 1.5"],
+      "steps": ["teleop", "wait 0.3", "stick left -0.7 -0.5", "wait 0.8", "stick left 0 0", "wait 0.5", "press X", "down RB", "down RT", "wait 2.5", "up RT", "up RB", "wait 1"],
       "expect": [
         "Superstructure is PREP_L3 by 1.8 s",
-        "End effector reaches SCORING_CORAL",
-        "Superstructure is STOW at 7.0 s",
+        "End effector is SCORING_CORAL by 3.0 s",
+        "Superstructure is STOW at 4.0 s",
         "no tip-over"
       ]
     },
     {
-      "name": "Low reef algae to the barge (left stick), driving around the reef",
+      "name": "Low reef algae (GH) to the barge (left stick), trigger held through the line-up",
       "field": true,
-      "steps": ["teleop", "wait 0.3", "press Down", "down RB", "wait 2", "up RB", "stick left 0.7 0", "wait 0.6", "stick left 0 0.8", "wait 1.5", "stick left 0 0", "wait 0.3", "press LS", "down RB", "wait 3", "up RB", "hold RT 0.6", "wait 1"],
+      "steps": ["teleop", "wait 0.3", "stick left 0 0.8", "wait 1.0", "stick left -0.7 0", "wait 0.9", "stick left 0 0", "wait 0.3", "press Down", "down RB", "wait 2.5", "up RB", "stick left -0.6 0", "wait 0.5", "stick left 0 0", "press LS", "down RB", "down RT", "wait 3.5", "up RT", "up RB", "wait 1"],
       "expect": [
-        "Superstructure reaches STOW_ALGAE",
-        "Superstructure reaches PREP_BARGE",
-        "End effector reaches SCORING_ALGAE",
-        "Superstructure is STOW at 10.0 s",
-        "no collisions"
+        "Superstructure is STOW_ALGAE by 3.8 s",
+        "Superstructure is PREP_BARGE by 5.7 s",
+        "End effector is SCORING_ALGAE by 7.6 s",
+        "Superstructure is STOW at 9.5 s",
+        "no collisions",
+        "no tip-over"
       ]
     },
     {
@@ -139,12 +142,25 @@
       ]
     },
     {
-      "name": "D-pad left takes the algae off a staged lollipop",
+      "name": "D-pad left + right bumper takes the algae off the nearest staged coral, leaving the coral standing",
       "field": true,
-      "steps": ["teleop", "wait 0.3", "stick right 1 0", "wait 0.68", "stick right 0 0", "wait 0.3", "press Left", "wait 0.8", "stick left 0 -0.4", "wait 1.6", "stick left 0 0", "wait 1"],
+      "steps": ["teleop", "wait 0.3", "press Left", "down RB", "wait 2", "up RB", "wait 0.5"],
       "expect": [
-        "Superstructure is INTAKE_ALGAE_GROUND by 1.4 s",
-        "Superstructure is STOW_ALGAE by 4.0 s",
+        "Superstructure is INTAKE_ALGAE_GROUND by 0.4 s",
+        "Superstructure is STOW_ALGAE by 1.8 s",
+        "no collisions",
+        "no tip-over"
+      ]
+    },
+    {
+      "name": "Y + right bumper + right trigger held: L4 scores the moment the arm is set",
+      "field": true,
+      "steps": ["teleop", "wait 0.5", "press Y", "down RB", "down RT", "wait 2", "up RT", "up RB", "wait 1"],
+      "expect": [
+        "Superstructure is PREP_L4 by 0.7 s",
+        "End effector is SCORING_CORAL by 2.0 s",
+        "Superstructure is STOW at 3.0 s",
+        "no collisions",
         "no tip-over"
       ]
     }

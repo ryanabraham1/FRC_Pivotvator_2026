@@ -40,12 +40,13 @@ inline constexpr double kMaxDriverAccel = 9.0;
 
 /** Auto-align (right bumper): PID straight to the target pose. */
 namespace align {
-inline constexpr double kTranslationKP = 4.0;
+inline constexpr double kTranslationKP = 6.0;
 inline constexpr double kRotationKP = 5.0;
 inline constexpr double kMaxSpeed = 3.0;
 inline constexpr double kMaxOmega = 4.0;
-/** Braking used to plan the stop at the target (m/s^2). */
-inline constexpr double kBrakeAccel = 3.0;
+/** Braking used to plan the stop at the target (m/s^2): well inside the anti-tip limit (6+ m/s^2
+ * even with the arm at L2-L3) and the carpet's grip. */
+inline constexpr double kBrakeAccel = 5.0;
 /** Off the target's lane (sideways more than this, or past it), go to a point this far straight
  * out from the target first. */
 inline constexpr double kLaneHalfWidth = 0.12;

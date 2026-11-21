@@ -118,6 +118,22 @@ frc::Pose2d BargePose(const frc::Pose2d& robot, bool red) {
   return ForAlliance(Make(fc::barge::kNetX - kBackFromNet, y, 0.0), red);
 }
 
+std::optional<frc::Pose2d> StagedAlgaePose(const frc::Pose2d& robot, bool red) {
+  std::optional<frc::Pose2d> best;
+  double bestDistance = kStagedAlgaeRangeM;
+  for (double y : fc::staged::kY) {
+    // Coming from the reef side, facing the alliance wall: the ball straight ahead.
+    const frc::Pose2d p =
+        ForAlliance(Make(fc::staged::kX + sp::kAlgaeStagedReachM, y, std::numbers::pi), red);
+    const double d = Distance(p, robot);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
 std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bool red, bool back) {
   const auto nearestBranch = [&](const sp::Setpoint& level) {
     Target best{robot, ""};
@@ -169,6 +185,12 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
       return Distance(left, robot) < Distance(right, robot) ? Target{left, "Left station", true}
                                                             : Target{right, "Right station", true};
     }
+    case Goal::INTAKE_ALGAE_GROUND:
+      // Right bumper: the nearest staged coral's algae (the carpet has no fixed spot).
+      if (const auto p = StagedAlgaePose(robot, red)) {
+        return Target{*p, "Staged algae"};
+      }
+      return std::nullopt;
     case Goal::PREP_PROCESSOR:
       return Target{ProcessorPose(sp::kProcessor.standoffM, red), "Processor"};
     case Goal::PREP_BARGE:

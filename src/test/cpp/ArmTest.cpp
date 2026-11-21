@@ -85,7 +85,8 @@ TEST(ArmKinematicsTest, GravityPullsTheArmDownAndTheFeedforwardsHoldIt) {
 TEST(ArmSetpointTest, EverySetpointIsInsideTheJointLimits) {
   for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
                         sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kAlgaeLow,
-                        sp::kAlgaeHigh, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
+                        sp::kAlgaeHigh, sp::kAlgaeGround, sp::kAlgaeStaged, sp::kProcessor,
+                        sp::kBarge}) {
     EXPECT_GE(s.pivotDeg / 360.0, pivot::kMinRotations) << s.name;
     EXPECT_LE(s.pivotDeg / 360.0, pivot::kMaxRotations) << s.name;
     EXPECT_GE(s.extensionM, elevator::kMinMeters) << s.name;
@@ -182,9 +183,47 @@ TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), false), 0.0) << s.name;
   }
   // Poses that hold an algae: the ball too.
-  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
+  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeGround, sp::kAlgaeStaged, sp::kProcessor,
+                        sp::kBarge}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), true), 0.0) << s.name;
   }
+}
+
+TEST(ArmSetpointTest, StagedAlgaePoseTakesTheAlgaeOverItsCoral) {
+  namespace fc = field_constants;
+  const auto a = sp::kAlgaeStaged.State();
+  // The ball seated at the staged algae from the line-up pose, for every mark and alliance.
+  for (bool red : {false, true}) {
+    for (double y : fc::staged::kY) {
+      const frc::Pose2d mark = red ? fc::FlipRotational(frc::Pose2d{units::meter_t{fc::staged::kX},
+                                                                     units::meter_t{y}, {}})
+                                   : frc::Pose2d{units::meter_t{fc::staged::kX},
+                                                 units::meter_t{y}, {}};
+      const auto pose = scoring_targets::StagedAlgaePose(mark, red);
+      ASSERT_TRUE(pose.has_value());
+      const auto seat = ToField(*pose, arm::AlgaeCenter(a));
+      EXPECT_LT(Distance(seat, {mark.X().value(), mark.Y().value(), fc::staged::kAlgaeHeight}),
+                0.02);
+    }
+  }
+  // Nothing of the end effector or elevator comes within 3 cm of the standing coral under it.
+  const double coralX = arm::AlgaeCenter(a).x, coralTop = arm::kCoralLengthM;
+  const double coralR = 2.25 * 0.0254;  // 4.5 in OD pipe
+  const auto check = [&](arm::Point p) {
+    const double dx = std::abs(p.x - coralX) - coralR, dz = p.z - coralTop;
+    const double outside = dx > 0 && dz > 0 ? std::hypot(dx, dz) : std::max(dx, dz);
+    EXPECT_GT(outside, 0.03) << "(" << p.x << ", " << p.z << ")";
+  };
+  for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
+    const auto& p = arm::kEndEffectorHull[i];
+    const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
+    for (int k = 0; k < 8; k++) {
+      const double t = k / 8.0;
+      check(arm::EndEffectorPoint(a, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+    }
+  }
+  // The bumpers stay off the coral too.
+  EXPECT_GT(coralX - coralR - arm::kBumperHalfLengthM, 0.05);
 }
 
 // Every reef scoring pose is clear of the reef's pipes and base at the standoff it scores from

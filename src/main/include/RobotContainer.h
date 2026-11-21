@@ -120,6 +120,11 @@ class RobotContainer {
   Superstructure::Goal m_sideChosenFor = Superstructure::Goal::STOW;
   /** Driven in with the arm at its goal: no more waiting back for the arm on this target. */
   bool m_alignCommitted = false;
+  /** Last loop's align reached its target (within DriveToPose's tolerances). */
+  bool m_aligned = false;
+  /** Right trigger let through to the end effector: held while lining up, it waits for the robot
+   * to arrive, then stays through the release even if the robot is nudged off. */
+  bool m_scoreLatched = false;
   logging::Output<double> m_reefFreeLoLog{"Superstructure/ReefFreeGap/Lo"};
   logging::Output<double> m_reefFreeHiLog{"Superstructure/ReefFreeGap/Hi"};
   logging::Output<double> m_autoStartDistanceLog{"Auto/StartPoseErrorMeters"};

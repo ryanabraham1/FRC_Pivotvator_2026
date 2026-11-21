@@ -39,6 +39,13 @@ inline constexpr double kMarginM = 0.02;
  * coral goes onto), and the robot only drives that last bit in once the arm is set.
  */
 inline constexpr double kPoseMarginM = 0.002;
+/**
+ * How far the pose estimate wanders while the robot sits still (vision updates: about +-1 cm in
+ * the sim). A move already under way stops only when its pose touches something even with the
+ * robot this much farther out than the estimate says: the scoring poses sit within millimetres of
+ * a pipe, so estimate noise alone would otherwise stop and restart the arm every few loops.
+ */
+inline constexpr double kPoseNoiseM = 0.015;
 inline constexpr double kPipeRadiusM = 0.021;
 /** The base under the trough: flats 0.82 m from the centre, up to 0.47 m. */
 inline constexpr double kBaseApothemM = 0.82, kBaseTopM = 0.47;

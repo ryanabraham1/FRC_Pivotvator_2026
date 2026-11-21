@@ -258,8 +258,13 @@ void RobotContainer::UpdateDriverButtons() {
   if (!frc::DriverStation::IsEnabled() || IsAutoRunning()) {
     m_superstructure.SetOperatorInputs({});
     m_driveMode = DriveMode::kNormal;
+    m_scoreLatched = false;
     return;
   }
+  // Right trigger held while lining up (right bumper): score the moment the robot arrives and the
+  // arm is set, not wherever it is when the arm gets there. Not lining up: score at once.
+  const bool lining = m_rightBumper.Get() && m_alignTarget;
+  m_scoreLatched = m_rightTrigger.Get() && (m_scoreLatched || !lining || m_aligned);
   m_superstructure.SetOperatorInputs({.stationPressed = m_leftTrigger.Rose(),
                                       .stationReleased = m_leftTrigger.Fell(),
                                       .groundPressed = m_leftBumper.Rose(),
@@ -274,7 +279,7 @@ void RobotContainer::UpdateDriverButtons() {
                                       .processorPressed = m_povRight.Rose(),
                                       .bargePressed = m_leftStick.Rose(),
                                       .stowPressed = m_back.Rose(),
-                                      .scoreHeld = m_rightTrigger.Get(),
+                                      .scoreHeld = m_scoreLatched,
                                       .ejectHeld = m_rightStick.Get()});
   if (m_start.Rose()) {
     m_drivetrain.SeedFieldCentric();
@@ -317,6 +322,14 @@ void RobotContainer::UpdateScoringSide() {
     m_superstructure.SetBackSide(false);
   }
   m_sideChosenFor = level ? goal : Goal::STOW;
+  // Ground algae lined up on a staged coral (right bumper): its algae, not the carpet's. Kept
+  // for the rest of this intake, so letting go of the bumper never lowers the end effector onto
+  // the coral.
+  if (goal != Goal::INTAKE_ALGAE_GROUND) {
+    m_superstructure.SetStagedAlgae(false);
+  } else if (!IsAutoRunning() && m_rightBumper.Get() && m_alignTarget) {
+    m_superstructure.SetStagedAlgae(true);
+  }
 }
 
 void RobotContainer::UpdateAlignTarget() {
@@ -363,6 +376,7 @@ void RobotContainer::UpdateDrive() {
     if (!inLane && pose.Translation().Distance(m_alignTarget->Translation()).value() > 0.10) {
       m_drivetrain.DriveToPose(backedOut(align::kApproachDistance), maxSpeed, align::kMaxOmega,
                                0.08, 0.1);
+      m_aligned = false;
       m_alignedLog.Set(false);
     } else if (!m_alignCommitted && !m_superstructure.AtGoal() && out < align::kArmWaitDistance &&
                scoring_targets::ReefBumperGap(*m_alignTarget, suite_autos::IsRed()) > 0.5) {
@@ -371,9 +385,11 @@ void RobotContainer::UpdateDrive() {
       // robot drives straight in: the reef keep-out (ReefClearance.h) holds it off only as far
       // as the arm's move needs.
       m_drivetrain.DriveToPose(backedOut(align::kArmWaitDistance), maxSpeed, align::kMaxOmega);
+      m_aligned = false;
       m_alignedLog.Set(false);
     } else {
-      m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
+      m_aligned = m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega);
+      m_alignedLog.Set(m_aligned);
       // Driven in with the arm set: stay in while the arm finishes (e.g. lowering onto a staged
       // coral) instead of backing out to wait again.
       if (m_superstructure.AtGoal() && out < align::kCommitDistance) {
@@ -387,6 +403,7 @@ void RobotContainer::UpdateDrive() {
     m_lastVy = sign * v.vy.value();
     return;
   }
+  m_aligned = false;
   m_alignedLog.Set(false);
   m_alignCommitted = false;
   m_drivetrain.SetControl(DriveRequest());

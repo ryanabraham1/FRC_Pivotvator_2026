@@ -85,6 +85,13 @@ inline constexpr Setpoint kAlgaeHigh{"ALGAE_HIGH", 80.36, 0.219, -158.19, 0.08};
 /** Algae on the carpet: end effector hanging down, mouth forward 11 deg down at the ball's
  * equator, 0.33 m beyond the bumper. The robot drives onto the ball. */
 inline constexpr Setpoint kAlgaeGround{"ALGAE_GROUND", 0.81, 0.007, -89.64, 0.0};
+/** Algae on a staged coral (0.51 m up): mouth 12.5 deg down at the ball, 0.54 m beyond the
+ * bumper, the end effector above the coral's top (and clear of the carpet and bumpers), so the
+ * wheels take the algae without the robot shoving the coral over. Lined up with the right bumper
+ * (ScoringTargets.h StagedAlgaePose). Solved like the others from the CAD end effector. */
+inline constexpr Setpoint kAlgaeStaged{"ALGAE_STAGED", 24.73, 0.0, -115.06, 0.54};
+/** Robot centre to the seated ball's centre in the staged-algae pose (m, straight ahead). */
+inline constexpr double kAlgaeStagedReachM = 0.945;
 /** Processor: mouth level with the ball's centre at the opening's mid-height (the opening starts
  * 7 in off the carpet, so a ball on the carpet can't go in), 8 cm short of the wall; the wheels
  * push it through. */

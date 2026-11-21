@@ -45,7 +45,10 @@ Superstructure::Superstructure(Joint& pivot, Joint& elevator, Joint& wrist,
   m_rollerMachine.Attach(m_rollerObserver, clock, mayhem::InputLogging::On);
 }
 
-const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back) {
+const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back, bool staged) {
+  if (staged && goal == Goal::INTAKE_ALGAE_GROUND) {
+    return sp::kAlgaeStaged;
+  }
   if (back && goal == Goal::PREP_L2) {
     return sp::kL2Back;
   }
@@ -227,13 +230,13 @@ void Superstructure::UpdateReef() {
   // A move is cleared once, as it starts (from a clear gap for all of it). From then on it isn't
   // stopped part-way (the pivot would brake mid-swing, and a pose held at the goal still counts):
   // the drive keeps the robot out of its blocked gaps, and only the arm's pose now actually
-  // touching something stops it.
+  // touching something stops it (beyond what the pose estimate's noise could explain).
   const std::string_view goalName = CurrentSetpoint().name;
   const bool committed = m_reefClearedFor == goalName && !m_armMachine.Is(ArmPhase::RETRACTING);
   if (committed) {
     rc::Blocked now;
     rc::AddPose(Measured(), f, now, 0.0);
-    m_reefClear = !rc::IsBlocked(now, gap);
+    m_reefClear = !rc::IsBlocked(now, gap + rc::kPoseNoiseM);
   } else {
     m_reefClear = !rc::IsBlocked(blocked, gap);
   }

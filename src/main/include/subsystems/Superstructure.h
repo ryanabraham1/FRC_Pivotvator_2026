@@ -83,9 +83,10 @@ class Superstructure {
   std::string_view ArmPhaseName() const { return m_armMachine.StateName(); }
   std::string_view RollersName() const { return m_rollerMachine.StateName(); }
   /** {@code back}: the L2-L4 pose over the back of the robot. */
-  static const arm_setpoints::Setpoint& SetpointFor(Goal goal, bool back = false);
+  static const arm_setpoints::Setpoint& SetpointFor(Goal goal, bool back = false,
+                                                    bool staged = false);
   const arm_setpoints::Setpoint& CurrentSetpoint() const {
-    return SetpointFor(GetGoal(), m_backSide);
+    return SetpointFor(GetGoal(), m_backSide, m_stagedAlgae);
   }
 
   /**
@@ -118,6 +119,8 @@ class Superstructure {
   void SetOverlap(const Overlap& overlap) { m_overlap = overlap; }
   /** Score L2/L3 over the back (out of the end effector's far end), not the front. */
   void SetBackSide(bool back) { m_backSide = back; }
+  /** Ground algae: take it off a staged coral (ArmSetpoints.h kAlgaeStaged), not the carpet. */
+  void SetStagedAlgae(bool staged) { m_stagedAlgae = staged; }
   bool BackSide() const { return m_backSide; }
   /** The side the auto asked for (prepL2-L4 front, prepL4Back back). */
   void SetAutoBackSide(bool back) { m_autoBackSide = back; }
@@ -188,6 +191,7 @@ class Superstructure {
   double m_pivotAccel = 0.0;
   Overlap m_overlap;
   bool m_backSide = false;
+  bool m_stagedAlgae = false;
   bool m_autoBackSide = false;
   bool m_reefHoldValid = false;
   double m_reefHoldExtension = 0;
