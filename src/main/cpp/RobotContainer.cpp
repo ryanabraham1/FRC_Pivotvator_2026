@@ -180,7 +180,9 @@ void RobotContainer::ConfigureMayhemAutoChooser() {
 }
 
 void RobotContainer::ConfigureSwerve() {
-  m_drive.WithDeadband(units::meters_per_second_t{deadbandMultiplier * MaxSpeed})
+  // Translation deadband is applied to the stick's request in DriveRequest(), before the slew and
+  // anti-tip ramps: here it would zero the ramp's first small steps, so the wheels never start.
+  m_drive.WithDeadband(units::meters_per_second_t{0})
       .WithRotationalDeadband(units::radians_per_second_t{deadbandMultiplier * MaxAngularRate})
       .WithDriveRequestType(ctre::phoenix6::swerve::DriveRequestType::Velocity);
   m_drivetrain.RegisterTelemetry([this](const subsystems::Drivetrain::SwerveDriveState& state) {
@@ -203,8 +205,11 @@ ctre::phoenix6::swerve::requests::FieldCentric& RobotContainer::DriveRequest() {
   const double accelFraction = 1.0 - (1.0 - maxSpeed / MaxSpeed) / (1.0 - au::kArmUpSpeedFraction) *
                                          (1.0 - au::kArmUpAccelFraction);
   const double maxStep = au::kMaxDriverAccel * accelFraction * 0.02;
-  const double vx = SquareInput(hid.GetLeftY()) * maxSpeed;
-  const double vy = SquareInput(hid.GetLeftX()) * maxSpeed;
+  double vx = SquareInput(hid.GetLeftY()) * maxSpeed;
+  double vy = SquareInput(hid.GetLeftX()) * maxSpeed;
+  if (std::hypot(vx, vy) < deadbandMultiplier * MaxSpeed) {
+    vx = vy = 0;
+  }
   // Driver slew limit, on the requested velocity vector.
   const double dx = vx - m_lastVx, dy = vy - m_lastVy;
   const double step = std::hypot(dx, dy);

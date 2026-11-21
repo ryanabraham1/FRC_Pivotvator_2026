@@ -168,7 +168,7 @@
         "* -> PREP_PROCESSOR: (processorPressed || autoRequest == \"PROCESSOR\") && hasAlgae  # Processor (D-pad right)",
         "* -> PREP_BARGE: (bargePressed || autoRequest == \"BARGE\") && hasAlgae  # Barge (left stick)",
         "* except STOW, STOW_ALGAE, INTAKE_STATION, INTAKE_GROUND, INTAKE_ALGAE_LOW, INTAKE_ALGAE_HIGH, INTAKE_ALGAE_GROUND -> STOW: pieceReleased  # Scored: come home",
-        "STOW -> STOW_ALGAE: hasAlgae  # Holding algae",
+        "STOW -> STOW_ALGAE: enabled && hasAlgae  # Holding algae",
         "STOW_ALGAE -> STOW: !hasAlgae  # Algae gone"
       ]
     },

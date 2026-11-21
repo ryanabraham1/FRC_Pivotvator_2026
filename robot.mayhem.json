@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 14,
+  "revision": 15,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -916,7 +916,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3,
             "maxAcceleration": 3.5
           }
         },
@@ -938,8 +938,8 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "maxAcceleration": 4.0,
+            "maxVelocity": 2,
+            "maxAcceleration": 4,
             "translationKp": 2.2
           }
         },
@@ -967,7 +967,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL4"
               }
             ]
@@ -1058,7 +1058,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3,
             "maxAcceleration": 3.5
           }
         },
@@ -1080,8 +1080,8 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "maxAcceleration": 4.0,
+            "maxVelocity": 2,
+            "maxAcceleration": 4,
             "translationKp": 2.2
           }
         },
@@ -1109,7 +1109,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL4"
               }
             ]
@@ -1442,7 +1442,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3,
             "maxAcceleration": 3.5
           }
         },
@@ -1464,8 +1464,8 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "maxAcceleration": 4.0,
+            "maxVelocity": 2,
+            "maxAcceleration": 4,
             "translationKp": 2.2
           }
         },
@@ -1493,7 +1493,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL4"
               }
             ]
@@ -1584,7 +1584,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3,
             "maxAcceleration": 3.5
           }
         },
@@ -1606,8 +1606,8 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.0,
-            "maxAcceleration": 4.0,
+            "maxVelocity": 2,
+            "maxAcceleration": 4,
             "translationKp": 2.2
           }
         },
@@ -1635,7 +1635,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL4"
               }
             ]
@@ -1965,7 +1965,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 2.5,
-            "maxAcceleration": 3.0,
+            "maxAcceleration": 3,
             "translationKp": 1.6
           }
         },
@@ -2018,7 +2018,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.intakeGround"
               }
             ]
@@ -2310,7 +2310,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3,
             "maxAcceleration": 3.5
           }
         },
@@ -2324,7 +2324,7 @@
             "heading": 3.1416,
             "translationTolerance": 0.15,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 3.0,
+            "velocityTolerance": 3,
             "settleTime": 0,
             "handoffRadius": 0.35,
             "stop": false,
@@ -2333,7 +2333,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3,
             "maxAcceleration": 3.5
           }
         },
@@ -2347,14 +2347,14 @@
             "heading": 3.1416,
             "translationTolerance": 0.15,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 3.0,
+            "velocityTolerance": 3,
             "settleTime": 0,
             "handoffRadius": 0.35,
             "stop": false,
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL4Back"
               }
             ]
@@ -2363,7 +2363,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 2.2,
-            "maxAcceleration": 3.0
+            "maxAcceleration": 3
           }
         },
         {
@@ -2386,7 +2386,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "maxAcceleration": 3.0,
+            "maxAcceleration": 3,
             "translationKp": 3.5
           }
         },
@@ -2426,7 +2426,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 3.5,
-            "maxAcceleration": 3.0,
+            "maxAcceleration": 3,
             "translationKp": 3
           }
         },
@@ -2479,7 +2479,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.intakeGround"
               }
             ]
@@ -2558,7 +2558,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "maxAcceleration": 3.0,
+            "maxAcceleration": 3,
             "translationKp": 3.5
           }
         },
@@ -2598,7 +2598,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 3.5,
-            "maxAcceleration": 3.0,
+            "maxAcceleration": 3,
             "translationKp": 3
           }
         },
@@ -2651,7 +2651,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.intakeGround"
               }
             ]
@@ -2714,14 +2714,14 @@
             "heading": 3.1416,
             "translationTolerance": 0.15,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 3.0,
+            "velocityTolerance": 3,
             "settleTime": 0,
             "handoffRadius": 0.35,
             "stop": false,
             "markers": [
               {
                 "kind": "event",
-                "t": 0.0,
+                "t": 0,
                 "key": "superstructure.prepL3Back"
               }
             ]
@@ -2730,7 +2730,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 2.2,
-            "maxAcceleration": 3.0
+            "maxAcceleration": 3
           }
         },
         {
@@ -2753,7 +2753,7 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 1.6,
-            "maxAcceleration": 3.0,
+            "maxAcceleration": 3,
             "translationKp": 3.5
           }
         },
@@ -3844,10 +3844,21 @@
             "from": "STOW",
             "to": "STOW_ALGAE",
             "condition": {
-              "kind": "signal",
-              "key": "hasAlgae",
-              "op": "eq",
-              "value": true
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "enabled",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
             },
             "name": "Holding algae"
           },
