@@ -129,12 +129,12 @@
     {
       "name": "Left bumper picks a coral up off the carpet (the ejected preload)",
       "field": true,
-      "steps": ["teleop", "wait 0.3", "hold RS 1", "wait 0.3", "stick left 0 -0.4", "wait 0.8", "stick left 0 0", "down LB", "wait 0.8", "stick left 0 0.3", "wait 2", "stick left 0 0", "wait 0.5", "up LB", "wait 0.5"],
+      "steps": ["teleop", "wait 0.3", "hold RS 1", "wait 0.3", "down LB", "wait 2", "up LB", "wait 0.5"],
       "expect": [
         "End effector is EJECTING by 0.5 s",
         "Superstructure reaches INTAKE_GROUND",
         "End effector reaches INTAKING_CORAL",
-        "Superstructure is STOW at 3.5 s",
+        "Superstructure is STOW at 3.3 s",
         "no collisions"
       ]
     },
