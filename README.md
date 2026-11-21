@@ -52,7 +52,7 @@ load it puts on the chassis (tipping).
 | Left stick / right stick X | Drive field-centric / turn. Top speed and acceleration drop as the arm rises (anti-tip). |
 | **A / B / X / Y** | Arm to **L1 / L2 / L3 / L4**. L2/L3 go over the back (out of the end effector's far end) when the reef is behind the robot; L4 is front only (over the back the elevator would have to lean into the reef). |
 | **Right trigger** (hold) | Score what's held at the current pose (coral at a reef level, algae at the processor or barge). The arm goes home by itself once the piece leaves. |
-| **Right bumper** (hold) | **Auto-align** to the goal's target: nearest branch for the level, nearest reef face for algae, nearest coral station, the processor, or the barge spot. |
+| **Right bumper** (hold) | **Auto-align** (once a level or pickup is picked) to the goal's target: nearest branch for the level, nearest reef face for algae, nearest coral station, the processor, or the barge spot. |
 | Left trigger (hold) | Coral station intake; stows by itself once a coral is in. |
 | D-pad up / down / left | High reef algae / low reef algae / ground algae |
 | D-pad right | Processor |

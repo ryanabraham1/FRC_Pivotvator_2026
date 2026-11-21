@@ -142,10 +142,8 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
     case Goal::PREP_L4:
       return nearestBranch(Superstructure::SetpointFor(goal, back));
     case Goal::STOW:
-      // Holding a coral with no level picked yet: line up for L4.
-      if (hasCoral) {
-        return nearestBranch(sp::kL4);
-      }
+      // Nothing to line up for until a level is picked: stowed, the end effector reaches 28 cm past
+      // the bumper and would go into the reef.
       return std::nullopt;
     case Goal::INTAKE_ALGAE_LOW:
     case Goal::INTAKE_ALGAE_HIGH:
