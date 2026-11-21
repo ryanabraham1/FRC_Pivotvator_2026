@@ -31,8 +31,8 @@ struct Setpoint {
   arm::ArmState State() const { return {pivotDeg * arm::kDeg, extensionM, wristDeg * arm::kDeg}; }
 };
 
-/** Folded up inside the frame perimeter: elevator flat, rollers pointing up. */
-inline constexpr Setpoint kStow{"STOW", 0.0, 0.0, 90.0, 0.0};
+/** The CAD pose: elevator flat on its hardstops, end effector in line with it. */
+inline constexpr Setpoint kStow{"STOW", 0.0, 0.0, 0.0, 0.0};
 /** Holding an algae: tilted up a little so the ball sits over the bumper. */
 inline constexpr Setpoint kStowAlgae{"STOW_ALGAE", 14.0, 0.0, 50.0, 0.0};
 
@@ -52,12 +52,15 @@ inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
  * the reef. The pivot sits at the back of the frame, so these reach farther: L4 drops the coral
  * straight down onto the post.
  */
-inline constexpr Setpoint kL2Back{"L2_BACK", 140.07, 0.029, 164.93, 0.20};
+inline constexpr Setpoint kL2Back{"L2_BACK", 140.07, 0.029, -195.07, 0.20};
 inline constexpr Setpoint kL3Back{"L3_BACK", 114.36, 0.298, -169.36, 0.0};
 inline constexpr Setpoint kL4Back{"L4_BACK", 109.3, 0.801, -109.3, 0.0};
 
-/** Coral station: the open end pointing 50 deg up at the chute, 0.10 m off the station face. */
-inline constexpr Setpoint kStation{"STATION", 43.39, 0.177, 96.61, 0.10};
+/**
+ * Coral station, loaded over the back (the robot's back to the station, 0.36 m off it): the open
+ * end points up at the chute. Over the front the wrist would have to fold back into the carriage.
+ */
+inline constexpr Setpoint kStation{"STATION", 134.05, 0.031, 57.95, 0.36};
 /** Coral on the carpet: elevator flat and 0.15 m out, end effector hanging straight down, so a
  * coral lying in front of the robot (0.80 m ahead of its centre, pointing at it) passes between
  * the wheel stacks 7 cm off the carpet. */

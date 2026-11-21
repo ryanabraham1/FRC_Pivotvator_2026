@@ -73,9 +73,8 @@ frc::Pose2d StationPose(bool leftStation, double standoff, bool red) {
     ny = -ny;
   }
   const double d = kBumperHalfM + kContactGapM + standoff;
-  return ForAlliance(
-      Make((ax + bx) / 2 + nx * d, (ay + by) / 2 + ny * d, std::atan2(ny, nx) + std::numbers::pi),
-      red);
+  // The robot's back to the station: it loads over the back.
+  return ForAlliance(Make((ax + bx) / 2 + nx * d, (ay + by) / 2 + ny * d, std::atan2(ny, nx)), red);
 }
 
 frc::Pose2d ProcessorPose(double standoff, bool red) {

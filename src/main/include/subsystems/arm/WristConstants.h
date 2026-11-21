@@ -36,9 +36,13 @@ inline constexpr bool kUseFOC = false;
 inline constexpr int kFlashConfigRetries = 5;
 inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
-/** Software travel limits [rotations] (the CAD has no wrist hardstops: check on the robot). */
-inline constexpr double kMinRotations = -175.0 / 360.0;
-inline constexpr double kMaxRotations = 170.0 / 360.0;
+/**
+ * Software travel limits [rotations]. From the CAD meshes, the end effector hits the carriage and
+ * elevator between +64 and +160 deg (folded back over the carriage), so the wrist lives in
+ * [-200, +62] deg and never sweeps through that band (the CAD has no wrist hardstops).
+ */
+inline constexpr double kMinRotations = -200.0 / 360.0;
+inline constexpr double kMaxRotations = 62.0 / 360.0;
 /** In position within this much [rotations] (2 deg). */
 inline constexpr double kToleranceRotations = 2.0 / 360.0;
 /** Kraken X44 trapezoidal: volts per N m of rotor torque (12 V / 4.11 N m stall). */
