@@ -32,6 +32,7 @@ constexpr Expected kExpected[] = {
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
     {"Staged 3 Coral L4", 24, 3, 0},
+    {"Back 3 Coral L4", 24, 3, 0},
 };
 
 struct Param {

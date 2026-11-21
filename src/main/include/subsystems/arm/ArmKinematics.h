@@ -43,12 +43,13 @@ inline constexpr double kPivotZ = 0.343;
 inline constexpr double kWristAlongM = 0.738;
 inline constexpr double kWristBelowM = 0.1455;
 /**
- * Elevator travel, from the CAD hardstops: stage 1's rear bearing blocks (WCP-2113, y 0.205) to the
- * fixed rails' front stops (y -0.237) is 0.442 m; the carriage's blocks (y 0.116) to stage 1's
- * front stops (y -0.255) is 0.371 m. Continuous (belt-in-tube) rigging moves the carriage first.
+ * Elevator travel: 18 in per stage, from the CAD's configurations (stage 1 and carriage "Offset Z"
+ * -18 in at L4). NOTE: the hardstop parts as placed in the CAD would stop stage 1 at 0.442 m and the
+ * carriage at 0.371 m; check the real stops allow the full 18 in. Continuous (belt-in-tube) rigging
+ * moves the carriage first.
  */
-inline constexpr double kStage1TravelM = 0.442;
-inline constexpr double kCarriageTravelM = 0.371;
+inline constexpr double kStage1TravelM = 18 * 0.0254;
+inline constexpr double kCarriageTravelM = 18 * 0.0254;
 inline constexpr double kMaxExtensionM = kStage1TravelM + kCarriageTravelM;
 
 /**

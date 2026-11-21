@@ -377,13 +377,14 @@ TEST(SuperstructureTest, DISABLED_StagedCoralIsPushedOverAndTakenOffTheCarpet) {
   EXPECT_EQ(r.metrics().armHits, 0);
 }
 
-TEST(SuperstructureTest, ScoresL2AndL3OverTheBackOutOfTheFarEnd) {
+TEST(SuperstructureTest, ScoresL2ToL4OverTheBackOutOfTheFarEnd) {
   struct Case {
     void (*button)(XSim&, bool);
     const sp::Setpoint* setpoint;
     int level;
   };
-  for (const Case& c : {Case{&PressB, &sp::kL2Back, 2}, Case{&PressX, &sp::kL3Back, 3}}) {
+  for (const Case& c : {Case{&PressB, &sp::kL2Back, 2}, Case{&PressX, &sp::kL3Back, 3},
+                        Case{&PressY, &sp::kL4Back, 4}}) {
     // The robot's back to the GH face: the level button picks the back-side pose.
     const auto at = scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false, true);
     FieldRobot r{BackedOut(at, true)};

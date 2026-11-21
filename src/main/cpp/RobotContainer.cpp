@@ -286,14 +286,17 @@ void RobotContainer::UpdateAutonomous() {
 }
 
 void RobotContainer::UpdateScoringSide() {
-  // L2/L3: over the back when the reef is behind the robot as the level is picked (then kept, so
-  // the arm never flips while lining up). L4 only over the front.
+  // L2-L4: over the back when the reef is behind the robot as the level is picked (then kept, so
+  // the arm never flips while lining up).
   using Goal = Superstructure::Goal;
   const Goal goal = m_superstructure.GetGoal();
-  const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3;
+  const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3 || goal == Goal::PREP_L4;
   if (level && goal != m_sideChosenFor) {
+    // Autos say which side they want; the driver gets the side the reef is on.
     m_superstructure.SetBackSide(
-        scoring_targets::ReefIsBehind(m_drivetrain.State().Pose, suite_autos::IsRed()));
+        IsAutoRunning()
+            ? m_superstructure.AutoBackSide()
+            : scoring_targets::ReefIsBehind(m_drivetrain.State().Pose, suite_autos::IsRed()));
   }
   if (!level) {
     m_superstructure.SetBackSide(false);

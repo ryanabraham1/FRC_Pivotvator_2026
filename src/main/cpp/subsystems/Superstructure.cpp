@@ -50,6 +50,9 @@ const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back) {
   if (back && goal == Goal::PREP_L3) {
     return sp::kL3Back;
   }
+  if (back && goal == Goal::PREP_L4) {
+    return sp::kL4Back;
+  }
   switch (goal) {
     case Goal::STOW:
       return sp::kStow;

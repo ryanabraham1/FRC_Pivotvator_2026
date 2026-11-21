@@ -885,10 +885,14 @@ double PhysicsWorld::ArmReefPenetration() const {
   // The arm's outline in the robot's x-z plane: the elevator stages (0.07-0.21 m below the
   // elevator line, on the wrist side, from the CAD) and the end effector's CAD outline.
   std::vector<arm::Point> pts;
+  // Points of the end effector in its coral channel (between the wheel stacks), where a post goes
+  // into the coral: they don't hit the L4 post.
+  std::vector<bool> channel;
   const double length = arm::kWristAlongM + a.extension + 0.04;
   for (int k = 0; k <= 20; k++) {
     for (double below : {0.07, 0.14, 0.21}) {
       pts.push_back(arm::ElevatorPoint(a.pivot, length * k / 20, below));
+      channel.push_back(false);
     }
   }
   for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
@@ -896,7 +900,9 @@ double PhysicsWorld::ArmReefPenetration() const {
     const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
     for (int k = 0; k < 4; k++) {
       const double t = k / 4.0;
-      pts.push_back(arm::EndEffectorPoint(a, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+      const double along = p[0] + (q[0] - p[0]) * t;
+      pts.push_back(arm::EndEffectorPoint(a, along, p[1] + (q[1] - p[1]) * t));
+      channel.push_back(along > 0.06 && along < 0.20);
     }
   }
   // Across the arm's width: the elevator and end effector span about +-0.15 m sideways.
@@ -908,7 +914,8 @@ double PhysicsWorld::ArmReefPenetration() const {
     if (std::hypot(pose.x - cx0, pose.y - cy0) > 2.8) {
       continue;
     }
-    for (const auto& p : pts) {
+    for (std::size_t ip = 0; ip < pts.size(); ip++) {
+      const auto& p = pts[ip];
       for (double across : kAcross) {
         const double wx = pose.x + p.x * cy - across * sy - cx0;
         const double wy = pose.y + p.x * sy + across * cy - cy0;
@@ -924,7 +931,11 @@ double PhysicsWorld::ArmReefPenetration() const {
             if (std::abs(dl) > 0.06 || r < 0.3) {
               continue;
             }
-            for (const auto& s : kBranchPipes) {
+            for (std::size_t is = 0; is < kBranchPipes.size(); is++) {
+              if (channel[ip] && is == kBranchPipes.size() - 1) {
+                continue;  // the L4 post, into the coral
+              }
+              const auto& s = kBranchPipes[is];
               const double vr = s.r1 - s.r0, vz = s.z1 - s.z0;
               const double t = std::clamp(((r - s.r0) * vr + (p.z - s.z0) * vz) / (vr * vr + vz * vz),
                                           0.0, 1.0);

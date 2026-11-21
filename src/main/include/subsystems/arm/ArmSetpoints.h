@@ -51,16 +51,16 @@ inline constexpr Setpoint kL3{"L3", 60.44, 0.263, -5.44, 0.0};
 inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
 
 /**
- * L2 and L3 over the back (the robot's back to the reef): elevator just past vertical, the coral
- * pushed out of the end effector's FAR end, which reaches back over the branch. Solved with the
- * elevator and end effector clear of the reef (ArmTest). L3 drops the coral straight onto the pipe;
- * L2, 16 cm off the reef, meets it 26 deg off its axis.
- * No L4 over the back: with the elevator clear of the reef, the best reach drops the coral 51 deg off
- * the vertical post (the end effector can't get high enough behind the carriage), which hits the
- * post's top rather than going on.
+ * L2-L4 over the back (the robot's back to the reef): the coral pushed out of the end effector's FAR
+ * end, which reaches back over the branch. Solved against the real branch pipes (2025 field model)
+ * with the elevator and end effector clear.
+ * L4: your CAD's back-L4 configuration (pivot 100, 36 in, bumpers ~11 cm off), refined: the coral
+ * centred over the post, 25 deg off its axis and 7 cm onto it, the arm 14 cm clear of every pipe.
+ * L3 drops the coral straight onto the pipe; L2, 16 cm off the reef, meets it 26 deg off its axis.
  */
 inline constexpr Setpoint kL2Back{"L2_BACK", 109.0, 0.0, 42.0, 0.16, true};
 inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.0, true};
+inline constexpr Setpoint kL4Back{"L4_BACK", 100.0, 0.906, 55.0, 0.12, true};
 
 /**
  * Coral station, loaded over the back (the robot's back to the station, 0.36 m off it): the open

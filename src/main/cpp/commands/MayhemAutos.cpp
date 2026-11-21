@@ -59,6 +59,8 @@ class SuiteRoutine final : public AutoRoutine {
     BindGoal("superstructure.prepL2", "L2", Goal::PREP_L2);
     BindGoal("superstructure.prepL3", "L3", Goal::PREP_L3);
     BindGoal("superstructure.prepL4", "L4", Goal::PREP_L4);
+    BindGoal("superstructure.prepL4Back", "L4", Goal::PREP_L4, true);
+    BindGoal("superstructure.prepL3Back", "L3", Goal::PREP_L3, true);
     BindAlgaeScore("superstructure.barge", "BARGE", Goal::PREP_BARGE);
     BindAlgaeScore("superstructure.processor", "PROCESSOR", Goal::PREP_PROCESSOR);
     // Intakes: done once the piece is held.
@@ -142,8 +144,11 @@ class SuiteRoutine final : public AutoRoutine {
   }
 
  private:
-  void BindGoal(const char* id, const char* request, Goal goal) {
-    runner_.Bind(id, {[this, request] { ss_.Request(request); },
+  void BindGoal(const char* id, const char* request, Goal goal, bool back = false) {
+    runner_.Bind(id, {[this, request, back] {
+                        ss_.SetAutoBackSide(back);
+                        ss_.Request(request);
+                      },
                       [this, request, goal] {
                         if (ss_.GetGoal() != goal) {
                           if (!ss_.HasCoral())

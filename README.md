@@ -15,7 +15,7 @@ Geometry, gear ratios, travel and masses come from the Onshape export `00. Main 
 | Mechanism | Motors (CAN ID) | Reduction (from the CAD) | Range |
 | --- | --- | --- | --- |
 | Pivot | 4 Kraken X60 (20 leader, 21, 22, 23; 22/23 mirrored) | 12:64 × 16:62 × #35 chain 12:64 = **110.2:1** | 0° (stowed on the 3D-printed stops) to 100° |
-| Elevator | 2 Kraken X60 (24, 25; their 50t gears mesh, so 25 is opposed) | 12:50 to a 36t HTD5 pulley = **23.15 rotor rot/m** | 0.813 m (stage 1 0.442 + carriage 0.371, from the hardstops) |
+| Elevator | 2 Kraken X60 (24, 25; their 50t gears mesh, so 25 is opposed) | 12:50 to a 36t HTD5 pulley = **23.15 rotor rot/m** | 0.914 m (18 in per stage, the CAD configurations; the CAD's hardstop parts sit at 0.442 + 0.371 m: check the real stops) |
 | Wrist | Kraken X44 (26) | 12:36 HTD5 belt × Thrifty cycloidal 23:1 = **69:1** | −130° to +100° |
 | Coral rollers | 2 Kraken X44 (27, 28 opposed) | 12:40 × 14:40 = **9.52:1**, 4 in compliant wheels | |
 | Algae roller | Kraken X60 (29) | 12:52 × #25 chain 14:22 = **6.81:1**, nine 2 in flex wheels | |
@@ -50,7 +50,7 @@ load it puts on the chassis (tipping).
 | Input | Does |
 | --- | --- |
 | Left stick / right stick X | Drive field-centric / turn. Top speed and acceleration drop as the arm rises (anti-tip). |
-| **A / B / X / Y** | Arm to **L1 / L2 / L3 / L4**. L2/L3 go over the back (out of the end effector's far end) when the reef is behind the robot; L4 is front only (over the back the elevator would have to lean into the reef). |
+| **A / B / X / Y** | Arm to **L1 / L2 / L3 / L4**. L2-L4 go over the back (the coral out of the end effector's far end) when the reef is behind the robot. |
 | **Right trigger** (hold) | Score what's held at the current pose (coral at a reef level, algae at the processor or barge). The arm goes home by itself once the piece leaves. |
 | **Right bumper** (hold) | **Auto-align** (once a level or pickup is picked) to the goal's target: nearest branch for the level, nearest reef face for algae, nearest coral station, the processor, or the barge spot. |
 | Left trigger (hold) | Coral station intake; stows by itself once a coral is in. |
@@ -91,13 +91,14 @@ geometry (`FieldConstants.h`) for the robot standing where `ScoringTargets.cpp` 
 | --- | --- | --- |
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
+| Back 3 Coral L4 | Preload on A over the back, then the middle and left staged coral (pushed over, ground intake) onto B and K, all L4 over the back: no turning between pickup and reef (~13.7 s) | 24 |
 | Staged 3 Coral L4 | Preload on IJ, then the two staged coral nearest the left side (pushed over and taken with the ground intake) onto K and L, all L4 (~12.7 s) | 24 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
 | Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (done at ~14.5 s) | 24 |
 | Right 3 Coral L4 | The same on the processor side (EF, CD ×2) | 24 |
 
-Four L4 coral in 15 s is out of reach for now: each staged-coral cycle takes ~5.3 s (drive, pick
-up, line up 0.7 m out square, score), and faster final approaches hit the reef in the sim.
+Four coral in 15 s is out of reach for now: the arm is the bottleneck, about 3.3 s of every cycle
+(back L4 to the ground pose 2.0 s: elevator in, ~100 deg pivot swing; back up 1.3 s).
 
 Every auto runs on both alliances (red is the blue routine rotated about the field centre) with
 zero wall, reef or station contacts in the sim (`AutoTest.cpp`). Pose steps raise the arm on a path

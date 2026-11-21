@@ -87,6 +87,9 @@ class Superstructure {
   /** Score L2/L3 over the back (out of the end effector's far end), not the front. */
   void SetBackSide(bool back) { m_backSide = back; }
   bool BackSide() const { return m_backSide; }
+  /** The side the auto asked for (prepL2-L4 front, prepL4Back back). */
+  void SetAutoBackSide(bool back) { m_autoBackSide = back; }
+  bool AutoBackSide() const { return m_autoBackSide; }
 
   bool HasCoral() const;
   bool HasAlgae() const;
@@ -142,6 +145,7 @@ class Superstructure {
   bool m_everEnabled = false;
   bool m_reefClear = true;
   bool m_backSide = false;
+  bool m_autoBackSide = false;
   bool m_reefHoldValid = false;
   double m_reefHoldExtension = 0;
   double m_reefHoldWrist = 0;

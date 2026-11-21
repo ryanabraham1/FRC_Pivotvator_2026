@@ -57,7 +57,8 @@ TEST(ArmKinematicsTest, StowedArmMatchesTheCad) {
   // Wrist axis (the cycloidals' spline shaft) at CAD robot x 0.500, z 0.197.
   EXPECT_NEAR(arm::Wrist(stowed).x, 0.500, 0.002);
   EXPECT_NEAR(arm::Wrist(stowed).z, 0.197, 0.002);
-  EXPECT_NEAR(arm::kMaxExtensionM, 0.813, 1e-9);
+  // 18 in per stage (the CAD configurations).
+  EXPECT_NEAR(arm::kMaxExtensionM, 36 * 0.0254, 1e-9);
   // CAD gear trains.
   EXPECT_NEAR(pivot::kGearRatio, 110.22, 0.01);
   EXPECT_NEAR(elevator::kRotationsPerMeter, 23.148, 0.001);
@@ -106,6 +107,24 @@ TEST(ArmSetpointTest, BranchPosesPutTheCoralOnEveryBranch) {
             EXPECT_LT(Distance(tip, branch), 0.06) << "face " << face << " left " << left << " L"
                                                    << level << " red " << red;
           }
+        }
+      }
+    }
+  }
+}
+
+TEST(ArmSetpointTest, BackPosesPutTheCoralsFarEndAtEveryBranch) {
+  // Over the back the coral leaves through the end effector's far end, at (or just onto) the tip.
+  for (bool red : {false, true}) {
+    for (int face = 0; face < 6; face++) {
+      for (bool left : {true, false}) {
+        for (int level = 2; level <= 4; level++) {
+          const auto& s = level == 2 ? sp::kL2Back : level == 3 ? sp::kL3Back : sp::kL4Back;
+          const auto robot = scoring_targets::BranchPose(face, left, s.standoffM, red, true);
+          const auto end = ToField(robot, arm::CoralFarEnd(s.State()));
+          const auto branch = reefscape::BranchTip(red, face, left, level);
+          EXPECT_LT(Distance(end, branch), 0.10) << "face " << face << " left " << left << " L"
+                                                 << level << " red " << red;
         }
       }
     }
