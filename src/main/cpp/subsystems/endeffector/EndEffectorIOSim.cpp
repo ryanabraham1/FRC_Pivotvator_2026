@@ -28,6 +28,10 @@ void EndEffectorIOSim::UpdateInputs(EndEffectorIOInputs& inputs) {
   inputs.coralVelocity = coral.Velocity();
   inputs.coralVoltage = coral.MotorVoltage();
   inputs.coralStatorCurrent = coral.StatorCurrent();
+  inputs.coralPosition = world.CoralRollerRotations();
+  inputs.coralOpenRangeM = world.CoralRangeM(true);
+  inputs.coralFarRangeM = world.CoralRangeM(false);
+  inputs.coralRangesValid = true;
   inputs.algaeVelocity = algae.Velocity();
   inputs.algaeVoltage = algae.MotorVoltage();
   inputs.algaeStatorCurrent = algae.StatorCurrent();

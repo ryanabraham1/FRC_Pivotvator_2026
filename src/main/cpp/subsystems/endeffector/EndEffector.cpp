@@ -21,6 +21,10 @@ EndEffector::EndEffector(bool enabled, std::unique_ptr<EndEffectorIO> io)
   m_inputsLog.Add("coralVelocity", &m_inputs.coralVelocity);
   m_inputsLog.Add("coralVoltage", &m_inputs.coralVoltage);
   m_inputsLog.Add("coralStatorCurrent", &m_inputs.coralStatorCurrent);
+  m_inputsLog.Add("coralPosition", &m_inputs.coralPosition);
+  m_inputsLog.Add("coralOpenRangeM", &m_inputs.coralOpenRangeM);
+  m_inputsLog.Add("coralFarRangeM", &m_inputs.coralFarRangeM);
+  m_inputsLog.Add("coralRangesValid", &m_inputs.coralRangesValid);
   m_inputsLog.Add("algaeVelocity", &m_inputs.algaeVelocity);
   m_inputsLog.Add("algaeVoltage", &m_inputs.algaeVoltage);
   m_inputsLog.Add("algaeStatorCurrent", &m_inputs.algaeStatorCurrent);
@@ -44,29 +48,37 @@ void EndEffector::Update(Detector& d, bool& held, double volts, double velocity,
 void EndEffector::Periodic() {
   m_io->UpdateInputs(m_inputs);
   m_inputsLog.Publish();
-  Update(m_coralDetector, m_hasCoral, m_coralVolts, m_inputs.coralVelocity, ee::kCoralFreeRps);
+  UpdateCoral();
   Update(m_algaeDetector, m_hasAlgae, m_algaeVolts, m_inputs.algaeVelocity, ee::kAlgaeFreeRps);
-  if (m_preloadPending && frc::DriverStation::IsEnabled()) {
-    if (!m_preloadTimer.IsRunning()) {
-      m_preloadTimer.Restart();
-    }
-    // The hold voltage either stalls on the preload (confirmed) or spins freely (no coral).
-    if (m_preloadTimer.HasElapsed(ee::kPreloadConfirmSeconds)) {
-      m_preloadPending = false;
-    }
-  }
   m_hasCoralLog.Set(m_hasCoral);
+  m_coralSeenLog.Set(m_coralSeen);
+
   m_hasAlgaeLog.Set(m_hasAlgae);
   m_coralVoltsLog.Set(m_coralVolts);
   m_algaeVoltsLog.Set(m_algaeVolts);
   logging::LoggedTracer::Record("EndEffector");
 }
 
-void EndEffector::SetVoltages(double coralVolts, double algaeVolts) {
+void EndEffector::UpdateCoral() {
+  const bool valid = m_inputs.coralRangesValid;
+  const bool open = valid && m_inputs.coralOpenRangeM < ee::kCoralDetectM;
+  const bool far = valid && m_inputs.coralFarRangeM < ee::kCoralDetectM;
+  // Seen at once; given up only after kCoralGoneSeconds of nothing (the CANranges flicker on a
+  // coral's edge).
+  const bool gone = m_coralGoneDebouncer.Calculate(!open && !far);
+  m_coralSeen = open || far || (m_coralSeen && !gone);
+  if (open && far) {
+    m_hasCoral = true;
+  } else if (gone) {
+    m_hasCoral = false;
+  }
+}
+
+void EndEffector::SetVoltages(double coralVolts, double algaeVolts, bool coralIgnoreLimits) {
   if (Request()) {
     m_coralVolts = coralVolts;
     m_algaeVolts = algaeVolts;
-    m_io->SetCoralVoltage(coralVolts);
+    m_io->SetCoralVoltage(coralVolts, coralIgnoreLimits);
     m_io->SetAlgaeVoltage(algaeVolts);
   }
 }
@@ -78,9 +90,3 @@ void EndEffector::Off() {
   }
 }
 
-void EndEffector::AssumeCoralPreload() {
-  m_hasCoral = true;
-  m_preloadPending = true;
-  m_preloadTimer.Stop();
-  m_preloadTimer.Reset();
-}

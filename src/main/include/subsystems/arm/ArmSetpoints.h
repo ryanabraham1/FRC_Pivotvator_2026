@@ -27,6 +27,9 @@ struct Setpoint {
   double wristDeg;
   /** Robot bumpers this far back from touching the reef / station / wall (m). */
   double standoffM;
+  /** The coral leaves through the far end of the end effector (wheels pulling in), not the open
+   * end: the back-side levels, where that end reaches back over the reef. */
+  bool farEnd = false;
 
   arm::ArmState State() const { return {pivotDeg * arm::kDeg, extensionM, wristDeg * arm::kDeg}; }
 };
@@ -48,13 +51,16 @@ inline constexpr Setpoint kL3{"L3", 60.44, 0.263, -5.44, 0.0};
 inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
 
 /**
- * The same levels over the back of the robot: the pivot past vertical, the robot's back bumper to
- * the reef. The pivot sits at the back of the frame, so these reach farther: L4 drops the coral
- * straight down onto the post.
+ * L2 and L3 over the back (the robot's back to the reef): elevator just past vertical, the coral
+ * pushed out of the end effector's FAR end, which reaches back over the branch. Solved with the
+ * elevator and end effector clear of the reef (ArmTest). L3 drops the coral straight onto the pipe;
+ * L2, 16 cm off the reef, meets it 26 deg off its axis.
+ * No L4 over the back: with the elevator clear of the reef, the best reach drops the coral 51 deg off
+ * the vertical post (the end effector can't get high enough behind the carriage), which hits the
+ * post's top rather than going on.
  */
-inline constexpr Setpoint kL2Back{"L2_BACK", 140.07, 0.029, -195.07, 0.20};
-inline constexpr Setpoint kL3Back{"L3_BACK", 114.36, 0.298, -169.36, 0.0};
-inline constexpr Setpoint kL4Back{"L4_BACK", 109.3, 0.801, -109.3, 0.0};
+inline constexpr Setpoint kL2Back{"L2_BACK", 109.0, 0.0, 42.0, 0.16, true};
+inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.0, true};
 
 /**
  * Coral station, loaded over the back (the robot's back to the station, 0.36 m off it): the open

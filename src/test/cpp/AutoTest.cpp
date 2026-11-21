@@ -31,6 +31,7 @@ constexpr Expected kExpected[] = {
     {"Center L4 + 2 Barge", 15, 1, 2},
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
+    {"Staged 3 Coral L4", 24, 3, 0},
 };
 
 struct Param {
@@ -75,6 +76,7 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   EXPECT_EQ(m.reefHits, 0) << events;
   EXPECT_EQ(m.obstacleHits, 0) << events;
   EXPECT_EQ(m.armHits, 0) << events;
+  EXPECT_EQ(m.armReefHits, 0) << events;
   EXPECT_EQ(m.algaeKnockedOff, 0) << events;
   EXPECT_FALSE(m.tippedOver) << events;
   EXPECT_LT(m.maxTiltDeg, 2.0) << events;

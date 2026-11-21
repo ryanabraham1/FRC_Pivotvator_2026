@@ -136,6 +136,11 @@ inline constexpr double kMagnusCoefficient = 0.0;
  * least this fast (m/s); slower, or touching from anywhere else, they just push it.
  */
 inline constexpr double kGripSurfaceSpeed = 0.3;
+/**
+ * A reef or staged algae (wedged between two pipes / on its coral) comes off only when the end
+ * effector pushes this far into it (m): a real shove, not a scrape.
+ */
+inline constexpr double kDislodgeDepthM = 0.05;
 /** Launch speed per m/s of algae-roller surface speed (the ball leaves at the wheels' speed). */
 inline constexpr double kLaunchSpeedRatio = 1.0;
 }  // namespace algae

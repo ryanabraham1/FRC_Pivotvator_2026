@@ -286,14 +286,13 @@ void RobotContainer::UpdateAutonomous() {
 }
 
 void RobotContainer::UpdateScoringSide() {
-  // Picked when a reef level is chosen, from which end of the robot faces the reef, then kept
-  // for that level (so the arm never flips while lining up). Autos score over the front.
+  // L2/L3: over the back when the reef is behind the robot as the level is picked (then kept, so
+  // the arm never flips while lining up). L4 only over the front.
   using Goal = Superstructure::Goal;
   const Goal goal = m_superstructure.GetGoal();
-  const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3 || goal == Goal::PREP_L4;
+  const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3;
   if (level && goal != m_sideChosenFor) {
     m_superstructure.SetBackSide(
-        !IsAutoRunning() &&
         scoring_targets::ReefIsBehind(m_drivetrain.State().Pose, suite_autos::IsRed()));
   }
   if (!level) {
@@ -307,6 +306,10 @@ void RobotContainer::UpdateAlignTarget() {
                                            m_drivetrain.State().Pose, suite_autos::IsRed(),
                                            m_superstructure.BackSide());
   if (target) {
+    if (!m_alignTarget ||
+        m_alignTarget->Translation().Distance(target->pose.Translation()).value() > 0.05) {
+      m_alignCommitted = false;  // a new target
+    }
     m_alignTarget = target->pose;
     m_alignBackIn = target->backIn;
     m_alignTargetNameLog.Set(target->name);
@@ -343,7 +346,7 @@ void RobotContainer::UpdateDrive() {
       m_drivetrain.DriveToPose(backedOut(align::kApproachDistance), maxSpeed, align::kMaxOmega,
                                0.08, 0.1);
       m_alignedLog.Set(false);
-    } else if (!m_superstructure.AtGoal() && out < align::kArmWaitDistance) {
+    } else if (!m_alignCommitted && !m_superstructure.AtGoal() && out < align::kArmWaitDistance) {
       // The arm is still moving: wait in the lane, clear of the reef / station / algae, so it
       // never swings into them, then drive the last bit in with it set (wheels onto the algae
       // through the mouth, coral square onto the branch).
@@ -351,6 +354,11 @@ void RobotContainer::UpdateDrive() {
       m_alignedLog.Set(false);
     } else {
       m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
+      // Driven in with the arm set: stay in while the arm finishes (e.g. lowering onto a staged
+      // coral) instead of backing out to wait again.
+      if (m_superstructure.AtGoal() && out < align::kCommitDistance) {
+        m_alignCommitted = true;
+      }
     }
     const auto v = m_drivetrain.GetFieldRelativeSpeeds();
     // Hand back to the driver smoothly (operator frame = field frame for blue, flipped for red).
@@ -360,6 +368,7 @@ void RobotContainer::UpdateDrive() {
     return;
   }
   m_alignedLog.Set(false);
+  m_alignCommitted = false;
   m_drivetrain.SetControl(DriveRequest());
 }
 
@@ -383,20 +392,18 @@ void RobotContainer::Periodic() {
   m_vision.Periodic();
 
   // Requests, then control.
+  UpdateScoringSide();
   UpdateAlignTarget();
   {
     const frc::Pose2d pose = m_drivetrain.State().Pose;
     const bool red = suite_autos::IsRed();
-    // Only on the way home: moves between reef poses are made at the reef on purpose (the align
-    // and the autos bring the robot in once the arm is set).
     using Goal = Superstructure::Goal;
     const Goal g = m_superstructure.GetGoal();
-    const bool reefGoal = g == Goal::PREP_L1 || g == Goal::PREP_L2 || g == Goal::PREP_L3 ||
-                          g == Goal::PREP_L4 || g == Goal::INTAKE_ALGAE_LOW ||
-                          g == Goal::INTAKE_ALGAE_HIGH;
-    m_superstructure.SetReefClear(reefGoal || scoring_targets::ReefIsBehind(pose, red) ||
-                                  scoring_targets::ReefBumperGap(pose, red) >=
-                                      scoring_targets::kReefSwingGapM);
+    // Any long arm move, either side: the end effector sweeps through the reef algae (rising to L4
+    // or coming back down the elevator line, swinging between reef poses). Auto-align and the
+    // autos set the arm this far out, then drive in.
+    m_superstructure.SetReefClear(scoring_targets::ReefBumperGap(pose, red) >=
+                                  scoring_targets::kReefSwingGapM);
   }
   UpdateDriverButtons();
   UpdateAutonomous();
@@ -405,7 +412,6 @@ void RobotContainer::Periodic() {
                      : m_driveMode == DriveMode::kAlign ? "Align"
                                                         : "Normal");
   m_superstructure.Periodic();
-  UpdateScoringSide();
 
   m_field2d.SetRobotPose(m_drivetrain.State().Pose);
   if (IsSim()) {

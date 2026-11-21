@@ -18,9 +18,11 @@
 #include "utils/DisableSubsystem.h"
 
 /**
- * Coral rollers and algae roller, with possession read from the rollers themselves (see
- * EndEffectorConstants.h). HasCoral()/HasAlgae() latch: they only change while voltage is applied,
- * so a piece held with the hold voltage stays "held".
+ * Coral rollers and algae roller.
+ * Coral: two CANranges just inside the ends of the coral path, which also stop the wheels (the
+ * Talon's remote limits) when a coral coming in is centred. HasCoral(): both see it; it turns
+ * false once both have seen nothing for kCoralGoneSeconds. CoralSeen(): either sees it.
+ * Algae: latched from the roller stalling on the seated ball under hold voltage.
  */
 class EndEffector : public DisableSubsystem {
  public:
@@ -29,13 +31,14 @@ class EndEffector : public DisableSubsystem {
   void Periodic() override;
 
   // Requests: call every loop.
-  void SetVoltages(double coralVolts, double algaeVolts);
+  /** Coral and algae wheels; {@code coralIgnoreLimits} lets a coral out past the CANranges. */
+  void SetVoltages(double coralVolts, double algaeVolts, bool coralIgnoreLimits = false);
   void Off();
 
   bool HasCoral() const { return m_hasCoral; }
   bool HasAlgae() const { return m_hasAlgae; }
-  /** The robot starts the match with a coral (auto preload); confirmed by the next stall. */
-  void AssumeCoralPreload();
+  /** Either CANrange sees a coral (one coming in, or held). */
+  bool CoralSeen() const { return m_coralSeen; }
   const EndEffectorIOInputs& Inputs() const { return m_inputs; }
 
  private:
@@ -51,13 +54,17 @@ class EndEffector : public DisableSubsystem {
   EndEffectorIOInputs m_inputs;
   double m_coralVolts = 0, m_algaeVolts = 0;
   bool m_hasCoral = false, m_hasAlgae = false;
-  Detector m_coralDetector, m_algaeDetector;
-  bool m_preloadPending = false;
-  frc::Timer m_preloadTimer;
+  Detector m_algaeDetector;
+  void UpdateCoral();
+  frc::Debouncer m_coralGoneDebouncer{end_effector::kCoralGoneSeconds,
+                                      frc::Debouncer::DebounceType::kRising};
+  bool m_coralSeen = false;
 
   logging::InputsLogger m_inputsLog{"EndEffector"};
   logging::Output<bool> m_hasCoralLog{"EndEffector/HasCoral"};
   logging::Output<bool> m_hasAlgaeLog{"EndEffector/HasAlgae"};
+  logging::Output<bool> m_coralSeenLog{"EndEffector/CoralSeen"};
+
   logging::Output<double> m_coralVoltsLog{"EndEffector/reqCoralVolts"};
   logging::Output<double> m_algaeVoltsLog{"EndEffector/reqAlgaeVolts"};
 };

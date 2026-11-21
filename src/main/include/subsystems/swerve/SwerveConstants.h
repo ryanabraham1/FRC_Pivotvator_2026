@@ -52,6 +52,8 @@ inline constexpr double kLaneHalfWidth = 0.12;
 inline constexpr double kApproachDistance = 0.6;
 /** Until the arm reaches its goal, the align waits this far back from the target (m). */
 inline constexpr double kArmWaitDistance = 0.45;
+/** Within this of the target with the arm set, the align commits to it (m). */
+inline constexpr double kCommitDistance = 0.05;
 }  // namespace align
 
 }  // namespace swerve_constants

@@ -44,17 +44,11 @@ Superstructure::Superstructure(Joint& pivot, Joint& elevator, Joint& wrist,
 }
 
 const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back) {
-  if (back) {
-    switch (goal) {
-      case Goal::PREP_L2:
-        return sp::kL2Back;
-      case Goal::PREP_L3:
-        return sp::kL3Back;
-      case Goal::PREP_L4:
-        return sp::kL4Back;
-      default:
-        break;
-    }
+  if (back && goal == Goal::PREP_L2) {
+    return sp::kL2Back;
+  }
+  if (back && goal == Goal::PREP_L3) {
+    return sp::kL3Back;
   }
   switch (goal) {
     case Goal::STOW:
@@ -89,7 +83,6 @@ const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back) {
 
 bool Superstructure::HasCoral() const { return m_endEffector.HasCoral(); }
 bool Superstructure::HasAlgae() const { return m_endEffector.HasAlgae(); }
-void Superstructure::AssumeCoralPreload() { m_endEffector.AssumeCoralPreload(); }
 
 arm::ArmState Superstructure::Measured() const {
   return {m_pivot.Position() * kTwoPi, m_elevator.Position(), m_wrist.Position() * kTwoPi};
@@ -238,13 +231,27 @@ void Superstructure::ApplyArm() {
   const double elevatorFf = ElevatorFeedforward(now);
   const double wristFf = WristFeedforward(now);
   const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
+  if (m_reefClear || !m_armMachine.Is(ArmPhase::RETRACTING)) {
+    m_reefHoldValid = false;
+  }
   const double swingWrist =
       SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae());
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
       m_pivot.SetPosition(m_retractHoldPivot, pivotFf);
-      m_elevator.SetPosition(safeExtension, elevatorFf);
-      m_wrist.SetPosition(ToRotations(swingWrist), wristFf);
+      // Still at the reef: the elevator and wrist hold too (coming in, the end effector slides down the
+      // elevator through a high algae under L4).
+      if (m_reefClear) {
+        m_elevator.SetPosition(safeExtension, elevatorFf);
+      } else {
+        if (!m_reefHoldValid) {
+          m_reefHoldExtension = now.extension;
+          m_reefHoldWrist = now.wrist;
+          m_reefHoldValid = true;
+        }
+        m_elevator.SetPosition(m_reefHoldExtension, elevatorFf);
+      }
+      m_wrist.SetPosition(ToRotations(m_reefClear ? swingWrist : m_reefHoldWrist), wristFf);
       break;
     case ArmPhase::SWINGING:
       m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf);
@@ -269,37 +276,45 @@ void Superstructure::ApplyRollers() {
   const Goal g = GetGoal();
   double coral = HasCoral() ? ee::kCoralHoldVolts : 0.0;
   double algae = HasAlgae() ? ee::kAlgaeHoldVolts : 0.0;
+  // Scoring and ejecting push a coral out past the CANranges, which otherwise stop the wheels.
+  bool coralIgnoreLimits = false;
   switch (m_rollerMachine.Current()) {
-    case Rollers::INTAKING_CORAL:
+    case Rollers::INTAKING_CORAL: {
       coral = g == Goal::INTAKE_GROUND ? ee::kCoralGroundIntakeVolts : ee::kCoralStationIntakeVolts;
+      // A CANrange has the coral coming in: the rest of the way at index speed, so the CANrange
+      // at the other end stops it (the Talon's limit) right in the middle.
+      if (m_endEffector.CoralSeen()) {
+        coral = std::copysign(ee::kCoralIndexVolts, coral);
+      }
       break;
+    }
     case Rollers::INTAKING_ALGAE:
       algae = ee::kAlgaeIntakeVolts;
       break;
     case Rollers::SCORING_CORAL:
       coral = g == Goal::PREP_L1 ? ee::kCoralL1ScoreVolts : ee::kCoralScoreVolts;
+      // Back-side levels: out of the far end (the wheels turning the pulling-in way).
+      if (CurrentSetpoint().farEnd) {
+        coral = -coral;
+      }
+      coralIgnoreLimits = true;
       break;
     case Rollers::SCORING_ALGAE:
       algae = g == Goal::PREP_BARGE ? ee::kAlgaeBargeVolts : ee::kAlgaeProcessorVolts;
       break;
     case Rollers::EJECTING:
       coral = algae = ee::kEjectVolts;
+      coralIgnoreLimits = true;
       break;
     case Rollers::IDLE:
     default:
       break;
   }
-  m_endEffector.SetVoltages(coral, algae);
+  m_endEffector.SetVoltages(coral, algae, coralIgnoreLimits);
 }
 
 void Superstructure::Periodic() {
   const bool enabled = frc::DriverStation::IsEnabled();
-  if (enabled && !m_everEnabled) {
-    // Every match starts with a coral in the end effector: assume it, and let the hold voltage
-    // confirm it (stalls) or clear it (spins freely) within a few loops.
-    m_everEnabled = true;
-    AssumeCoralPreload();
-  }
   if (!enabled) {
     m_operator = {};
     m_autoScore = false;

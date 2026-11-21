@@ -75,7 +75,7 @@
           }
         },
         "sensor": {
-          "hasCoral": "Holding a coral (rollers stalled on it)",
+          "hasCoral": "Holding a coral (both coral CANranges see it)",
           "hasAlgae": "Holding an algae (roller stalled on it)"
         },
         "internal": {
@@ -109,7 +109,7 @@
         },
         "INTAKE_GROUND": {
           "name": "Ground coral",
-          "description": "Rollers pointing down at the carpet (hold left bumper)."
+          "description": "Rollers pointing down at the carpet (hold left bumper). Also takes a staged coral: the end effector pushes it over forward, then takes it in lying."
         },
         "PREP_L1": {
           "name": "L1",
@@ -189,7 +189,7 @@
           "pivotNear": "Pivot within 6 deg of the goal (leaves at 10 deg)",
           "extensionSafe": "Elevator in far enough to swing (under 0.12 m)",
           "atGoal": "Pivot, elevator and wrist all at the goal",
-          "reefClear": "Arm can swing home without reaching the reef: robot at least 0.43 m out from the reef face, the reef behind the robot, or the goal is itself at the reef"
+          "reefClear": "Arm can make a long move without reaching the reef or its algae: bumpers at least 0.43 m off the reef"
         }
       },
       "states": {
@@ -199,7 +199,7 @@
         },
         "RETRACTING": {
           "name": "Retracting",
-          "description": "Elevator in first; the pivot holds where it is (also while the reef is within reach of the swing)."
+          "description": "Elevator in first, the pivot holding where it is. Within 0.43 m of the reef, the whole arm holds until the robot backs off (raising, lowering or swinging there, the end effector would sweep through the reef algae)."
         },
         "SWINGING": {
           "name": "Swinging",

@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include "RobotHarness.h"
+#include "FieldConstants.h"
 #include "subsystems/ScoringTargets.h"
 #include "subsystems/arm/ArmSetpoints.h"
 #include "subsystems/swerve/SwerveConstants.h"
@@ -35,6 +36,11 @@ void PovLeft(XSim& c, bool v) { c.SetPOV(v ? 270 : -1); }
 void PovRight(XSim& c, bool v) { c.SetPOV(v ? 90 : -1); }
 
 /** A field robot, teleop-enabled at {@code pose}, after the preload check. */
+/** 0.6 m out from a reef pose (behind it facing in, ahead of it backing in). */
+frc::Pose2d BackedOut(const frc::Pose2d& at, bool backIn = false) {
+  return at.TransformBy(frc::Transform2d{units::meter_t{backIn ? 0.6 : -0.6}, 0_m, frc::Rotation2d{}});
+}
+
 struct FieldRobot {
   explicit FieldRobot(const frc::Pose2d& pose, bool red = false) : h{red, true} {
     h.C().GetDrivetrain().ResetPose(pose);
@@ -49,6 +55,20 @@ struct FieldRobot {
   }
   bool StepUntilAtGoal(double seconds) {
     return h.StepUntil([&] { return ss().AtGoal(); }, static_cast<int>(seconds / 0.02));
+  }
+  /**
+   * Like a driver (or the align): the arm set 0.6 m out from {@code at} (the arm doesn't move near
+   * the reef), then in (teleported). True if the arm got there.
+   */
+  bool ArmThenIn(const frc::Pose2d& at,
+                 const std::function<void(frc::sim::XboxControllerSim&, bool)>& button,
+                 double seconds, bool backIn = false) {
+    Teleport(at.TransformBy(
+        frc::Transform2d{units::meter_t{backIn ? 0.6 : -0.6}, 0_m, frc::Rotation2d{}}));
+    h.Tap(button);
+    const bool ok = StepUntilAtGoal(seconds);
+    Teleport(at);
+    return ok;
   }
   void Score() {
     h.Driver().SetRightTriggerAxis(1.0);
@@ -95,13 +115,14 @@ TEST(SuperstructureTest, EachLevelButtonScoresOnItsBranch) {
   for (const Case& c :
        {Case{&PressA, &sp::kL1, Goal::PREP_L1, 1}, Case{&PressB, &sp::kL2, Goal::PREP_L2, 2},
         Case{&PressX, &sp::kL3, Goal::PREP_L3, 3}, Case{&PressY, &sp::kL4, Goal::PREP_L4, 4}}) {
-    FieldRobot r{scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false)};
-    r.h.Tap(c.button);
+    const auto at = scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false);
+    FieldRobot r{BackedOut(at)};
+    ASSERT_TRUE(r.ArmThenIn(at, c.button, 2.5)) << "L" << c.level;
     EXPECT_EQ(r.ss().GetGoal(), c.goal) << "L" << c.level;
-    ASSERT_TRUE(r.StepUntilAtGoal(2.5)) << "L" << c.level;
     EXPECT_TRUE(r.ss().ReadyToScore());
     r.Score();
     EXPECT_EQ(r.metrics().coralScored[c.level - 1], 1) << "L" << c.level;
+    EXPECT_EQ(r.metrics().armReefHits, 0) << "L" << c.level;
     EXPECT_FALSE(r.ss().HasCoral());
     // Scored: the arm goes home by itself.
     EXPECT_EQ(r.ss().GetGoal(), Goal::STOW) << "L" << c.level;
@@ -109,26 +130,29 @@ TEST(SuperstructureTest, EachLevelButtonScoresOnItsBranch) {
 }
 
 TEST(SuperstructureTest, ScoreDoesNothingUntilTheArmIsThere) {
-  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
+  const auto at = scoring_targets::BranchPose(3, true, 0, false);
+  FieldRobot r{at.TransformBy(frc::Transform2d{-0.6_m, 0_m, frc::Rotation2d{}})};
   r.h.Tap(&PressY);
   r.h.Driver().SetRightTriggerAxis(1.0);
   r.h.Step(10);  // arm still swinging
   EXPECT_NE(r.ss().GetRollers(), Rollers::SCORING_CORAL);
   EXPECT_TRUE(r.ss().HasCoral());
-  // Once it gets there, the held trigger scores.
+  // Once it gets there (and the robot is in), the held trigger scores.
+  r.StepUntilAtGoal(3);
+  r.Teleport(at);
   r.h.StepUntil([&] { return r.metrics().coralScored[3] == 1; }, 150);
   EXPECT_EQ(r.metrics().coralScored[3], 1);
 }
 
 TEST(SuperstructureTest, ElevatorComesInBeforeThePivotSwings) {
-  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
-  r.h.Tap(&PressY);
-  ASSERT_TRUE(r.StepUntilAtGoal(3));
+  const auto at = scoring_targets::BranchPose(3, true, 0, false);
+  FieldRobot r{BackedOut(at)};
+  ASSERT_TRUE(r.ArmThenIn(at, &PressY, 3));
   r.h.Tap(&PressBack);  // L4 to stow
-  // Still at the reef: the elevator comes in but the pivot waits, so the arm can't swing down
-  // through the reef algae.
+  // Still at the reef: the whole arm waits (coming in, the end effector would slide down the
+  // elevator line through the reef algae).
   r.h.Step(40);
-  EXPECT_LT(r.ss().Measured().extension, sp::kSafeExtensionM);
+  EXPECT_NEAR(r.ss().Measured().extension, sp::kL4.extensionM, 0.03);
   EXPECT_NEAR(r.ss().Measured().pivot / arm::kDeg, sp::kL4.pivotDeg, 3.0);
   // Backed 0.5 m off the reef: now it swings home.
   r.Teleport(scoring_targets::BranchPose(3, true, 0.5, false));
@@ -147,9 +171,9 @@ TEST(SuperstructureTest, ElevatorComesInBeforeThePivotSwings) {
 }
 
 TEST(SuperstructureTest, StationIntakeLoadsACoralAndStows) {
-  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
-  r.h.Tap(&PressY);
-  r.StepUntilAtGoal(3);
+  const auto at = scoring_targets::BranchPose(3, true, 0, false);
+  FieldRobot r{BackedOut(at)};
+  r.ArmThenIn(at, &PressY, 3);
   r.Score();
   r.Teleport(scoring_targets::StationPose(true, sp::kStation.standoffM, false));
   r.h.Driver().SetLeftTriggerAxis(1.0);
@@ -158,15 +182,19 @@ TEST(SuperstructureTest, StationIntakeLoadsACoralAndStows) {
   EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasCoral(); }, 100));
   r.h.Step(2);
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);  // home with it, trigger still held
+  // In through the open end, stopped in the middle by the CANrange + encoder index.
+  r.h.Step(10);
+  std::printf("station coral offset %.4f\n", sim::PhysicsWorld::Get().HeldCoralOffset());
+  EXPECT_NEAR(sim::PhysicsWorld::Get().HeldCoralOffset(), 0.0, 0.015);
   r.h.Driver().SetLeftTriggerAxis(0.0);
   r.h.Step(5);
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
 }
 
 TEST(SuperstructureTest, ReleasingTheTriggerCancelsTheStationIntake) {
-  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
-  r.h.Tap(&PressY);
-  r.StepUntilAtGoal(3);
+  const auto at = scoring_targets::BranchPose(3, true, 0, false);
+  FieldRobot r{BackedOut(at)};
+  r.ArmThenIn(at, &PressY, 3);
   r.Score();
   r.h.Driver().SetLeftTriggerAxis(1.0);
   r.h.Step(10);
@@ -177,16 +205,20 @@ TEST(SuperstructureTest, ReleasingTheTriggerCancelsTheStationIntake) {
 }
 
 TEST(SuperstructureTest, GroundIntakePicksUpACoral) {
-  FieldRobot r{scoring_targets::BranchPose(3, true, 0, false)};
-  r.h.Tap(&PressY);
-  r.StepUntilAtGoal(3);
+  const auto at = scoring_targets::BranchPose(3, true, 0, false);
+  FieldRobot r{BackedOut(at)};
+  r.ArmThenIn(at, &PressY, 3);
   r.Score();
   sim::PhysicsWorld::Get().PlaceCoral(3.0, 6.6);
   r.Teleport(frc::Pose2d{2.20_m, 6.6_m, frc::Rotation2d{}});
   r.h.Driver().SetLeftBumperButton(true);
   EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasCoral(); }, 100));
   r.h.Driver().SetLeftBumperButton(false);
-  r.h.Step(2);
+  r.h.Step(10);
+  // In through the far end, stopped by the CANrange + encoder index in the middle.
+  std::printf("ground coral offset %.4f\n", sim::PhysicsWorld::Get().HeldCoralOffset());
+  EXPECT_NEAR(sim::PhysicsWorld::Get().HeldCoralOffset(), 0.0, 0.015);
+  EXPECT_TRUE(sim::PhysicsWorld::Get().HoldsCoral());
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
 }
 
@@ -225,9 +257,9 @@ TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
 
 TEST(SuperstructureTest, ReefAlgaeIsOnlyTakenWhenTheWheelsTouchIt) {
   // Arm at the low-algae pose with the wheels spinning, 8 cm short of the ball: nothing happens.
-  FieldRobot r{scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM + 0.08, false)};
-  r.h.Tap(&PovDown);
-  ASSERT_TRUE(r.StepUntilAtGoal(3));
+  const auto at = scoring_targets::FacePose(3, sp::kAlgaeLow.standoffM + 0.08, false);
+  FieldRobot r{BackedOut(at)};
+  ASSERT_TRUE(r.ArmThenIn(at, &PovDown, 3));
   r.h.Step(50);
   EXPECT_FALSE(sim::PhysicsWorld::Get().HoldsAlgae());
   EXPECT_FALSE(r.ss().HasAlgae());
@@ -316,22 +348,52 @@ TEST(SuperstructureTest, HoldingTheAlignButtonAfterAPickupDoesNotDriveOff) {
       0.1);
 }
 
-TEST(SuperstructureTest, ScoresL2ToL4OverTheBack) {
+// Disabled pending the staged-coral pickup design (push over vs a dedicated preset).
+TEST(SuperstructureTest, DISABLED_StagedCoralIsPushedOverAndTakenOffTheCarpet) {
+  // Eject the preload well away, then face the middle staged coral from the reef side, 1.6 m out.
+  const double x = field_constants::staged::kX, y = field_constants::staged::kY[1];
+  FieldRobot r{frc::Pose2d{units::meter_t{x + 1.6}, units::meter_t{y - 1.0}, frc::Rotation2d{}}};
+  r.h.Driver().SetRightStickButton(true);
+  r.h.Step(50);
+  r.h.Driver().SetRightStickButton(false);
+  r.h.Step(15);
+  ASSERT_FALSE(r.ss().HasCoral());
+  r.Teleport(frc::Pose2d{units::meter_t{x + 1.6}, units::meter_t{y}, frc::Rotation2d{180_deg}});
+  // Ground intake (left bumper) and drive slowly through it (field-centric: toward the blue wall).
+  r.h.Driver().SetLeftBumperButton(true);
+  r.h.Step(30);
+  r.h.Driver().SetLeftY(0.15);
+  EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasCoral(); }, 250));
+  r.h.Driver().SetLeftY(0.0);
+  r.h.Driver().SetLeftBumperButton(false);
+  r.h.Step(15);
+  EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
+  EXPECT_NEAR(sim::PhysicsWorld::Get().HeldCoralOffset(), 0.0, 0.015);
+  bool pushedOver = false;
+  for (const auto& hit : r.metrics().hits) {
+    pushedOver |= hit.find("knocked over by the end effector") != std::string::npos;
+  }
+  EXPECT_TRUE(pushedOver);
+  EXPECT_EQ(r.metrics().armHits, 0);
+}
+
+TEST(SuperstructureTest, ScoresL2AndL3OverTheBackOutOfTheFarEnd) {
   struct Case {
     void (*button)(XSim&, bool);
     const sp::Setpoint* setpoint;
     int level;
   };
-  for (const Case& c : {Case{&PressB, &sp::kL2Back, 2}, Case{&PressX, &sp::kL3Back, 3},
-                        Case{&PressY, &sp::kL4Back, 4}}) {
+  for (const Case& c : {Case{&PressB, &sp::kL2Back, 2}, Case{&PressX, &sp::kL3Back, 3}}) {
     // The robot's back to the GH face: the level button picks the back-side pose.
-    FieldRobot r{scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false, true)};
-    r.h.Tap(c.button);
+    const auto at = scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false, true);
+    FieldRobot r{BackedOut(at, true)};
+    ASSERT_TRUE(r.ArmThenIn(at, c.button, 3.5, true)) << "L" << c.level;
     EXPECT_TRUE(r.ss().BackSide()) << "L" << c.level;
-    ASSERT_TRUE(r.StepUntilAtGoal(3.5)) << "L" << c.level;
     r.Score();
     r.h.Step(20);
     EXPECT_EQ(r.metrics().coralScored[c.level - 1], 1) << "L" << c.level;
+    EXPECT_EQ(r.metrics().armReefHits, 0) << "L" << c.level;
+    EXPECT_EQ(r.metrics().armHits, 0) << "L" << c.level;
     EXPECT_FALSE(r.metrics().tippedOver);
   }
 }

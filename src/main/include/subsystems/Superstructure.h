@@ -66,8 +66,6 @@ class Superstructure {
     m_stopAll = true;
     m_autoScore = false;
   }
-  /** The match starts with a coral in the end effector. */
-  void AssumeCoralPreload();
 
   /** Ticks the state machines and drives the mechanisms. Call once per loop, after the inputs. */
   void Periodic();
@@ -83,10 +81,11 @@ class Superstructure {
   const arm_setpoints::Setpoint& CurrentSetpoint() const {
     return SetpointFor(GetGoal(), m_backSide);
   }
-  /** Score L2-L4 over the back (the robot's back to the reef) or the front. */
-  void SetBackSide(bool back) { m_backSide = back; }
-  /** Whether the pivot can swing without the arm reaching the reef (from the robot's pose). */
+
+  /** Whether the arm can make a long move without reaching the reef (from the robot's pose). */
   void SetReefClear(bool clear) { m_reefClear = clear; }
+  /** Score L2/L3 over the back (out of the end effector's far end), not the front. */
+  void SetBackSide(bool back) { m_backSide = back; }
   bool BackSide() const { return m_backSide; }
 
   bool HasCoral() const;
@@ -143,6 +142,9 @@ class Superstructure {
   bool m_everEnabled = false;
   bool m_reefClear = true;
   bool m_backSide = false;
+  bool m_reefHoldValid = false;
+  double m_reefHoldExtension = 0;
+  double m_reefHoldWrist = 0;
   double m_retractHoldPivot = 0;  // rotations: where the pivot waits while the elevator comes in
 
   MayhemObserver m_goalObserver{"Superstructure"}, m_armObserver{"ArmSequence"},

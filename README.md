@@ -32,9 +32,12 @@ load it puts on the chassis (tipping).
 - Camera mounts (`VisionConstants.h`): no cameras in the CAD; two front-corner cameras are assumed.
 - Battery, bumpers and electronics masses (`sim/SimConstants.h`); the MK4n modules are placeholder
   blocks in the CAD and are counted at the SDS weight.
-- Game-piece sensors: the CAD has none, so possession is read from the rollers stalling against a
-  seated piece under hold voltage (`EndEffector.cpp`). A CANrange or beam break would be more
-  robust if one is added.
+- Coral sensors: two CANranges (IDs 30 open end, 31 far end) looking across the coral path 12 mm
+  inside each end of the end effector, wired to the coral Talon as remote hardware limits. A coral
+  runs straight through the end effector, so these stop it centred (station: in the open end, the
+  far CANrange stops it; ground: in the far end, the open-end one does) and both seeing it is
+  HasCoral. Scoring and eject ignore the limits. Mount them; the CAD has none.
+- Algae possession is still read from the roller stalling on the seated ball under hold voltage.
 - The algae's top roller: the outer plates (0308/0309) have its 1/2 in hex bearing holes but the
   CAD has no roller. The code and sim assume 2 in flex wheels across the same width, driven with the
   bottom row (`ArmKinematics.h`); the algae seat and every algae pose are solved from that.
@@ -47,7 +50,7 @@ load it puts on the chassis (tipping).
 | Input | Does |
 | --- | --- |
 | Left stick / right stick X | Drive field-centric / turn. Top speed and acceleration drop as the arm rises (anti-tip). |
-| **A / B / X / Y** | Arm to **L1 / L2 / L3 / L4** |
+| **A / B / X / Y** | Arm to **L1 / L2 / L3 / L4**. L2/L3 go over the back (out of the end effector's far end) when the reef is behind the robot; L4 is front only (over the back the elevator would have to lean into the reef). |
 | **Right trigger** (hold) | Score what's held at the current pose (coral at a reef level, algae at the processor or barge). The arm goes home by itself once the piece leaves. |
 | **Right bumper** (hold) | **Auto-align** to the goal's target: nearest branch for the level, nearest reef face for algae, nearest coral station, the processor, or the barge spot. |
 | Left trigger (hold) | Coral station intake; stows by itself once a coral is in. |
@@ -70,9 +73,10 @@ into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstruc
   the wrist turns to its goal only if the end effector (and a held algae) stays clear of the carpet
   and bumpers the whole way (`Superstructure::SwingWristAngle`, checked against the CAD outline of
   the end effector); otherwise it waits in line with the elevator and turns once the pivot is there.
-- On the way home (stow, station, processor, barge, ground) the pivot also waits, elevator in,
-  until the bumpers are 0.43 m off the reef (or the reef is behind), so the arm never swings down
-  through a reef algae. Back off after scoring and it comes home.
+- Within 0.43 m of the reef the arm makes no long move at all (pivot, elevator and wrist hold):
+  raising to L4 or coming back down the elevator line, or swinging between reef poses, the end
+  effector would sweep through the reef algae. Auto-align and the autos set the arm out there and
+  then drive in; after scoring, back off and it comes home.
 - Auto-align waits 0.45 m back in its lane until the arm is at its goal, then drives in, so the arm
   never swings into the reef or a reef algae.
 - **EndEffector**: IDLE (holding), INTAKING_CORAL/ALGAE, SCORING_CORAL/ALGAE, EJECTING.
@@ -87,9 +91,13 @@ geometry (`FieldConstants.h`) for the robot standing where `ScoringTargets.cpp` 
 | --- | --- | --- |
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
+| Staged 3 Coral L4 | Preload on IJ, then the two staged coral nearest the left side (pushed over and taken with the ground intake) onto K and L, all L4 (~12.7 s) | 24 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
 | Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (done at ~14.5 s) | 24 |
 | Right 3 Coral L4 | The same on the processor side (EF, CD ×2) | 24 |
+
+Four L4 coral in 15 s is out of reach for now: each staged-coral cycle takes ~5.3 s (drive, pick
+up, line up 0.7 m out square, score), and faster final approaches hit the reef in the sim.
 
 Every auto runs on both alliances (red is the blue routine rotated about the field centre) with
 zero wall, reef or station contacts in the sim (`AutoTest.cpp`). Pose steps raise the arm on a path

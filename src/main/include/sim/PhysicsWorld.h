@@ -10,6 +10,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <set>
 #include <string>
 #include <vector>
@@ -65,8 +66,12 @@ struct Metrics {
   int wallHits = 0, reefHits = 0, obstacleHits = 0;
   /** The end effector (or a held algae) driven into the carpet or the bumpers. */
   int armHits = 0;
+  /** The elevator or end effector driven into a reef's branches (inside the branch tips). */
+  int armReefHits = 0;
   /** Reef algae the end effector knocked off the pipes instead of taking. */
   int algaeKnockedOff = 0;
+  /** Staged algae knocked off their coral (picking up a staged coral does this on purpose). */
+  int stagedAlgaeKnockedOff = 0;
   double minArmClearance = 1;
   double maxImpulse = 0, worstWallImpulse = 0;
   double beachedSeconds = 0, maxTiltDeg = 0, minBatteryVolts = 99, maxTotalCurrent = 0;
@@ -123,6 +128,17 @@ class PhysicsWorld {
   /** The arm's true joint angles (the plants, not the encoders). */
   arm::ArmState ArmTrue() const;
   bool HoldsCoral() const { return m_coral.state != Held::kNone; }
+  /** Coral roller position (roller rotations; positive pulls in through the open end). */
+  double CoralRollerRotations() const { return m_coralRoller.Position() / (2 * std::numbers::pi); }
+  /**
+   * What a coral CANrange (open end or far end, across the coral path) last measured (m, 100 Hz):
+   * the coral's side if one is in front of it, else the far wheel stack.
+   */
+  double CoralRangeM(bool openEnd) const {
+    return openEnd ? m_coralOpenRangeSample : m_coralFarRangeSample;
+  }
+  /** How far the held coral is from centred along its path (m, toward the open end; tests). */
+  double HeldCoralOffset() const { return m_coral.s; }
   bool HoldsAlgae() const { return m_algae.state != Held::kNone; }
   /** Puts a coral in the end effector (the match preload). */
   void PreloadCoral();
@@ -161,6 +177,8 @@ class PhysicsWorld {
     double x, y, yaw;
     /** Standing on its end (a staged "lollipop" coral, the algae balanced on top). */
     bool standing = false;
+    /** Standing, with the end effector's opening come down over it lined up (not from the side). */
+    bool entered = false;
   };
   struct FixedAlgae {
     double x, y, z;
@@ -173,12 +191,16 @@ class PhysicsWorld {
   void StepGame(double dt);
   void StepCoral(double dt);
   void StepAlgae(double dt);
-  void ReleaseCoral();
+  /** Out of the wheels through the open end (+1) or the far end (-1). */
+  void ReleaseCoral(int side = 1);
   /** Puts a coral on a branch (or in the trough) if one goes into it; true if it did. */
   bool TryCaptureCoral(const mayhem::sim::Vec3& center, const mayhem::sim::Vec3& direction);
   mayhem::sim::Vec3 CoralDirectionWorld() const;
   mayhem::sim::Vec3 HeldCoralCenter() const;
   void ReleaseAlgae();
+  /** A standing coral: taken in from above through the opening, or knocked over. True if taken. */
+  bool StepStandingCoral(double volts);
+  void KnockOver(GroundCoral& c, double yaw, const char* by);
   /** End-effector frame (along, up, lateral) to world, and back, at the robot's true pose. */
   mayhem::sim::Vec3 EeToWorld(const arm::ArmState& a, const mayhem::sim::Vec3& e) const;
   mayhem::sim::Vec3 WorldToEe(const arm::ArmState& a, const mayhem::sim::Vec3& w) const;
@@ -221,6 +243,18 @@ class PhysicsWorld {
   mayhem::sim::Vec3 m_algaeSeatWorld{0, 0, 0}, m_algaeSeatVelocity{0, 0, 0};
   bool m_algaeSeatValid = false;
   bool m_armTouching = false;
+  bool m_armInReef = false;
+  /** How far the arm (elevator tubes and end effector) is inside a reef's branches (m; 0: clear). */
+  double ArmReefPenetration() const;
+  double CoralRangeNow(bool openEnd) const;
+  double m_coralOpenRangeSample = 0.16, m_coralFarRangeSample = 0.16, m_coralRangeSampleTime = 0;
+  /**
+   * The coral wheels' Talon request as last applied: its sign and whether it ignores the hardware
+   * limits (the CANranges), which the emulator does not model yet; applied here every 1 ms.
+   */
+  double m_coralRequestVolts = 0;
+  bool m_coralIgnoreLimits = false;
+  void ApplyCoralHardwareLimits();
   std::vector<GroundCoral> m_groundCoral;
   struct FlyingCoral {
     mayhem::sim::Vec3 c, d, v;  // centre, axis (direction of travel out of the rollers), velocity

@@ -169,6 +169,10 @@ inline Point CoralCenter(const ArmState& a) {
 inline Point CoralTip(const ArmState& a) {
   return EndEffectorPoint(a, kCoralTipAlongM, kCoralTipUpM);
 }
+/** The coral's far end (it leaves here for the back-side levels). */
+inline Point CoralFarEnd(const ArmState& a) {
+  return EndEffectorPoint(a, kCoralTipAlongM, kCoralTipUpM + kCoralLengthM);
+}
 /** Direction a coral leaves the end effector (rad, robot frame): out of the open end. */
 inline double CoralExitAngle(const ArmState& a) { return EndEffectorAngle(a) - kPi / 2; }
 inline Point AlgaeCenter(const ArmState& a) {
@@ -280,6 +284,25 @@ inline constexpr std::array<std::array<double, 2>, 10> kEndEffectorHull = {{{-0.
                                                                              {0.1874, 0.1946},
                                                                              {0.1517, 0.3015},
                                                                              {-0.1439, 0.3015}}};
+/**
+ * Distance from an end-effector-frame point (along, up) to the hull's outline: negative inside.
+ */
+inline double EndEffectorHullDistance(double along, double up) {
+  double best = 1e9;
+  bool inside = true;
+  for (std::size_t i = 0; i < kEndEffectorHull.size(); i++) {
+    const auto& p = kEndEffectorHull[i];
+    const auto& q = kEndEffectorHull[(i + 1) % kEndEffectorHull.size()];
+    const double ex = q[0] - p[0], ez = q[1] - p[1];
+    const double t = std::clamp(((along - p[0]) * ex + (up - p[1]) * ez) / (ex * ex + ez * ez), 0.0,
+                                1.0);
+    best = std::min(best, std::hypot(along - p[0] - t * ex, up - p[1] - t * ez));
+    // Counter-clockwise hull: inside is left of every edge.
+    inside &= ex * (up - p[1]) - ez * (along - p[0]) >= 0;
+  }
+  return inside ? -best : best;
+}
+
 /**
  * The bumpers, as a keep-out box in the robot's x-z plane: +-(frame 0.343 + bumper) long, up to
  * the 2025 rules' bumper-zone top. NOT IN THE CAD (no bumpers): measure the real ones.

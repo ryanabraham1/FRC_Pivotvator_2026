@@ -49,8 +49,8 @@ bool ReefIsBehind(const frc::Pose2d& robot, bool red);
 /** Gap between the robot's bumpers and the nearest reef face (m; the hexagon, not its centre). */
 double ReefBumperGap(const frc::Pose2d& robot, bool red);
 /**
- * The pivot can swing without the arm reaching the reef (or a reef algae): the bumpers at least
- * this far from the reef, or the reef behind the robot (front-side swings only reach forward).
+ * The arm can come home without reaching the reef (or a reef algae) on either side: the bumpers at
+ * least this far from the reef.
  */
 inline constexpr double kReefSwingGapM = 0.43;
 

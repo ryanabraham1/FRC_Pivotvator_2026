@@ -88,8 +88,8 @@ class RobotContainer {
   void UpdateDriverButtons();
   void UpdateAutonomous();
   void UpdateDrive();
-  void UpdateAlignTarget();
   void UpdateScoringSide();
+  void UpdateAlignTarget();
   void UpdateAutoPreview();
   /** Field-centric driver request, scaled to the arm-height speed limit and slew limited. */
   ctre::phoenix6::swerve::requests::FieldCentric& DriveRequest();
@@ -118,6 +118,8 @@ class RobotContainer {
   /** The align target is backed into (station, reef back side): its outside is ahead of it. */
   bool m_alignBackIn = false;
   Superstructure::Goal m_sideChosenFor = Superstructure::Goal::STOW;
+  /** Driven in with the arm at its goal: no more waiting back for the arm on this target. */
+  bool m_alignCommitted = false;
   logging::Output<double> m_autoStartDistanceLog{"Auto/StartPoseErrorMeters"};
   logging::Output<double> m_autoStartHeadingLog{"Auto/StartPoseErrorDegrees"};
   logging::Output<bool> m_autoAtStartLog{"Auto/AtStartPose"};

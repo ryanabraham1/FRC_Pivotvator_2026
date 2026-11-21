@@ -424,6 +424,7 @@ void PhysicsWorld::Step(double loopSeconds) {
         m->emulator.SetControl(mayhem::sim::NeutralOut{});
       }
     }
+    ApplyCoralHardwareLimits();
     StepMechanisms(kDt, bus);
     ApplyArmLoadToChassis();
     // The robot's collision box (pieces, other robots, overhead structures) is the chassis and the
@@ -439,6 +440,12 @@ void PhysicsWorld::Step(double loopSeconds) {
     m_metrics.maxTotalCurrent = std::max(m_metrics.maxTotalCurrent, current);
     UpdateMetrics(kDt);
     m_time += kDt;
+    // The coral CANrange measures at 100 Hz (ShortRange100Hz); the code sees its latest sample.
+    if (m_time - m_coralRangeSampleTime >= 0.010 - 1e-9) {
+      m_coralOpenRangeSample = CoralRangeNow(true);
+      m_coralFarRangeSample = CoralRangeNow(false);
+      m_coralRangeSampleTime = m_time;
+    }
   }
   frc::sim::RoboRioSim::SetVInVoltage(units::volt_t{m_battery.BusVoltage()});
   Publish();
@@ -469,6 +476,11 @@ void PhysicsWorld::ReadControls() {
       }
     }
     m->emulator.SetControl(*request);
+    if (m->mechanism == Mechanism::kCoralRollers && !m->follower) {
+      const auto* v = dynamic_cast<const ctre::phoenix6::controls::VoltageOut*>(applied.get());
+      m_coralRequestVolts = v ? v->Output.value() : 0.0;
+      m_coralIgnoreLimits = v && v->IgnoreHardwareLimits;
+    }
   }
 }
 
@@ -511,7 +523,8 @@ void PhysicsWorld::StepMechanisms(double dt, double bus) {
     }
     return piece.state == Held::kNone ? 0.01 : mech::kSlidingLoadTorque;
   };
-  m_coralRoller.SetLoadTorque(load_for(m_coral, RollerVolts(Mechanism::kCoralRollers)));
+  // A coral never stalls the coral wheels: nothing stops it inside, it runs through.
+  m_coralRoller.SetLoadTorque(m_coral.state == Held::kNone ? 0.01 : mech::kSlidingLoadTorque);
   m_algaeRoller.SetLoadTorque(load_for(m_algae, RollerVolts(Mechanism::kAlgaeRoller)));
 
   step(Mechanism::kPivot, m_pivotPlant);
@@ -644,8 +657,11 @@ void PhysicsWorld::StepCoral(double dt) {
   const double surface = m_coralRoller.Velocity() * end_effector::kCoralWheelRadiusM;
   switch (m_coral.state) {
     case Held::kNone: {
-      if (volts < 2.0 || !m_fieldEnabled) {
+      if (std::abs(volts) < 2.0 || !m_fieldEnabled) {
         m_stationTimer = 0;
+        if (m_fieldEnabled) {
+          StepStandingCoral(volts);  // the end effector can still come down over, or hit, one
+        }
         break;
       }
       // Coral station: the human player drops a coral down the chute once the opening is there.
@@ -656,23 +672,31 @@ void PhysicsWorld::StepCoral(double dt) {
           atChute |= Dist(tip, c.x, c.y, c.z) <= sc::coral::kStationCaptureM;
         }
       }
-      m_stationTimer = atChute ? m_stationTimer + dt : 0;
+      if (StepStandingCoral(volts)) {
+        return;
+      }
+      // The station's coral comes in the open end: the wheels must pull that way.
+      m_stationTimer = atChute && volts > 0 ? m_stationTimer + dt : 0;
       // A coral lying on the carpet where the wheel stacks are, lined up with them.
       const Vec3 seat = HeldCoralCenter();
       const Vec3 d = CoralDirectionWorld();
-      if (seat[2] < 0.15 && std::abs(d[2]) < 0.3) {
+      // A ground coral comes in the far end: the wheels must pull that way.
+      if (volts < 0 && seat[2] < 0.15 && std::abs(d[2]) < 0.3) {
         for (auto it = m_groundCoral.begin(); it != m_groundCoral.end(); ++it) {
-          if (!it->standing &&
+          // Lying along the coral path (its far end toward the opening), within 20 deg.
+          const double along = std::abs(std::cos(it->yaw - std::atan2(d[1], d[0])));
+          if (!it->standing && along >= 0.94 &&
               std::hypot(seat[0] - it->x, seat[1] - it->y) <= sc::coral::kGroundCaptureM) {
             m_groundCoral.erase(it);
-            m_coral = {Held::kEntering, 0.08};
+            // In through the far end (the end effector hangs down, open end toward the robot).
+            m_coral = {Held::kEntering, -sc::coral::kTravelM + 0.005};
             m_metrics.intaked++;
             return;
           }
         }
       }
       if (m_stationTimer >= sc::coral::kStationLoadSeconds * m_perturbation.stationDelayScale) {
-        m_coral = {Held::kEntering, sc::coral::kTravelM};
+        m_coral = {Held::kEntering, sc::coral::kTravelM - 0.005};
         m_metrics.intaked++;
         m_stationTimer = 0;
       }
@@ -681,21 +705,25 @@ void PhysicsWorld::StepCoral(double dt) {
     case Held::kEntering:
     case Held::kLeaving:
     case Held::kSeated: {
-      m_coral.s -= surface * dt;
-      if (m_coral.s <= 0) {
-        m_coral = {Held::kSeated, 0.0};
-        break;
-      }
-      m_coral.state = surface >= 0 ? Held::kEntering : Held::kLeaving;
-      // Pushed out over a pipe: the pipe goes into the coral and it is on the branch.
-      if (m_coral.state == Held::kLeaving &&
-          TryCaptureCoral(HeldCoralCenter(), CoralDirectionWorld())) {
+      // The wheels carry it along the path (s: from centred, toward the open end). Nothing stops it
+      // inside: it leaves through whichever end the wheels drive it to.
+      const double ds = -surface * dt;
+      m_coral.s += ds;
+      m_coral.state = std::abs(ds) < 1e-7          ? Held::kSeated
+                      : (m_coral.s > 0) == (ds > 0) ? Held::kLeaving
+                                                    : Held::kEntering;
+      // Pushed out over a pipe (either end): the pipe goes into the coral and it is on the branch.
+      const Vec3 out = CoralDirectionWorld();
+      const Vec3 travel = m_coral.s > 0 ? out : Vec3{-out[0], -out[1], -out[2]};
+      if (m_coral.state == Held::kLeaving && TryCaptureCoral(HeldCoralCenter(), travel)) {
         m_coral = {};
         m_metrics.shotsFired++;
         break;
       }
       if (m_coral.s >= sc::coral::kTravelM) {
-        ReleaseCoral();
+        ReleaseCoral(1);
+      } else if (m_coral.s <= -sc::coral::kTravelM) {
+        ReleaseCoral(-1);
       }
       break;
     }
@@ -735,16 +763,198 @@ void PhysicsWorld::StepCoral(double dt) {
   }
 }
 
-void PhysicsWorld::ReleaseCoral() {
+void PhysicsWorld::KnockOver(GroundCoral& c, double yaw, const char* by) {
+  // It pivots on its base and lands lying half a coral length that way; the algae balanced on it
+  // falls.
+  c.standing = false;
+  c.entered = false;
+  c.yaw = yaw;
+  const double bx = c.x, by0 = c.y;
+  c.x += std::cos(yaw) * arm::kCoralLengthM / 2;
+  c.y += std::sin(yaw) * arm::kCoralLengthM / 2;
+  for (auto& f : m_fixedAlgae) {
+    if (f.present && f.z < 0.8 && std::hypot(f.x - bx, f.y - by0) < 0.05) {
+      f.present = false;
+      m_algaeBalls->Spawn(f.x, f.y, f.z, Vec3{std::cos(yaw) * 0.5, std::sin(yaw) * 0.5, 0});
+    }
+  }
+  char text[160];
+  std::snprintf(text, sizeof(text), "staged coral knocked over by the %s at t=%.2f s", by, m_time);
+  m_metrics.hits.emplace_back(text);
+}
+
+bool PhysicsWorld::StepStandingCoral(double volts) {
+  const arm::ArmState a = ArmTrue();
+  const Vec3 tip = ArmPointWorld(arm::CoralTip(a));
+  const Vec3 d = CoralDirectionWorld();  // out of the open end
+  constexpr double kAlignCos = 0.966;    // 15 deg
+  // The coral's top goes into the opening off-centre by up to this: the compliant wheel stacks
+  // squish about 1/2 in each side and lead it in.
+  constexpr double kPlayM = 0.03;
+  // The end effector around the opening, as a cylinder about the coral path (m).
+  constexpr double kBodyRadiusM = 0.15;
+  const double length = arm::kCoralLengthM;
+  const auto pose = m_swerve->Pose3();
+  const double cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
+  for (auto it = m_groundCoral.begin(); it != m_groundCoral.end(); ++it) {
+    if (!it->standing) {
+      continue;
+    }
+    // The bumpers run into it: over it goes.
+    {
+      const double dx = it->x - pose.x, dy = it->y - pose.y;
+      const double along = dx * cy + dy * sy, side = -dx * sy + dy * cy;
+      const double reach = sc::robot::kBumperLengthM / 2 + 0.057;
+      if (std::abs(along) < reach && std::abs(side) < reach) {
+        KnockOver(*it, pose.yaw, "bumpers");
+        continue;
+      }
+    }
+    // The end effector's body (its CAD outline across the plates) runs into it: over it goes,
+    // pushed the way the robot faces. (Coming down over it lined up is the opening, not the body.)
+    if (!it->entered) {
+      bool hit = false;
+      for (double z : {0.03, 0.10, 0.17, 0.24, 0.29}) {
+        const Vec3 e = WorldToEe(a, {it->x, it->y, z});
+        if (std::abs(e[2]) < arm::kAlgaeWheelHalfWidthM + 0.057 &&
+            arm::EndEffectorHullDistance(e[0], e[1]) < 0.057) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        KnockOver(*it, pose.yaw, "end effector");
+        continue;
+      }
+    }
+    const Vec3 r{it->x - tip[0], it->y - tip[1], length - tip[2]};  // tip to the coral's top
+    if (std::hypot(r[0], r[1]) > 0.6) {
+      it->entered = false;
+      continue;
+    }
+    // Into the opening (against d), and off the path's axis.
+    const double depth = -(r[0] * d[0] + r[1] * d[1] + r[2] * d[2]);
+    const Vec3 off{r[0] + d[0] * depth, r[1] + d[1] * depth, r[2] + d[2] * depth};
+    const double lateral = std::sqrt(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]);
+    const bool aligned = -d[2] >= kAlignCos && lateral <= kPlayM;
+    if (depth <= 0) {
+      it->entered = aligned;  // above its top: lined up or not
+      continue;
+    }
+    if (depth >= length + 0.15 || lateral > kBodyRadiusM) {
+      continue;  // clear of it
+    }
+    if (!(aligned && it->entered)) {
+      continue;  // in the opening off-axis: the body check below decides
+    }
+    // Lined up and coming down over it: the wheels grip it once it is in far enough, and pull it
+    // up inside (positive: in through the open end).
+    if (volts > 0 && length - depth < sc::coral::kTravelM - 0.005) {
+      m_coral = {Held::kEntering, length - depth};
+      m_groundCoral.erase(it);
+      m_metrics.intaked++;
+      return true;
+    }
+  }
+  return false;
+}
+
+double PhysicsWorld::ArmReefPenetration() const {
+  // Inside the branch tips (0.781 m from the reef's centre, less 1 cm), from the trough top to the
+  // L4 posts' tops: only the coral goes in there.
+  constexpr double kTipRadius = 30.738 * 0.0254 - 0.01, kLow = 0.46, kHigh = 1.86;
+  const auto pose = m_swerve->Pose3();
+  const double cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
+  double worst = 0;
+  for (bool red : {false, true}) {
+    const auto c = fc::reef::Center(red);
+    const double cx0 = c.X().value(), cy0 = c.Y().value();
+    if (std::hypot(pose.x - cx0, pose.y - cy0) > 3.0) {
+      continue;
+    }
+    const auto check = [&](arm::Point p) {
+      if (p.z < kLow || p.z > kHigh) {
+        return;
+      }
+      const double wx = pose.x + p.x * cy - cx0, wy = pose.y + p.x * sy - cy0;
+      double out = -1e9;
+      for (int face = 0; face < fc::reef::kFaces; face++) {
+        const double n = fc::reef::FaceNormal(face, red);
+        out = std::max(out, wx * std::cos(n) + wy * std::sin(n));
+      }
+      worst = std::max(worst, kTipRadius - out);
+    };
+    const arm::ArmState a = ArmTrue();
+    // Elevator tubes: pivot to the carriage's top, across their depth.
+    const double length = arm::kWristAlongM + a.extension + 0.05;
+    for (int k = 0; k <= 20; k++) {
+      const double along = length * k / 20;
+      for (double below : {-0.06, 0.0, 0.16}) {
+        check(arm::ElevatorPoint(a.pivot, along, below));
+      }
+    }
+    for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
+      const auto& p = arm::kEndEffectorHull[i];
+      const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
+      for (int k = 0; k < 4; k++) {
+        const double t = k / 4.0;
+        check(arm::EndEffectorPoint(a, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+      }
+    }
+  }
+  return worst;
+}
+
+double PhysicsWorld::CoralRangeNow(bool openEnd) const {
+  constexpr double kToCoralM = 0.03, kToFarWheelsM = 0.16;
+  if (m_coral.state == Held::kNone) {
+    return kToFarWheelsM;
+  }
+  // Along the path from the centre (toward the open end): where this CANrange looks, and the
+  // coral's extent.
+  const double half = arm::kCoralLengthM / 2;
+  const double at = openEnd ? half - end_effector::kCoralRangeInsetM
+                            : -half + end_effector::kCoralRangeInsetM;
+  return std::abs(at - m_coral.s) <= half ? kToCoralM : kToFarWheelsM;
+}
+
+void PhysicsWorld::ApplyCoralHardwareLimits() {
+  // Forward (pulling in through the open end) stops on the far CANrange, reverse on the open one,
+  // as the Talon does from the CANranges' 100 Hz detection; brake mode then holds the wheels.
+  if (m_coralIgnoreLimits) {
+    return;
+  }
+  const bool forward = m_coralRequestVolts > 0 && m_coralFarRangeSample < end_effector::kCoralDetectM;
+  const bool reverse =
+      m_coralRequestVolts < 0 && m_coralOpenRangeSample < end_effector::kCoralDetectM;
+  if (!forward && !reverse) {
+    return;
+  }
+  for (auto& m : m_motors) {
+    if (m->mechanism == Mechanism::kCoralRollers && !m->follower) {
+      m->emulator.SetControl(mayhem::sim::NeutralOut{});
+    }
+  }
+}
+
+void PhysicsWorld::ReleaseCoral(int side) {
   // Out of the rollers: it carries on along its axis at the rollers' surface speed, plus the
   // robot's own velocity.
-  const Vec3 d = CoralDirectionWorld();
+  const Vec3 out = CoralDirectionWorld();
+  const Vec3 d{out[0] * side, out[1] * side, out[2] * side};
   const Vec3 c = HeldCoralCenter();
   const double speed = std::abs(m_coralRoller.Velocity()) * end_effector::kCoralWheelRadiusM;
   const auto v = m_swerve->FieldVelocity();
   m_flyingCoral.push_back({c, d, {d[0] * speed + v.vx, d[1] * speed + v.vy, d[2] * speed}});
   m_coral = {};
-  m_metrics.shotsFired++;
+  if (side > 0) {
+    m_metrics.shotsFired++;
+  } else {
+    char text[120];
+    std::snprintf(text, sizeof(text), "coral ran out the far end of the end effector at t=%.2f s",
+                  m_time);
+    m_metrics.hits.emplace_back(text);
+  }
 }
 
 namespace {
@@ -801,24 +1011,40 @@ void PhysicsWorld::StepAlgae(double dt) {
         continue;
       }
       const Vec3 e = WorldToEe(a, {f.x, f.y, f.z});
-      if (!touching(e)) {
-        continue;
-      }
-      f.present = false;
-      if (pulling && AlgaeInMouth(e)) {
+      // Gripped: the spinning wheels touch it through the mouth.
+      if (pulling && AlgaeInMouth(e) && touching(e)) {
+        f.present = false;
         m_algae = {Held::kEntering, 0.0};
         m_algaeEe = e;
         m_metrics.intaked++;
         return;
       }
+      // Knocked off: wedged between two pipes, it only comes off when the end effector really
+      // shoves into it (wheels or its body, its CAD outline across the plates, which outside the
+      // mouth is solid); a scrape leaves it where it is.
+      const double sideOut = std::max(0.0, std::abs(e[2]) - arm::kAlgaeWheelHalfWidthM);
+      const double reach =
+          sideOut < arm::kAlgaeRadiusM
+              ? std::sqrt(arm::kAlgaeRadiusM * arm::kAlgaeRadiusM - sideOut * sideOut)
+              : -1.0;
+      const bool shoved =
+          AlgaeWheelGap(e, 0) < -sc::algae::kDislodgeDepthM ||
+          AlgaeWheelGap(e, 1) < -sc::algae::kDislodgeDepthM ||
+          (!AlgaeInMouth(e) &&
+           arm::EndEffectorHullDistance(e[0], e[1]) < reach - sc::algae::kDislodgeDepthM);
+      if (!shoved) {
+        continue;
+      }
+      f.present = false;
       m_algaeBalls->Spawn(f.x, f.y, f.z, m_algaeSeatVelocity);
+      // Reef algae sit between the pipes (0.95 / 1.35 m); staged ones on a coral (0.51 m).
+      const bool staged = f.z < 0.8;
       char text[200];
-      std::snprintf(text, sizeof(text),
-                    "reef algae knocked off by the end effector at t=%.2f s (%s, wheels %.1f m/s)",
-                    m_time, AlgaeInMouth(e) ? "wheels not pulling" : "hit from outside the mouth",
-                    surface);
+      std::snprintf(text, sizeof(text), "%s algae knocked off by the end effector at t=%.2f s (%s)",
+                    staged ? "staged" : "reef", m_time,
+                    touching(e) && AlgaeInMouth(e) ? "wheels not pulling" : "hit from outside the mouth");
       m_metrics.hits.emplace_back(text);
-      m_metrics.algaeKnockedOff++;
+      (staged ? m_metrics.stagedAlgaeKnockedOff : m_metrics.algaeKnockedOff)++;
     }
     // Loose algae (carpet or air): drawn in the same way; otherwise the wheels shove it.
     const auto& balls = m_algaeBalls->Balls();
@@ -967,6 +1193,18 @@ void PhysicsWorld::UpdateMetrics(double dt) {
     m_metrics.hits.emplace_back(text);
   }
   m_armTouching = armTouching;
+  const double inReef = ArmReefPenetration();
+  if (inReef > 0.01 && !m_armInReef) {
+    m_metrics.armReefHits++;
+    const arm::ArmState a = ArmTrue();
+    char text[200];
+    std::snprintf(text, sizeof(text),
+                  "arm into the reef's branches at t=%.2f s (%.0f mm; pivot %.1f deg, extension "
+                  "%.3f m, wrist %.1f deg)",
+                  m_time, inReef * 1000, a.pivot / arm::kDeg, a.extension, a.wrist / arm::kDeg);
+    m_metrics.hits.emplace_back(text);
+  }
+  m_armInReef = inReef > 0.01;
   if (m_swerve->Beached()) {
     m_metrics.beachedSeconds += dt;
   }

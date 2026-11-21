@@ -17,7 +17,7 @@ class EndEffectorIOTalonFX : public EndEffectorIO {
  public:
   EndEffectorIOTalonFX();
   void UpdateInputs(EndEffectorIOInputs& inputs) override;
-  void SetCoralVoltage(double volts) override;
+  void SetCoralVoltage(double volts, bool ignoreLimits) override;
   void SetAlgaeVoltage(double volts) override;
   void Off() override;
 
@@ -29,6 +29,13 @@ class EndEffectorIOTalonFX : public EndEffectorIO {
   ctre::phoenix6::hardware::TalonFX m_coralLeader{end_effector::kCoralLeaderId};
   ctre::phoenix6::hardware::TalonFX m_coralFollower{end_effector::kCoralFollowerId};
   ctre::phoenix6::hardware::TalonFX m_algae{end_effector::kAlgaeMotorId};
+  ctre::phoenix6::hardware::CANrange m_coralOpenRange{end_effector::kCoralOpenRangeId};
+  ctre::phoenix6::hardware::CANrange m_coralFarRange{end_effector::kCoralFarRangeId};
+  ctre::phoenix6::StatusSignal<units::turn_t>& m_coralPosition = m_coralLeader.GetPosition(false);
+  ctre::phoenix6::StatusSignal<units::meter_t>& m_coralOpenDistance =
+      m_coralOpenRange.GetDistance(false);
+  ctre::phoenix6::StatusSignal<units::meter_t>& m_coralFarDistance =
+      m_coralFarRange.GetDistance(false);
   ctre::phoenix6::controls::VoltageOut m_coralRequest{0_V};
   ctre::phoenix6::controls::VoltageOut m_algaeRequest{0_V};
   ctre::phoenix6::StatusSignal<units::turns_per_second_t>& m_coralVelocity =
