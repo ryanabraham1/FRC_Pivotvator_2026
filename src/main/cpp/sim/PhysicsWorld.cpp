@@ -19,6 +19,8 @@
 #include <frc/simulation/RoboRioSim.h>
 
 #include "FieldConstants.h"
+#include <ctre/phoenix6/controls/DynamicMotionMagicVoltage.hpp>
+
 #include "mayhem/sim/phoenix6.hpp"
 #include "mayhem/sim/swerve_requests.hpp"
 #include "mayhem/sim/wpilib_sim.hpp"
@@ -266,6 +268,32 @@ void PhysicsWorld::AttachMotor(Mechanism mechanism, ctre::phoenix6::hardware::Ta
   m_motors.push_back(std::move(motor));
 }
 
+void PhysicsWorld::SetMotionMagic(Mechanism mechanism, double cruise, double acceleration) {
+  for (auto& m : m_motors) {
+    if (m->mechanism == mechanism) {
+      auto cfg = m->emulator.Config();
+      cfg.mmCruiseVelocity = cruise;
+      cfg.mmAcceleration = acceleration;
+      m->emulator.Configure(cfg);
+    }
+  }
+}
+
+double PhysicsWorld::StatorFraction(Mechanism mechanism) const {
+  double worst = 0;
+  for (const auto& m : m_motors) {
+    if (m->mechanism == mechanism) {
+      const auto& cfg = m->emulator.Config();
+      const double limit = cfg.statorLimitEnable ? cfg.statorLimit : 1e9;
+      worst = std::max(worst, std::abs(m->emulator.StatorCurrent()) / limit);
+    }
+  }
+  return worst;
+}
+
+double PhysicsWorld::TiltDegrees() const { return m_swerve->TiltAngle() * 180 / kPi; }
+double PhysicsWorld::SupportMargin() const { return m_swerve->SupportMargin(); }
+
 PhysicsWorld::MotorEntry* PhysicsWorld::Find(
     const ctre::phoenix6::hardware::TalonFX& device) const {
   for (const auto& m : m_motors) {
@@ -457,7 +485,19 @@ void PhysicsWorld::ReadControls() {
     if (!applied) {
       continue;
     }
-    const auto request = mayhem::sim::FromApplied(*applied);
+    auto request = mayhem::sim::FromApplied(*applied);
+    // Dynamic Motion Magic (the profile in the request), which the emulator does not take yet:
+    // the request's cruise and acceleration into the emulated Talon's profile, then plain Motion
+    // Magic to the position.
+    if (const auto* dyn =
+            dynamic_cast<const ctre::phoenix6::controls::DynamicMotionMagicVoltage*>(applied.get())) {
+      auto cfg = m->emulator.Config();
+      cfg.mmCruiseVelocity = dyn->Velocity.value();
+      cfg.mmAcceleration = dyn->Acceleration.value();
+      m->emulator.Configure(cfg);
+      request = mayhem::sim::MotionMagicVoltage{dyn->Position.value(), dyn->FeedForward.value(),
+                                                dyn->Slot, dyn->EnableFOC};
+    }
     if (!request) {
       continue;
     }
@@ -503,16 +543,21 @@ void PhysicsWorld::StepMechanisms(double dt, double bus) {
   // the pivot's angle, and the wrist's gravity depends on the end effector's angle in the world.
   const arm::ArmState a = ArmTrue();
   const double pitch = m_swerve->Pose3().pitch;  // WPILib: positive is nose down
-  const arm::MassPoint load = arm::PivotLoad(a);
+  const arm::Payload payload = HeldPayload();
+  const arm::MassPoint load = arm::PivotLoad(a, payload);
   const double dx = load.com.x - arm::kPivotX, dz = load.com.z - arm::kPivotZ;
   m_pivotPlant.inertia = load.pivotInertia;
   m_pivotPlant.massKg = load.mass;
   m_pivotPlant.comLengthM = std::hypot(dx, dz);
   m_pivotPlant.SetPitchOffset(std::atan2(dz, dx) - a.pivot - pitch);
-  m_elevatorPlant.massKg = arm::ElevatorMovingMass(a.extension);
+  m_elevatorPlant.massKg = arm::ElevatorMovingMass(a.extension, payload.mass);
   m_elevatorPlant.angleFromHorizontal = a.pivot;
   m_elevatorPlant.SetPitchOffset(-pitch);
-  m_wristPlant.SetPitchOffset(a.pivot + arm::EndEffectorComAngle() - pitch);
+  const arm::WristLoadResult wristLoad = arm::WristLoad(payload);
+  m_wristPlant.inertia = wristLoad.inertia;
+  m_wristPlant.massKg = wristLoad.mass;
+  m_wristPlant.comLengthM = wristLoad.radius;
+  m_wristPlant.SetPitchOffset(a.pivot + wristLoad.angle - pitch);
 
   // Rollers: a seated piece squeezed by rollers pulling in stalls them; a sliding piece barely
   // loads them.
@@ -534,17 +579,76 @@ void PhysicsWorld::StepMechanisms(double dt, double bus) {
   step(Mechanism::kAlgaeRoller, m_algaeRoller);
 }
 
+arm::Payload PhysicsWorld::HeldPayload() const {
+  return arm::HeldPayload(m_coral.state != Held::kNone, m_algae.state != Held::kNone, m_coral.s);
+}
+
 void PhysicsWorld::ApplyArmLoadToChassis() {
-  // The chassis model has the arm's mass at its stowed CoM. Moving it is a couple: its weight now
-  // acts at the arm's CoM instead of the stowed one, and the chassis must also accelerate it there.
-  const arm::Point now = arm::PivotLoad(ArmTrue()).com;
-  const Vec3 at = ArmPointWorld(now);
+  // The chassis model carries the arm at its stowed CoM. On top of that, every 1 ms:
+  //  1. the arm's weight (and a held piece's) moves with it: its weight acts at the arm's CoM now,
+  //     not the stowed one, and the chassis must also accelerate it there (the robot's own
+  //     acceleration);
+  //  2. accelerating the arm itself pushes back on the chassis through the pivot: the change of
+  //     the arm's momentum (a force at the pivot) and of its angular momentum about the pivot (a
+  //     torque, which the pivot motors react into the frame).
+  const arm::ArmState a = ArmTrue();
+  const arm::Payload payload = HeldPayload();
+  const arm::MassPoint load = arm::PivotLoad(a, payload);
+  const Vec3 at = ArmPointWorld(load.com);
   const Vec3 stowed = ArmPointWorld(m_stowedArmCom);
-  const double m = sc::robot::kArmMassKg * m_perturbation.massScale;
+  const double armMass = sc::robot::kArmMassKg * m_perturbation.massScale;
+  const double m = armMass + payload.mass;
   const Vec3 accel = m_swerve->Acceleration();
-  const Vec3 f{-m * accel[0], -m * accel[1], -m * kGravity};
-  m_swerve->ApplyExternalForce3(f[0], f[1], f[2], at[0], at[1], at[2]);
-  m_swerve->ApplyExternalForce3(-f[0], -f[1], -f[2], stowed[0], stowed[1], stowed[2]);
+  // The arm moved from its stowed CoM to `at`; the held piece is extra mass.
+  m_swerve->ApplyExternalForce3(-m * accel[0], -m * accel[1], -m * kGravity, at[0], at[1], at[2]);
+  m_swerve->ApplyExternalForce3(armMass * accel[0], armMass * accel[1], armMass * kGravity,
+                                stowed[0], stowed[1], stowed[2]);
+
+  // 2. Momentum and angular momentum (about the pivot, robot x-z plane) of the arm's parts.
+  const arm::ArmParts parts = arm::Parts(a, payload);
+  double px = 0, pz = 0, h = 0;
+  for (std::size_t i = 0; i < parts.at.size(); i++) {
+    const double vx = m_armPartsValid ? (parts.at[i].x - m_armPartsPrev[i].x) / kDt : 0.0;
+    const double vz = m_armPartsValid ? (parts.at[i].z - m_armPartsPrev[i].z) / kDt : 0.0;
+    const double mi = parts.mass[i] * (i < 4 ? m_perturbation.massScale : 1.0);
+    px += mi * vx;
+    pz += mi * vz;
+    // r x v, y component (robot y is left): z vx - x vz about the pivot.
+    h += mi * ((parts.at[i].z - arm::kPivotZ) * vx - (parts.at[i].x - arm::kPivotX) * vz);
+    m_armPartsPrev[i] = parts.at[i];
+  }
+  // The end effector's own spin.
+  const double eeAngle = arm::EndEffectorAngle(a);
+  h -= arm::kEndEffectorOwnInertia * (m_armPartsValid ? (eeAngle - m_eeAnglePrev) / kDt : 0.0);
+  m_eeAnglePrev = eeAngle;
+  // Rates of change through the structure's compliance: the belts, chain and tubes stretch, so a
+  // step in a part's speed (stage 1 picked up by the carriage at its hardstop) reaches the chassis
+  // over tens of ms, not in one 1 ms step. A 30 ms first-order lag.
+  constexpr double kAlpha = kDt / 0.030;
+  double fx = 0, fz = 0, ty = 0;
+  if (m_armPartsValid) {
+    fx = (px - m_armMomentum[0]) / kDt;
+    fz = (pz - m_armMomentum[1]) / kDt;
+    ty = (h - m_armMomentum[2]) / kDt;
+  }
+  m_armReaction[0] += kAlpha * (fx - m_armReaction[0]);
+  m_armReaction[1] += kAlpha * (fz - m_armReaction[1]);
+  m_armReaction[2] += kAlpha * (ty - m_armReaction[2]);
+  m_armMomentum = {px, pz, h};
+  m_armPartsValid = true;
+  // The arm needs +F (and +T about the pivot) to accelerate; the chassis gets the opposite.
+  const double yaw = m_swerve->Pose3().yaw;
+  const double cy = std::cos(yaw), sy = std::sin(yaw);
+  const Vec3 pivot = ArmPointWorld({arm::kPivotX, arm::kPivotZ});
+  const double rfx = -m_armReaction[0], rfz = -m_armReaction[1], rty = -m_armReaction[2];
+  m_swerve->ApplyExternalForce3(rfx * cy, rfx * sy, rfz, pivot[0], pivot[1], pivot[2]);
+  // The torque about the robot's y axis as a couple of forces along its x axis, 0.5 m apart:
+  // a force F along x at height +h gives z F about y.
+  constexpr double kHalf = 0.25;
+  const double f = rty / (2 * kHalf);
+  m_swerve->ApplyExternalForce3(f * cy, f * sy, 0, pivot[0], pivot[1], pivot[2] + kHalf);
+  m_swerve->ApplyExternalForce3(-f * cy, -f * sy, 0, pivot[0], pivot[1], pivot[2] - kHalf);
+  m_lastArmReactionTorque = rty;
 }
 
 // ------------------------------------------------------------------------------------- the game
@@ -1342,6 +1446,8 @@ void PhysicsWorld::Publish() {
   m_batteryLog.Set(m_battery.BusVoltage());
   m_currentLog.Set(m_battery.TotalCurrent());
   m_heightLog.Set(arm::ArmTopHeight(a));
+  m_armTorqueLog.Set(m_lastArmReactionTorque);
+  m_armForceLog.Set(std::hypot(m_armReaction[0], m_armReaction[1]));
   m_tiltLog.Set(m_swerve->TiltAngle() * 180 / kPi);
   m_marginLog.Set(m_swerve->SupportMargin());
   m_beachedLog.Set(m_swerve->Beached());

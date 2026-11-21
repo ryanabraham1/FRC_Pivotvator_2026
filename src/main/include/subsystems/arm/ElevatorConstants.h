@@ -70,8 +70,11 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
                            .WithInverted(signals::InvertedValue::CounterClockwise_Positive))
       // Motion Magic units are mechanism units: m/s and m/s^2 here.
       .WithMotionMagic(configs::MotionMagicConfigs{}
-                           .WithMotionMagicCruiseVelocity(3.2_tps)
-                           .WithMotionMagicAcceleration(11.0_tr_per_s_sq))
+                           // Sim characterization (CharacterizeTest): clean to 4.3 m/s, 30 m/s^2
+                           // with the arm reaction on the chassis; ~88% / 53% of that (20-25 sag
+                           // the battery under 7.5 V with the drive in the staged autos).
+                           .WithMotionMagicCruiseVelocity(3.8_tps)
+                           .WithMotionMagicAcceleration(16.0_tr_per_s_sq))
       .WithCurrentLimits(configs::CurrentLimitsConfigs{}
                              .WithStatorCurrentLimitEnable(true)
                              .WithStatorCurrentLimit(80_A)

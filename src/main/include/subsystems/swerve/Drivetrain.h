@@ -21,6 +21,7 @@
 #include <units/time.h>
 
 #include "logging/Logger.h"
+#include "subsystems/AntiTip.h"
 #include "subsystems/swerve/generated/TunerConstants.h"
 
 namespace sim {
@@ -78,6 +79,19 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   /** Blue-origin field speeds from Mayhem; request storage lives as long as the drivetrain. */
   void ApplyMayhemSpeeds(frc::ChassisSpeeds speeds);
 
+  /** What the anti-tip limit needs each loop: the robot's mass state and the pivot's swing. */
+  struct TipState {
+    anti_tip::MassState mass;
+    bool pivotSwinging = false;
+    double pivotAccel = 0;  // rad/s^2
+  };
+  void SetTipState(const TipState& state) { m_tip = state; }
+  /**
+   * Anti-tip: a field-relative velocity command whose change from the measured velocity (over one
+   * 20 ms loop) stays within the acceleration the robot's balance allows in that direction.
+   */
+  frc::ChassisSpeeds LimitForTip(const frc::ChassisSpeeds& field);
+
   /** Call once per loop before any drive method: operator perspective and logging. */
   void Periodic();
 
@@ -116,6 +130,10 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
 
  private:
   ctre::phoenix6::swerve::requests::ApplyFieldSpeeds m_suiteRequest;
+  TipState m_tip{anti_tip::MassState{anti_tip::kBaseMassKg, 0, 0.14, 4.0}};
+  logging::Output<double> m_tipAccelLog{"Drivetrain/AntiTipAccelLimit"};
+  std::array<double, 2> m_tipCommand{0, 0};
+  bool m_tipCommandValid = false;
   void Init();
   double GyroYawRads();
   double ModulePosition(size_t i);

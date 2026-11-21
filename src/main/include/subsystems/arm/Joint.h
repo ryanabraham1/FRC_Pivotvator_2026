@@ -26,7 +26,9 @@ class Joint : public DisableSubsystem {
   void Periodic() override;
 
   // Requests: call every loop the request should hold.
-  void SetPosition(double position, double feedforwardVolts);
+  /** To {@code position}; with {@code acceleration} > 0, that profile (Dynamic Motion Magic). */
+  void SetPosition(double position, double feedforwardVolts, double cruise = 0,
+                   double acceleration = 0);
   void SetVoltage(double volts);
   void Off();
   /** Tells the motors where the joint is (it boots stowed against its hardstop). */

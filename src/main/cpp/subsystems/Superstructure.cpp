@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 #include <frc/DriverStation.h>
@@ -18,6 +19,7 @@
 #include "subsystems/arm/ElevatorConstants.h"
 #include "subsystems/arm/Joint.h"
 #include "subsystems/arm/PivotConstants.h"
+#include "subsystems/AntiTip.h"
 #include "subsystems/arm/WristConstants.h"
 #include "subsystems/endeffector/EndEffector.h"
 #include "subsystems/endeffector/EndEffectorConstants.h"
@@ -106,13 +108,14 @@ bool Superstructure::ReadyToScore() const {
 }
 
 // ------------------------------------------------------------------------------- feedforward
-double Superstructure::PivotFeedforward(const arm::ArmState& s) {
-  const double rotorTorque = -arm::PivotGravityTorque(s) / (pivot::kGearRatio * pivot::kMotorCount);
+double Superstructure::PivotFeedforward(const arm::ArmState& s, const arm::Payload& payload) {
+  const double rotorTorque =
+      -arm::PivotGravityTorque(s, payload) / (pivot::kGearRatio * pivot::kMotorCount);
   return rotorTorque * pivot::kVoltsPerRotorNm;
 }
 
-double Superstructure::ElevatorFeedforward(const arm::ArmState& s) {
-  const double rotorTorque = -arm::ElevatorGravityForce(s) * elevator::kPulleyRadiusM /
+double Superstructure::ElevatorFeedforward(const arm::ArmState& s, const arm::Payload& payload) {
+  const double rotorTorque = -arm::ElevatorGravityForce(s, payload) * elevator::kPulleyRadiusM /
                              (elevator::kGearRatio * elevator::kMotorCount);
   return rotorTorque * elevator::kVoltsPerRotorNm;
 }
@@ -135,8 +138,8 @@ double Superstructure::SwingWristAngle(const arm::ArmState& now, const arm::ArmS
   return goal.wrist;
 }
 
-double Superstructure::WristFeedforward(const arm::ArmState& s) {
-  return -arm::WristGravityTorque(s) / wrist::kGearRatio * wrist::kVoltsPerRotorNm;
+double Superstructure::WristFeedforward(const arm::ArmState& s, const arm::Payload& payload) {
+  return -arm::WristGravityTorque(s, payload) / wrist::kGearRatio * wrist::kVoltsPerRotorNm;
 }
 
 // ----------------------------------------------------------------------------------- machines
@@ -170,9 +173,9 @@ void Superstructure::UpdateArmMachine(bool enabled) {
   const arm::ArmState target = goal.State();
   const double pivotError = std::abs(m_pivot.Position() - ToRotations(target.pivot)) * 360.0;
   // Hysteresis: near inside 6 deg, far again only beyond 10 deg.
-  if (pivotError <= sp::kPivotNearDeg) {
+  if (pivotError <= m_overlap.extendWithinDeg) {
     m_pivotNear = true;
-  } else if (pivotError > sp::kPivotFarDeg) {
+  } else if (pivotError > m_overlap.extendWithinDeg + (sp::kPivotFarDeg - sp::kPivotNearDeg)) {
     m_pivotNear = false;
   }
   const bool atGoal = m_atGoalDebouncer.Calculate(
@@ -182,7 +185,7 @@ void Superstructure::UpdateArmMachine(bool enabled) {
   auto& in = m_armMachine.In();
   in.enabled = enabled;
   in.pivotNear = m_pivotNear;
-  in.extensionSafe = m_elevator.Position() <= sp::kSafeExtensionM;
+  in.extensionSafe = m_elevator.Position() <= m_overlap.swingStartExtension;
   in.reefClear = m_reefClear;
   in.atGoal = atGoal;
   m_armMachine.Settle();
@@ -230,9 +233,16 @@ void Superstructure::ApplyArm() {
   const arm::ArmState goal = CurrentSetpoint().State();
   const arm::ArmState now = Measured();
   // Gravity feedforward at the measured pose (the CAD mass model, ArmKinematics.h).
-  const double pivotFf = PivotFeedforward(now);
-  const double elevatorFf = ElevatorFeedforward(now);
-  const double wristFf = WristFeedforward(now);
+  // The held piece adds to the loads (coral 1.5 lb, algae 1.4 lb at their spots in the end effector).
+  const arm::Payload payload = arm::HeldPayload(HasCoral(), HasAlgae());
+  const double pivotFf = PivotFeedforward(now, payload);
+  // Anti-tip: the pivot's acceleration for this pose (its reaction on the frame may use at most
+  // half the room the robot's balance has left), within the configured profile.
+  m_mass = anti_tip::Compute(now, payload);
+  m_pivotAccel = std::clamp(anti_tip::MaxPivotAccel(m_mass) / (2 * std::numbers::pi),
+                            pivot::kMinAccelRotPerS2, pivot::kAccelRotPerS2);
+  const double elevatorFf = ElevatorFeedforward(now, payload);
+  const double wristFf = WristFeedforward(now, payload);
   const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
   if (m_reefClear || !m_armMachine.Is(ArmPhase::RETRACTING)) {
     m_reefHoldValid = false;
@@ -241,7 +251,7 @@ void Superstructure::ApplyArm() {
       SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae());
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
-      m_pivot.SetPosition(m_retractHoldPivot, pivotFf);
+      m_pivot.SetPosition(m_retractHoldPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       // Still at the reef: the elevator and wrist hold too (coming in, the end effector slides down the
       // elevator through a high algae under L4).
       if (m_reefClear) {
@@ -257,14 +267,14 @@ void Superstructure::ApplyArm() {
       m_wrist.SetPosition(ToRotations(m_reefClear ? swingWrist : m_reefHoldWrist), wristFf);
       break;
     case ArmPhase::SWINGING:
-      m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf);
+      m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       m_elevator.SetPosition(safeExtension, elevatorFf);
       m_wrist.SetPosition(ToRotations(swingWrist), wristFf);
       break;
     case ArmPhase::EXTENDING:
     case ArmPhase::HOLDING:
     default:
-      m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf);
+      m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       m_elevator.SetPosition(goal.extension, elevatorFf);
       m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
       break;

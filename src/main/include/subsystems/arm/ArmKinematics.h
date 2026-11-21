@@ -206,6 +206,36 @@ inline std::optional<ArmState> Solve(Point target, double angle, double along, d
   return a;
 }
 
+/** Game pieces (REEFSCAPE): coral 1.5 lb, algae 1.4 lb. */
+inline constexpr double kCoralMassKg = 1.5 * 0.45359237;
+inline constexpr double kAlgaeMassKg = 1.4 * 0.45359237;
+
+/** A held game piece: its mass at a point in the end-effector frame (along, up). */
+struct Payload {
+  double mass = 0;
+  double along = 0, up = 0;
+};
+/** The held coral (centred, or s m toward the open end) and/or algae as one payload. */
+inline Payload HeldPayload(bool coral, bool algae, double coralOffset = 0.0) {
+  Payload p;
+  double along = 0, up = 0;
+  if (coral) {
+    p.mass += kCoralMassKg;
+    along += kCoralMassKg * kCoralCenterAlongM;
+    up += kCoralMassKg * (kCoralCenterUpM - coralOffset);
+  }
+  if (algae) {
+    p.mass += kAlgaeMassKg;
+    along += kAlgaeMassKg * kAlgaeCenterAlongM;
+    up += kAlgaeMassKg * kAlgaeCenterUpM;
+  }
+  if (p.mass > 0) {
+    p.along = along / p.mass;
+    p.up = up / p.mass;
+  }
+  return p;
+}
+
 /** Centre of mass of everything the pivot carries: mass (kg), robot-frame point. */
 struct MassPoint {
   double mass = 0;
@@ -214,17 +244,27 @@ struct MassPoint {
   double pivotInertia = 0;
 };
 
-inline MassPoint PivotLoad(const ArmState& a) {
+/** The arm's parts (and a held piece) as point masses, robot frame: for loads and dynamics. */
+struct ArmParts {
+  std::array<Point, 5> at;
+  std::array<double, 5> mass;
+};
+inline ArmParts Parts(const ArmState& a, const Payload& payload = {}) {
   const double s1 = Stage1Travel(a.extension);
-  const Point parts[4] = {
-      ElevatorPoint(a.pivot, kFixedStageAlongM, kFixedStageBelowM),
-      ElevatorPoint(a.pivot, kStage1AlongM + s1, kStage1BelowM),
-      ElevatorPoint(a.pivot, kCarriageAlongM + a.extension, kCarriageBelowM),
-      EndEffectorPoint(a, kEndEffectorComAlongM, kEndEffectorComUpM),
-  };
-  const double masses[4] = {kFixedStageMassKg, kStage1MassKg, kCarriageMassKg, kEndEffectorMassKg};
+  return {{ElevatorPoint(a.pivot, kFixedStageAlongM, kFixedStageBelowM),
+           ElevatorPoint(a.pivot, kStage1AlongM + s1, kStage1BelowM),
+           ElevatorPoint(a.pivot, kCarriageAlongM + a.extension, kCarriageBelowM),
+           EndEffectorPoint(a, kEndEffectorComAlongM, kEndEffectorComUpM),
+           EndEffectorPoint(a, payload.along, payload.up)},
+          {kFixedStageMassKg, kStage1MassKg, kCarriageMassKg, kEndEffectorMassKg, payload.mass}};
+}
+
+inline MassPoint PivotLoad(const ArmState& a, const Payload& payload = {}) {
+  const ArmParts p = Parts(a, payload);
+  const auto& parts = p.at;
+  const auto& masses = p.mass;
   MassPoint m;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     m.mass += masses[i];
     m.com.x += masses[i] * parts[i].x;
     m.com.z += masses[i] * parts[i].z;
@@ -238,19 +278,19 @@ inline MassPoint PivotLoad(const ArmState& a) {
 }
 
 /** Gravity torque on the pivot (N m, positive raises the elevator) at robot pitch 0. */
-inline double PivotGravityTorque(const ArmState& a) {
-  const MassPoint m = PivotLoad(a);
+inline double PivotGravityTorque(const ArmState& a, const Payload& payload = {}) {
+  const MassPoint m = PivotLoad(a, payload);
   return -m.mass * kGravity * (m.com.x - kPivotX);
 }
 
 /** Mass the elevator lifts: carriage and end effector, plus stage 1 once it moves. */
-inline double ElevatorMovingMass(double extension) {
-  return kCarriageMassKg + kEndEffectorMassKg +
+inline double ElevatorMovingMass(double extension, double payloadMass = 0.0) {
+  return kCarriageMassKg + kEndEffectorMassKg + payloadMass +
          (extension > kCarriageTravelM ? kStage1MassKg : 0.0);
 }
 /** Gravity force along the elevator (N, positive extends) at robot pitch 0. */
-inline double ElevatorGravityForce(const ArmState& a) {
-  return -ElevatorMovingMass(a.extension) * kGravity * std::sin(a.pivot);
+inline double ElevatorGravityForce(const ArmState& a, const Payload& payload = {}) {
+  return -ElevatorMovingMass(a.extension, payload.mass) * kGravity * std::sin(a.pivot);
 }
 
 /** Angle of the end effector's CoM from the wrist axis, in the end-effector frame. */
@@ -261,9 +301,26 @@ inline double EndEffectorComRadius() {
   return std::hypot(kEndEffectorComUpM, kEndEffectorComAlongM);
 }
 /** Gravity torque on the wrist (N m, positive turns the rollers up) at robot pitch 0. */
-inline double WristGravityTorque(const ArmState& a) {
+inline double WristGravityTorque(const ArmState& a, const Payload& payload = {}) {
+  const double payloadRadius = std::hypot(payload.along, payload.up);
+  const double payloadAngle = std::atan2(payload.up, payload.along);
   return -kEndEffectorMassKg * kGravity * EndEffectorComRadius() *
-         std::cos(EndEffectorAngle(a) + EndEffectorComAngle());
+             std::cos(EndEffectorAngle(a) + EndEffectorComAngle()) -
+         payload.mass * kGravity * payloadRadius * std::cos(EndEffectorAngle(a) + payloadAngle);
+}
+/** The end effector plus a held piece about the wrist axis: mass, CoM radius and angle. */
+struct WristLoadResult {
+  double mass, radius, angle, inertia;
+};
+inline WristLoadResult WristLoad(const Payload& payload = {}) {
+  const double m = kEndEffectorMassKg + payload.mass;
+  const double along = (kEndEffectorMassKg * kEndEffectorComAlongM + payload.mass * payload.along) / m;
+  const double up = (kEndEffectorMassKg * kEndEffectorComUpM + payload.mass * payload.up) / m;
+  return {m, std::hypot(along, up), std::atan2(up, along),
+          kEndEffectorMassKg * (kEndEffectorComAlongM * kEndEffectorComAlongM +
+                                kEndEffectorComUpM * kEndEffectorComUpM) +
+              payload.mass * (payload.along * payload.along + payload.up * payload.up) +
+              kEndEffectorOwnInertia};
 }
 inline double WristInertia() {
   return kEndEffectorMassKg * EndEffectorComRadius() * EndEffectorComRadius() +

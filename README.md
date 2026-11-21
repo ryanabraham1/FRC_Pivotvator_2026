@@ -85,13 +85,36 @@ Arm setpoints (`ArmSetpoints.h`) were solved with the arm's inverse kinematics f
 geometry (`FieldConstants.h`) for the robot standing where `ScoringTargets.cpp` puts it;
 `ArmTest.cpp` checks every branch, algae and the station chute against those poses.
 
+## Anti-tip (`subsystems/AntiTip.h`)
+
+The robot stays on its wheels while its zero-moment point stays inside the wheels. Every loop the
+code computes the whole robot's mass state from the measured arm pose and any held piece (the same
+CAD mass model the sim uses), then:
+
+- **Pivot:** its acceleration is set per loop (Dynamic Motion Magic) so that the reaction of
+  swinging the arm uses at most half the room left (8 cm kept inside the wheels): about 1.3 rot/s^2
+  stowed, 0.76 at the station pose, 0.6 at the ground pose, capped at 2.4.
+- **Drive:** every command (autos, auto-align, teleop) is slewed so its acceleration in each
+  direction keeps the zero-moment point inside, keeping room for the pivot's reaction while it
+  swings.
+
+The sim applies the arm's full reaction to the chassis (its momentum and angular momentum change,
+through a 30 ms structural compliance) plus a held piece's mass. Without these limits the 3-coral
+autos lifted a wheel (up to 16 deg) at the station.
+
+Arm motion profiles (sim characterization, `CharacterizeTest`, run with
+`--gtest_also_run_disabled_tests --gtest_filter='*Characterize*'`): elevator 3.8 m/s and 16 m/s^2,
+wrist 1.6 rot/s and 9 rot/s^2; the pivot may start swinging with the elevator under 0.25 m and the
+elevator goes out in the last 15 deg of the swing (both well inside where a wheel lifts). The
+worst-case moves are 12.5% faster than before with every wheel down.
+
 ## Autos (`robot.mayhem.json`)
 
 | Auto | What it does | Sim score |
 | --- | --- | --- |
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
-| ABBA 3 Coral + 1 Held | 2910's 2025 "ABBA" plan with our arm: preload on A L4 over the back, then the middle staged coral to B L4, the right one to B L3 (knocking AB's high algae off, as 2910's L3s did), and the left one taken and held for teleop. One drive straight to each scoring pose, the arm triggered at the start of the leg, no stopping at the staged coral (~12 s) | 20 + held |
+| ABBA 3 Coral | 2910's 2025 "ABBA" plan with our arm: preload on A L4 over the back, then the middle staged coral to B L4, the right one to B L3 (knocking AB's high algae off, as 2910's L3s did), one drive straight to each scoring pose, the arm triggered at the start of the leg, no stopping at the staged coral (~13.5 s with the anti-tip limits) | 23 |
 | Staged 3 Coral L4 | Preload on IJ, then the two staged coral nearest the left side (pushed over and taken with the ground intake) onto K and L, all L4 (~12.7 s) | 24 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
 | Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (done at ~14.5 s) | 24 |

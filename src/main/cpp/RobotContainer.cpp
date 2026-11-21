@@ -204,12 +204,21 @@ ctre::phoenix6::swerve::requests::FieldCentric& RobotContainer::DriveRequest() {
   const double maxStep = au::kMaxDriverAccel * accelFraction * 0.02;
   const double vx = SquareInput(hid.GetLeftY()) * maxSpeed;
   const double vy = SquareInput(hid.GetLeftX()) * maxSpeed;
-  // Acceleration limit (lower with the arm up), on the requested velocity vector.
+  // Driver slew limit, on the requested velocity vector.
   const double dx = vx - m_lastVx, dy = vy - m_lastVy;
   const double step = std::hypot(dx, dy);
   const double scale = step > maxStep ? maxStep / step : 1.0;
   m_lastVx += dx * scale;
   m_lastVy += dy * scale;
+  // Anti-tip (field frame: the operator's frame is flipped for red).
+  {
+    const double sign = suite_autos::IsRed() ? -1.0 : 1.0;
+    const auto limited = m_drivetrain.LimitForTip(frc::ChassisSpeeds{
+        units::meters_per_second_t{sign * m_lastVx}, units::meters_per_second_t{sign * m_lastVy},
+        0_rad_per_s});
+    m_lastVx = sign * limited.vx.value();
+    m_lastVy = sign * limited.vy.value();
+  }
   m_maxSpeedLog.Set(maxSpeed);
   return m_drive.WithVelocityX(units::meters_per_second_t{m_lastVx})
       .WithVelocityY(units::meters_per_second_t{m_lastVy})
@@ -397,6 +406,8 @@ void RobotContainer::Periodic() {
   // Requests, then control.
   UpdateScoringSide();
   UpdateAlignTarget();
+  m_drivetrain.SetTipState({m_superstructure.Mass(), m_superstructure.PivotSwinging(),
+                            m_superstructure.PivotAccelRad()});
   {
     const frc::Pose2d pose = m_drivetrain.State().Pose;
     const bool red = suite_autos::IsRed();

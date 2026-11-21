@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "subsystems/AntiTip.h"
+
 #include "subsystems/arm/ArmKinematics.h"
 
 /**
@@ -29,22 +31,16 @@ inline constexpr double kInToM = 0.0254;
 inline constexpr double kPhysicsDt = 0.001;
 
 namespace robot {
-/**
- * Chassis from the CAD: frame tubes, bellypan, crossbars, the pivot gearbox and towers, 4 pivot
- * Krakens: 13.5 kg at 0.10 m. The four MK4n modules are placeholder blocks in the CAD, so they are
- * counted at the SDS module weight with two Kraken X60s each (2.45 kg).
- */
-inline constexpr double kChassisMassKg = 13.52 + 4 * 2.45;
-inline constexpr double kChassisCgHeightM = 0.096;
-/** Battery (12.9 lb). Not in CAD: assumed on the bellypan at the centre. */
-inline constexpr double kBatteryMassKg = 12.9 * kLbToKg;
-inline constexpr double kBatteryCgHeightM = 0.13;
-/** Bumpers (~15 lb with covers). Not in CAD. */
-inline constexpr double kBumperMassKg = 15.0 * kLbToKg;
-inline constexpr double kBumperCgHeightM = 0.09;
-/** roboRIO, PDH, CAN wiring, radio. Not in CAD. */
-inline constexpr double kElectronicsMassKg = 4.0;
-inline constexpr double kElectronicsCgHeightM = 0.08;
+// The chassis, battery, bumpers and electronics: anti_tip (subsystems/AntiTip.h), shared with the
+// robot code's anti-tip limits.
+inline constexpr double kChassisMassKg = anti_tip::kChassisMassKg;
+inline constexpr double kChassisCgHeightM = anti_tip::kChassisCgHeightM;
+inline constexpr double kBatteryMassKg = anti_tip::kBatteryMassKg;
+inline constexpr double kBatteryCgHeightM = anti_tip::kBatteryCgHeightM;
+inline constexpr double kBumperMassKg = anti_tip::kBumperMassKg;
+inline constexpr double kBumperCgHeightM = anti_tip::kBumperCgHeightM;
+inline constexpr double kElectronicsMassKg = anti_tip::kElectronicsMassKg;
+inline constexpr double kElectronicsCgHeightM = anti_tip::kElectronicsCgHeightM;
 /** The arm (pivot load) from ArmKinematics: fixed stage + stage 1 + carriage + end effector. */
 inline constexpr double kArmMassKg =
     arm::kFixedStageMassKg + arm::kStage1MassKg + arm::kCarriageMassKg + arm::kEndEffectorMassKg;

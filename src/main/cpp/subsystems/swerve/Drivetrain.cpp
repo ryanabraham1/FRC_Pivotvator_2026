@@ -97,8 +97,44 @@ frc::ChassisSpeeds Drivetrain::GetFieldRelativeSpeeds() {
   return frc::ChassisSpeeds::FromRobotRelativeSpeeds(st.Speeds, st.Pose.Rotation());
 }
 
+frc::ChassisSpeeds Drivetrain::LimitForTip(const frc::ChassisSpeeds& field) {
+  constexpr double kLoop = 0.02;
+  // A slew on the command itself (from the last limited command), so the wheels' velocity loops
+  // follow a ramp; re-synced to the measured velocity if they drift apart (a bump, a new mode).
+  const auto measured = GetFieldRelativeSpeeds();
+  if (!m_tipCommandValid ||
+      std::hypot(m_tipCommand[0] - measured.vx.value(), m_tipCommand[1] - measured.vy.value()) >
+          0.5) {
+    m_tipCommand = {measured.vx.value(), measured.vy.value()};
+  }
+  m_tipCommandValid = true;
+  const double dvx = field.vx.value() - m_tipCommand[0];
+  const double dvy = field.vy.value() - m_tipCommand[1];
+  const double dv = std::hypot(dvx, dvy);
+  if (dv < 1e-4) {
+    m_tipCommand = {field.vx.value(), field.vy.value()};
+    return field;
+  }
+  // The change's direction in the robot's frame.
+  const double yaw = State().Pose.Rotation().Radians().value();
+  const double ux = (dvx * std::cos(yaw) + dvy * std::sin(yaw)) / dv;
+  const double uy = (-dvx * std::sin(yaw) + dvy * std::cos(yaw)) / dv;
+  const double accel =
+      anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging, m_tip.pivotAccel);
+  m_tipAccelLog.Set(accel);
+  const double step = accel * kLoop;
+  if (dv <= step) {
+    m_tipCommand = {field.vx.value(), field.vy.value()};
+    return field;
+  }
+  const double scale = step / dv;
+  m_tipCommand = {m_tipCommand[0] + dvx * scale, m_tipCommand[1] + dvy * scale};
+  return frc::ChassisSpeeds{units::meters_per_second_t{m_tipCommand[0]},
+                            units::meters_per_second_t{m_tipCommand[1]}, field.omega};
+}
+
 void Drivetrain::ApplyMayhemSpeeds(frc::ChassisSpeeds speeds) {
-  m_suiteRequest.Speeds = speeds;
+  m_suiteRequest.Speeds = LimitForTip(speeds);
   SetControl(m_suiteRequest);
 }
 
@@ -171,9 +207,9 @@ bool Drivetrain::DriveToPose(const frc::Pose2d& target, double maxSpeed, double 
   const double omega =
       std::clamp(swerve_constants::align::kRotationKP * headingError, -maxOmega, maxOmega);
   m_autoAlignErrorLog.Set(distance);
-  SetControl(m_pathApplyFieldSpeeds.WithSpeeds(
+  SetControl(m_pathApplyFieldSpeeds.WithSpeeds(LimitForTip(
       frc::ChassisSpeeds{units::meters_per_second_t{vx}, units::meters_per_second_t{vy},
-                         units::radians_per_second_t{omega}}));
+                         units::radians_per_second_t{omega}})));
   return distance <= toleranceMeters && std::abs(headingError) <= toleranceRadians;
 }
 

@@ -165,7 +165,7 @@ TEST(SuperstructureTest, ElevatorComesInBeforeThePivotSwings) {
       worst = std::max(worst, m.extension);
     }
   }
-  EXPECT_LT(worst, sp::kSafeExtensionM + 0.03);
+  EXPECT_LT(worst, sp::kSwingStartExtensionM + 0.03);
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
   EXPECT_TRUE(r.ss().AtGoal());
 }

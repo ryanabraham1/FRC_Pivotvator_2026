@@ -111,6 +111,12 @@ class PhysicsWorld {
                    const ctre::phoenix6::configs::TalonFXConfiguration& config,
                    const mayhem::sim::DcMotor& trapezoidal, const mayhem::sim::DcMotor& foc);
   const mayhem::sim::TalonFx& Motor(const ctre::phoenix6::hardware::TalonFX& device) const;
+  /** Characterization: a mechanism's Motion Magic cruise / acceleration on its emulated Talons. */
+  void SetMotionMagic(Mechanism mechanism, double cruise, double acceleration);
+  /** Largest stator current of a mechanism's motors as a fraction of their limit (0..1). */
+  double StatorFraction(Mechanism mechanism) const;
+  double TiltDegrees() const;
+  double SupportMargin() const;
   void SetMechanismPosition(const ctre::phoenix6::hardware::TalonFX& device, double rotations);
 
   mayhem::sim::SwerveSim& Swerve() { return *m_swerve; }
@@ -188,6 +194,8 @@ class PhysicsWorld {
   void ReadControls();
   void StepMechanisms(double dt, double bus);
   void ApplyArmLoadToChassis();
+  /** What the end effector holds, as a payload on the arm. */
+  arm::Payload HeldPayload() const;
   void StepGame(double dt);
   void StepCoral(double dt);
   void StepAlgae(double dt);
@@ -243,6 +251,12 @@ class PhysicsWorld {
   mayhem::sim::Vec3 m_algaeSeatWorld{0, 0, 0}, m_algaeSeatVelocity{0, 0, 0};
   bool m_algaeSeatValid = false;
   bool m_armTouching = false;
+  // The arm's momentum and angular momentum (ApplyArmLoadToChassis).
+  std::array<arm::Point, 5> m_armPartsPrev{};
+  double m_eeAnglePrev = 0;
+  std::array<double, 3> m_armMomentum{}, m_armReaction{};
+  bool m_armPartsValid = false;
+  double m_lastArmReactionTorque = 0;
   bool m_armInReef = false;
   /** How far the arm (elevator tubes and end effector) is inside a reef's branches (m; 0: clear). */
   double ArmReefPenetration() const;
@@ -280,6 +294,8 @@ class PhysicsWorld {
   logging::Output<double> m_currentLog{"Sim/TotalCurrentAmps"};
   logging::Output<double> m_heightLog{"Sim/RobotHeightMeters"};
   logging::Output<double> m_tiltLog{"Sim/TiltDegrees"};
+  logging::Output<double> m_armTorqueLog{"Sim/ArmReactionTorqueNm"};
+  logging::Output<double> m_armForceLog{"Sim/ArmReactionForceN"};
   logging::Output<double> m_marginLog{"Sim/SupportMargin"};
   logging::Output<bool> m_beachedLog{"Sim/Beached"};
   logging::Output<std::vector<double>> m_wheelLoadLog{"Sim/WheelNormalForces"};

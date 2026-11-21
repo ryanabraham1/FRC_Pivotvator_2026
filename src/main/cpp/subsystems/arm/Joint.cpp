@@ -40,11 +40,12 @@ void Joint::Periodic() {
   logging::LoggedTracer::Record(GetName().c_str());
 }
 
-void Joint::SetPosition(double position, double feedforwardVolts) {
+void Joint::SetPosition(double position, double feedforwardVolts, double cruise,
+                        double acceleration) {
   if (Request()) {
     m_requested = std::clamp(position, m_min, m_max);
     m_feedforward = feedforwardVolts;
-    m_io->SetPosition(m_requested, feedforwardVolts);
+    m_io->SetPosition(m_requested, feedforwardVolts, cruise, acceleration);
   }
 }
 

@@ -62,7 +62,12 @@ class JointIO {
   virtual ~JointIO() = default;
   virtual void UpdateInputs(JointIOInputs& inputs) {}
   /** Motion Magic to {@code position} with {@code feedforwardVolts} added (gravity). */
-  virtual void SetPosition(double position, double feedforwardVolts) {}
+  /**
+   * Motion Magic to {@code position}. With {@code acceleration} > 0 (mechanism units / s^2), this
+   * request's own cruise and acceleration (Dynamic Motion Magic) instead of the configured ones.
+   */
+  virtual void SetPosition(double position, double feedforwardVolts, double cruise = 0,
+                           double acceleration = 0) {}
   virtual void SetVoltage(double volts) {}
   virtual void Off() {}
   virtual void ResetPosition(double position) {}

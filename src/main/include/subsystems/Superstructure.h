@@ -7,6 +7,10 @@
 
 #pragma once
 
+#include <numbers>
+
+#include "subsystems/AntiTip.h"
+
 #include <string>
 #include <string_view>
 
@@ -84,6 +88,21 @@ class Superstructure {
 
   /** Whether the arm can make a long move without reaching the reef (from the robot's pose). */
   void SetReefClear(bool clear) { m_reefClear = clear; }
+  /** The whole robot's mass state at the measured arm pose (anti-tip). */
+  const anti_tip::MassState& Mass() const { return m_mass; }
+  /** The pivot's current profile acceleration (rad/s^2) and whether it is swinging. */
+  double PivotAccelRad() const { return m_pivotAccel * 2 * std::numbers::pi; }
+  bool PivotSwinging() const { return !m_pivotNear; }
+  /**
+   * How much the arm's motions overlap (characterization): the pivot may start swinging once the
+   * elevator is in under {@code swingStartExtension} (m; it keeps coming in to the swing
+   * extension), and the elevator starts out once the pivot is within {@code extendWithinDeg}.
+   */
+  struct Overlap {
+    double swingStartExtension = arm_setpoints::kSwingStartExtensionM;
+    double extendWithinDeg = arm_setpoints::kPivotNearDeg;
+  };
+  void SetOverlap(const Overlap& overlap) { m_overlap = overlap; }
   /** Score L2/L3 over the back (out of the end effector's far end), not the front. */
   void SetBackSide(bool back) { m_backSide = back; }
   bool BackSide() const { return m_backSide; }
@@ -109,9 +128,9 @@ class Superstructure {
   }
 
   /** Volts each joint needs to hold the arm still against gravity at {@code state}. */
-  static double PivotFeedforward(const arm::ArmState& state);
-  static double ElevatorFeedforward(const arm::ArmState& state);
-  static double WristFeedforward(const arm::ArmState& state);
+  static double PivotFeedforward(const arm::ArmState& state, const arm::Payload& payload = {});
+  static double ElevatorFeedforward(const arm::ArmState& state, const arm::Payload& payload = {});
+  static double WristFeedforward(const arm::ArmState& state, const arm::Payload& payload = {});
   /**
    * Wrist angle (rad) to hold while the pivot swings from {@code now} to {@code goal} with the
    * elevator at {@code extension}: the goal angle if the end effector (and a held algae) stays
@@ -144,6 +163,9 @@ class Superstructure {
   bool m_pivotNear = false;
   bool m_everEnabled = false;
   bool m_reefClear = true;
+  anti_tip::MassState m_mass{anti_tip::kBaseMassKg, 0, 0.14, 4.0};
+  double m_pivotAccel = 0.0;
+  Overlap m_overlap;
   bool m_backSide = false;
   bool m_autoBackSide = false;
   bool m_reefHoldValid = false;

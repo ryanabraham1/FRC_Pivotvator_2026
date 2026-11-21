@@ -46,6 +46,14 @@ inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
  */
 inline constexpr double kMinRotations = -0.004;
 inline constexpr double kMaxRotations = 145.0 / 360.0;
+/**
+ * Motion profile (rot/s, rot/s^2). The acceleration is set per loop (Dynamic Motion Magic) from the
+ * robot's balance at the arm's pose (anti_tip::MaxPivotAccel), between these two: swinging the
+ * arm pushes back on the frame, and at some poses that alone would use up the robot's margin.
+ */
+inline constexpr double kCruiseRotPerS = 0.60;
+inline constexpr double kAccelRotPerS2 = 2.4;
+inline constexpr double kMinAccelRotPerS2 = 0.3;
 /** In position within this much [rotations] (1.5 deg). */
 inline constexpr double kToleranceRotations = 1.5 / 360.0;
 /**
@@ -69,6 +77,9 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
                            .WithNeutralMode(signals::NeutralModeValue::Brake)
                            .WithInverted(signals::InvertedValue::CounterClockwise_Positive))
       .WithMotionMagic(configs::MotionMagicConfigs{}
+                           // Sim characterization (with the arm's reaction on the chassis): above
+                           // 2.4 rot/s^2 the robot tilts 1.5-13 deg and lifts a wheel; at 0.8 rot/s
+                           // a wheel unloads. This is the tipping limit: don't raise it.
                            .WithMotionMagicCruiseVelocity(0.60_tps)
                            .WithMotionMagicAcceleration(2.4_tr_per_s_sq))
       .WithCurrentLimits(configs::CurrentLimitsConfigs{}

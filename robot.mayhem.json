@@ -2457,7 +2457,7 @@
     },
     {
       "id": "abba-4-coral",
-      "name": "ABBA 3 Coral + 1 Held",
+      "name": "ABBA 3 Coral",
       "start": {
         "x": 7.2,
         "y": 6.15,
@@ -2741,43 +2741,6 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
-          "id": "abba-4-mark",
-          "name": "Punch over and take staged coral 1",
-          "kind": "pose",
-          "goal": {
-            "x": 1.8192,
-            "y": 5.855,
-            "heading": 3.1416,
-            "translationTolerance": 0.1,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.8,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0.0,
-                "key": "superstructure.intakeGround"
-              }
-            ]
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.8,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-4-take",
-          "name": "Staged coral 1 in",
-          "kind": "action",
-          "action": "superstructure.intakeGround",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
           "id": "abba-done",
           "name": "Done",
           "kind": "finish",
@@ -2908,22 +2871,6 @@
         {
           "id": "t15",
           "from": "abba-3-score",
-          "to": "abba-4-mark",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t16",
-          "from": "abba-4-mark",
-          "to": "abba-4-take",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t17",
-          "from": "abba-4-take",
           "to": "abba-done",
           "condition": {
             "kind": "always"

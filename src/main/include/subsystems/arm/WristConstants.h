@@ -63,8 +63,9 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
                            .WithNeutralMode(signals::NeutralModeValue::Brake)
                            .WithInverted(signals::InvertedValue::CounterClockwise_Positive))
       .WithMotionMagic(configs::MotionMagicConfigs{}
-                           .WithMotionMagicCruiseVelocity(1.4_tps)
-                           .WithMotionMagicAcceleration(7.0_tr_per_s_sq))
+                           // Sim characterization: a wheel unloads at 14 rot/s^2; 10 was clean.
+                           .WithMotionMagicCruiseVelocity(1.6_tps)
+                           .WithMotionMagicAcceleration(9.0_tr_per_s_sq))
       .WithCurrentLimits(configs::CurrentLimitsConfigs{}
                              .WithStatorCurrentLimitEnable(true)
                              .WithStatorCurrentLimit(60_A)

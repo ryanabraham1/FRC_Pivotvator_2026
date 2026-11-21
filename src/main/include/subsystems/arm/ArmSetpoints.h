@@ -92,18 +92,24 @@ inline constexpr Setpoint kProcessor{"PROCESSOR", 11.02, 0.003, -88.85, 0.82};
 inline constexpr Setpoint kBarge{"BARGE", 98.56, 0.791, -121.39, 0.0};
 
 /**
- * Elevator extension below which the pivot may swing (m): long pivot moves happen with the
- * elevator in, so the end effector never sweeps the field at full reach.
+ * The elevator comes in to (this - 4 cm) for a long pivot swing (m), so the end effector never
+ * sweeps the field at full reach.
  */
 inline constexpr double kSafeExtensionM = 0.12;
-/** The pivot is "near" its goal inside this band (deg), and stops being near outside the wider one
- * (hysteresis, so the sequencer does not flicker at the edge). */
-inline constexpr double kPivotNearDeg = 6.0;
+/**
+ * The swing may start once the elevator is in under this (m), while it finishes coming in.
+ * Sim characterization: 0.25 m keeps every wheel down; a wheel lifts from 0.40 m.
+ */
+inline constexpr double kSwingStartExtensionM = 0.25;
+/** The pivot is "near" its goal inside this band (deg; the elevator and wrist then go to the goal),
+ * and stops being near outside the wider one (hysteresis). Sim characterization: extending in the
+ * last 15 deg of the swing keeps every wheel down; a wheel lifts from 25 deg. */
+inline constexpr double kPivotNearDeg = 15.0;
 /** The wrist waits here (in line with the elevator, as in the CAD) while the pivot swings, unless
  * its goal angle is clear the whole way (Superstructure::SwingWristAngle). */
 inline constexpr double kWristTravelDeg = 0.0;
 /** Clearance the end effector keeps from the carpet and bumpers while the arm moves (m). */
 inline constexpr double kSwingClearanceM = 0.02;
-inline constexpr double kPivotFarDeg = 10.0;
+inline constexpr double kPivotFarDeg = 19.0;
 
 }  // namespace arm_setpoints

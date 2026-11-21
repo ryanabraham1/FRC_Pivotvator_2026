@@ -71,7 +71,15 @@ void JointIOTalonFX::UpdateInputs(JointIOInputs& inputs) {
   }
 }
 
-void JointIOTalonFX::SetPosition(double position, double feedforwardVolts) {
+void JointIOTalonFX::SetPosition(double position, double feedforwardVolts, double cruise,
+                                 double acceleration) {
+  if (acceleration > 0 && cruise > 0) {
+    Leader().SetControl(m_dynamicMotionMagic.WithPosition(units::turn_t{position})
+                            .WithVelocity(units::turns_per_second_t{cruise})
+                            .WithAcceleration(units::turns_per_second_squared_t{acceleration})
+                            .WithFeedForward(units::volt_t{feedforwardVolts}));
+    return;
+  }
   Leader().SetControl(m_motionMagic.WithPosition(units::turn_t{position})
                           .WithFeedForward(units::volt_t{feedforwardVolts}));
 }
