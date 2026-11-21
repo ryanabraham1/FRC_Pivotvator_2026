@@ -159,6 +159,8 @@ class PhysicsWorld {
   };
   struct GroundCoral {
     double x, y, yaw;
+    /** Standing on its end (a staged "lollipop" coral, the algae balanced on top). */
+    bool standing = false;
   };
   struct FixedAlgae {
     double x, y, z;

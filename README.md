@@ -70,6 +70,9 @@ into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstruc
   the wrist turns to its goal only if the end effector (and a held algae) stays clear of the carpet
   and bumpers the whole way (`Superstructure::SwingWristAngle`, checked against the CAD outline of
   the end effector); otherwise it waits in line with the elevator and turns once the pivot is there.
+- On the way home (stow, station, processor, barge, ground) the pivot also waits, elevator in,
+  until the bumpers are 0.43 m off the reef (or the reef is behind), so the arm never swings down
+  through a reef algae. Back off after scoring and it comes home.
 - Auto-align waits 0.45 m back in its lane until the arm is at its goal, then drives in, so the arm
   never swings into the reef or a reef algae.
 - **EndEffector**: IDLE (holding), INTAKING_CORAL/ALGAE, SCORING_CORAL/ALGAE, EJECTING.

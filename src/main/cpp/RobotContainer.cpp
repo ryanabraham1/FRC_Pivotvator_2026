@@ -308,6 +308,7 @@ void RobotContainer::UpdateAlignTarget() {
                                            m_superstructure.BackSide());
   if (target) {
     m_alignTarget = target->pose;
+    m_alignBackIn = target->backIn;
     m_alignTargetNameLog.Set(target->name);
     m_alignTargetObject->SetPose(target->pose);
   } else {
@@ -329,20 +330,24 @@ void RobotContainer::UpdateDrive() {
     const frc::Pose2d& pose = m_drivetrain.State().Pose;
     const frc::Translation2d rel =
         (pose.Translation() - m_alignTarget->Translation()).RotateBy(-m_alignTarget->Rotation());
-    const bool inLane = rel.X().value() < 0.05 && std::abs(rel.Y().value()) < align::kLaneHalfWidth;
+    // Outward from the target (away from the reef / station / wall), in its own frame: behind it
+    // when the robot faces in, ahead of it when it backs in.
+    const double outward = m_alignBackIn ? 1.0 : -1.0;
+    const double out = outward * rel.X().value();
+    const auto backedOut = [&](double distance) {
+      return m_alignTarget->TransformBy(
+          frc::Transform2d{units::meter_t{outward * distance}, 0_m, frc::Rotation2d{}});
+    };
+    const bool inLane = out > -0.05 && std::abs(rel.Y().value()) < align::kLaneHalfWidth;
     if (!inLane && pose.Translation().Distance(m_alignTarget->Translation()).value() > 0.10) {
-      const frc::Pose2d approach = m_alignTarget->TransformBy(
-          frc::Transform2d{units::meter_t{-align::kApproachDistance}, 0_m, frc::Rotation2d{}});
-      m_drivetrain.DriveToPose(approach, maxSpeed, align::kMaxOmega, 0.08, 0.1);
+      m_drivetrain.DriveToPose(backedOut(align::kApproachDistance), maxSpeed, align::kMaxOmega,
+                               0.08, 0.1);
       m_alignedLog.Set(false);
-    } else if (!m_superstructure.AtGoal() && rel.X().value() > -align::kArmWaitDistance) {
+    } else if (!m_superstructure.AtGoal() && out < align::kArmWaitDistance) {
       // The arm is still moving: wait in the lane, clear of the reef / station / algae, so it
       // never swings into them, then drive the last bit in with it set (wheels onto the algae
       // through the mouth, coral square onto the branch).
-      m_drivetrain.DriveToPose(
-          m_alignTarget->TransformBy(frc::Transform2d{units::meter_t{-align::kArmWaitDistance}, 0_m,
-                                                      frc::Rotation2d{}}),
-          maxSpeed, align::kMaxOmega);
+      m_drivetrain.DriveToPose(backedOut(align::kArmWaitDistance), maxSpeed, align::kMaxOmega);
       m_alignedLog.Set(false);
     } else {
       m_alignedLog.Set(m_drivetrain.DriveToPose(*m_alignTarget, maxSpeed, align::kMaxOmega));
@@ -379,6 +384,20 @@ void RobotContainer::Periodic() {
 
   // Requests, then control.
   UpdateAlignTarget();
+  {
+    const frc::Pose2d pose = m_drivetrain.State().Pose;
+    const bool red = suite_autos::IsRed();
+    // Only on the way home: moves between reef poses are made at the reef on purpose (the align
+    // and the autos bring the robot in once the arm is set).
+    using Goal = Superstructure::Goal;
+    const Goal g = m_superstructure.GetGoal();
+    const bool reefGoal = g == Goal::PREP_L1 || g == Goal::PREP_L2 || g == Goal::PREP_L3 ||
+                          g == Goal::PREP_L4 || g == Goal::INTAKE_ALGAE_LOW ||
+                          g == Goal::INTAKE_ALGAE_HIGH;
+    m_superstructure.SetReefClear(reefGoal || scoring_targets::ReefIsBehind(pose, red) ||
+                                  scoring_targets::ReefBumperGap(pose, red) >=
+                                      scoring_targets::kReefSwingGapM);
+  }
   UpdateDriverButtons();
   UpdateAutonomous();
   UpdateDrive();

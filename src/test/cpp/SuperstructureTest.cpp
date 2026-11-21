@@ -125,6 +125,13 @@ TEST(SuperstructureTest, ElevatorComesInBeforeThePivotSwings) {
   r.h.Tap(&PressY);
   ASSERT_TRUE(r.StepUntilAtGoal(3));
   r.h.Tap(&PressBack);  // L4 to stow
+  // Still at the reef: the elevator comes in but the pivot waits, so the arm can't swing down
+  // through the reef algae.
+  r.h.Step(40);
+  EXPECT_LT(r.ss().Measured().extension, sp::kSafeExtensionM);
+  EXPECT_NEAR(r.ss().Measured().pivot / arm::kDeg, sp::kL4.pivotDeg, 3.0);
+  // Backed 0.5 m off the reef: now it swings home.
+  r.Teleport(scoring_targets::BranchPose(3, true, 0.5, false));
   double worst = 0;
   for (int i = 0; i < 100; i++) {
     r.h.Step();

@@ -10,23 +10,69 @@
       "inputChannel": "/RealOutputs/Mayhem/States/{machine}/inputs/{key}",
       "inputs": {
         "operator": {
-          "stationPressed": { "name": "Left trigger pressed (coral station intake)", "event": true },
-          "stationReleased": { "name": "Left trigger released", "event": true },
-          "groundPressed": { "name": "Left bumper pressed (ground coral intake)", "event": true },
-          "groundReleased": { "name": "Left bumper released", "event": true },
-          "l1Pressed": { "name": "A pressed (L1)", "event": true },
-          "l2Pressed": { "name": "B pressed (L2)", "event": true },
-          "l3Pressed": { "name": "X pressed (L3)", "event": true },
-          "l4Pressed": { "name": "Y pressed (L4)", "event": true },
-          "algaeHighPressed": { "name": "D-pad up pressed (high reef algae)", "event": true },
-          "algaeLowPressed": { "name": "D-pad down pressed (low reef algae)", "event": true },
-          "algaeGroundPressed": { "name": "D-pad left pressed (ground algae)", "event": true },
-          "processorPressed": { "name": "D-pad right pressed (processor)", "event": true },
-          "bargePressed": { "name": "Left stick pressed (barge)", "event": true },
-          "stowPressed": { "name": "Back pressed (stow)", "event": true }
+          "stationPressed": {
+            "name": "Left trigger pressed (coral station intake)",
+            "event": true
+          },
+          "stationReleased": {
+            "name": "Left trigger released",
+            "event": true
+          },
+          "groundPressed": {
+            "name": "Left bumper pressed (ground coral intake)",
+            "event": true
+          },
+          "groundReleased": {
+            "name": "Left bumper released",
+            "event": true
+          },
+          "l1Pressed": {
+            "name": "A pressed (L1)",
+            "event": true
+          },
+          "l2Pressed": {
+            "name": "B pressed (L2)",
+            "event": true
+          },
+          "l3Pressed": {
+            "name": "X pressed (L3)",
+            "event": true
+          },
+          "l4Pressed": {
+            "name": "Y pressed (L4)",
+            "event": true
+          },
+          "algaeHighPressed": {
+            "name": "D-pad up pressed (high reef algae)",
+            "event": true
+          },
+          "algaeLowPressed": {
+            "name": "D-pad down pressed (low reef algae)",
+            "event": true
+          },
+          "algaeGroundPressed": {
+            "name": "D-pad left pressed (ground algae)",
+            "event": true
+          },
+          "processorPressed": {
+            "name": "D-pad right pressed (processor)",
+            "event": true
+          },
+          "bargePressed": {
+            "name": "Left stick pressed (barge)",
+            "event": true
+          },
+          "stowPressed": {
+            "name": "Back pressed (stow)",
+            "event": true
+          }
         },
         "auto": {
-          "autoRequest": { "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)", "type": "string", "event": true }
+          "autoRequest": {
+            "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
+            "type": "string",
+            "event": true
+          }
         },
         "sensor": {
           "hasCoral": "Holding a coral (rollers stalled on it)",
@@ -34,24 +80,73 @@
         },
         "internal": {
           "enabled": "Robot enabled",
-          "stopAll": { "name": "Stop everything (auto ended or failed, test mode)", "event": true },
-          "pieceReleased": { "name": "The end effector just scored its piece", "event": true, "derivedFrom": ["EndEffector::hasCoral", "EndEffector::hasAlgae"] }
+          "stopAll": {
+            "name": "Stop everything (auto ended or failed, test mode)",
+            "event": true
+          },
+          "pieceReleased": {
+            "name": "The end effector just scored its piece",
+            "event": true,
+            "derivedFrom": [
+              "EndEffector::hasCoral",
+              "EndEffector::hasAlgae"
+            ]
+          }
         }
       },
       "states": {
-        "STOW": { "name": "Stowed", "description": "Elevator flat and in, rollers folded up inside the frame." },
-        "STOW_ALGAE": { "name": "Stowed with algae", "description": "Elevator tilted up 14 deg so the algae rides over the bumper." },
-        "INTAKE_STATION": { "name": "Coral station", "description": "Rollers lined up with the station chute (hold left trigger)." },
-        "INTAKE_GROUND": { "name": "Ground coral", "description": "Rollers pointing down at the carpet (hold left bumper)." },
-        "PREP_L1": { "name": "L1", "description": "Coral over the trough." },
-        "PREP_L2": { "name": "L2", "description": "Coral 45 deg down onto the L2 branch." },
-        "PREP_L3": { "name": "L3", "description": "Coral along the L3 branch." },
-        "PREP_L4": { "name": "L4", "description": "Elevator up, coral over the L4 post." },
-        "INTAKE_ALGAE_LOW": { "name": "Low reef algae", "description": "Algae roller at the L2-L3 algae." },
-        "INTAKE_ALGAE_HIGH": { "name": "High reef algae", "description": "Algae roller at the L3-L4 algae." },
-        "INTAKE_ALGAE_GROUND": { "name": "Ground algae", "description": "Algae roller at an algae on the carpet or on a staged coral." },
-        "PREP_PROCESSOR": { "name": "Processor", "description": "Algae low and forward, at the processor opening." },
-        "PREP_BARGE": { "name": "Barge", "description": "Elevator vertical and up, algae over the net." }
+        "STOW": {
+          "name": "Stowed",
+          "description": "Elevator flat and in, rollers folded up inside the frame."
+        },
+        "STOW_ALGAE": {
+          "name": "Stowed with algae",
+          "description": "Elevator tilted up 14 deg so the algae rides over the bumper."
+        },
+        "INTAKE_STATION": {
+          "name": "Coral station",
+          "description": "Rollers lined up with the station chute (hold left trigger)."
+        },
+        "INTAKE_GROUND": {
+          "name": "Ground coral",
+          "description": "Rollers pointing down at the carpet (hold left bumper)."
+        },
+        "PREP_L1": {
+          "name": "L1",
+          "description": "Coral over the trough."
+        },
+        "PREP_L2": {
+          "name": "L2",
+          "description": "Coral 45 deg down onto the L2 branch."
+        },
+        "PREP_L3": {
+          "name": "L3",
+          "description": "Coral along the L3 branch."
+        },
+        "PREP_L4": {
+          "name": "L4",
+          "description": "Elevator up, coral over the L4 post."
+        },
+        "INTAKE_ALGAE_LOW": {
+          "name": "Low reef algae",
+          "description": "Algae roller at the L2-L3 algae."
+        },
+        "INTAKE_ALGAE_HIGH": {
+          "name": "High reef algae",
+          "description": "Algae roller at the L3-L4 algae."
+        },
+        "INTAKE_ALGAE_GROUND": {
+          "name": "Ground algae",
+          "description": "Algae roller at an algae on the carpet or on a staged coral."
+        },
+        "PREP_PROCESSOR": {
+          "name": "Processor",
+          "description": "Algae low and forward, at the processor opening."
+        },
+        "PREP_BARGE": {
+          "name": "Barge",
+          "description": "Elevator vertical and up, algae over the net."
+        }
       },
       "transitions": [
         "* -> STOW: !enabled || stopAll  # Disabled or stop all",
@@ -80,7 +175,7 @@
     {
       "id": "ArmSequence",
       "name": "Arm motion sequence",
-      "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way, and goes back out (with the wrist) once the pivot is close.",
+      "description": "How the arm gets to the goal safely: the elevator comes in before the pivot swings a long way (and the pivot waits there while the reef is in reach of the swing), and goes back out (with the wrist) once the pivot is close. The wrist turns during a swing only if the end effector stays clear of the carpet and bumpers.",
       "selection": "priority",
       "initial": "IDLE",
       "stateChannel": "/RealOutputs/Superstructure/ArmPhase",
@@ -93,19 +188,35 @@
         "sensor": {
           "pivotNear": "Pivot within 6 deg of the goal (leaves at 10 deg)",
           "extensionSafe": "Elevator in far enough to swing (under 0.12 m)",
-          "atGoal": "Pivot, elevator and wrist all at the goal"
+          "atGoal": "Pivot, elevator and wrist all at the goal",
+          "reefClear": "Arm can swing home without reaching the reef: robot at least 0.43 m out from the reef face, the reef behind the robot, or the goal is itself at the reef"
         }
       },
       "states": {
-        "IDLE": { "name": "Idle", "description": "Disabled: motors off." },
-        "RETRACTING": { "name": "Retracting", "description": "Elevator in first; the pivot holds where it is." },
-        "SWINGING": { "name": "Swinging", "description": "Pivot to the goal angle with the elevator in." },
-        "EXTENDING": { "name": "Extending", "description": "Elevator and wrist to the goal." },
-        "HOLDING": { "name": "At goal", "description": "Everything at the goal." }
+        "IDLE": {
+          "name": "Idle",
+          "description": "Disabled: motors off."
+        },
+        "RETRACTING": {
+          "name": "Retracting",
+          "description": "Elevator in first; the pivot holds where it is (also while the reef is within reach of the swing)."
+        },
+        "SWINGING": {
+          "name": "Swinging",
+          "description": "Pivot to the goal angle with the elevator in."
+        },
+        "EXTENDING": {
+          "name": "Extending",
+          "description": "Elevator and wrist to the goal."
+        },
+        "HOLDING": {
+          "name": "At goal",
+          "description": "Everything at the goal."
+        }
       },
       "transitions": [
         "* -> IDLE: !enabled  # Disabled",
-        "* -> RETRACTING: !pivotNear && !extensionSafe  # Elevator in before the pivot swings",
+        "* -> RETRACTING: !pivotNear && (!extensionSafe || !reefClear)  # Elevator in, and the reef out of reach, before the pivot swings",
         "* -> SWINGING: !pivotNear  # Pivot to the goal",
         "* -> EXTENDING: !atGoal  # Elevator and wrist to the goal",
         "* -> HOLDING: always  # At the goal"
@@ -133,20 +244,68 @@
         },
         "internal": {
           "enabled": "Robot enabled",
-          "wantCoral": { "name": "Goal is a coral intake", "derivedFrom": ["Superstructure::stationPressed", "Superstructure::groundPressed"] },
-          "wantAlgae": { "name": "Goal is an algae intake", "derivedFrom": ["Superstructure::algaeLowPressed", "Superstructure::algaeHighPressed", "Superstructure::algaeGroundPressed"] },
-          "coralScorePose": { "name": "Goal is a reef level (L1-L4)", "derivedFrom": ["Superstructure::l1Pressed", "Superstructure::l4Pressed"] },
-          "algaeScorePose": { "name": "Goal is the processor or the barge", "derivedFrom": ["Superstructure::processorPressed", "Superstructure::bargePressed"] },
-          "armAtGoal": { "name": "Arm at its goal", "derivedFrom": ["ArmSequence::atGoal"] }
+          "wantCoral": {
+            "name": "Goal is a coral intake",
+            "derivedFrom": [
+              "Superstructure::stationPressed",
+              "Superstructure::groundPressed"
+            ]
+          },
+          "wantAlgae": {
+            "name": "Goal is an algae intake",
+            "derivedFrom": [
+              "Superstructure::algaeLowPressed",
+              "Superstructure::algaeHighPressed",
+              "Superstructure::algaeGroundPressed"
+            ]
+          },
+          "coralScorePose": {
+            "name": "Goal is a reef level (L1-L4)",
+            "derivedFrom": [
+              "Superstructure::l1Pressed",
+              "Superstructure::l4Pressed"
+            ]
+          },
+          "algaeScorePose": {
+            "name": "Goal is the processor or the barge",
+            "derivedFrom": [
+              "Superstructure::processorPressed",
+              "Superstructure::bargePressed"
+            ]
+          },
+          "armAtGoal": {
+            "name": "Arm at its goal",
+            "derivedFrom": [
+              "ArmSequence::atGoal"
+            ]
+          }
         }
       },
       "states": {
-        "IDLE": { "name": "Idle", "description": "Hold voltage on any piece it has; otherwise off." },
-        "INTAKING_CORAL": { "name": "Intaking coral", "description": "Coral rollers pulling in until the coral seats." },
-        "INTAKING_ALGAE": { "name": "Intaking algae", "description": "Algae roller pulling in until the ball seats." },
-        "SCORING_CORAL": { "name": "Scoring coral", "description": "Coral rollers pushing the coral onto the branch (slower for L1)." },
-        "SCORING_ALGAE": { "name": "Scoring algae", "description": "Algae roller out: gently into the processor, full speed over the barge net." },
-        "EJECTING": { "name": "Ejecting", "description": "Every roller out." }
+        "IDLE": {
+          "name": "Idle",
+          "description": "Hold voltage on any piece it has; otherwise off."
+        },
+        "INTAKING_CORAL": {
+          "name": "Intaking coral",
+          "description": "Coral rollers pulling in until the coral seats."
+        },
+        "INTAKING_ALGAE": {
+          "name": "Intaking algae",
+          "description": "Algae roller pulling in until the ball seats."
+        },
+        "SCORING_CORAL": {
+          "name": "Scoring coral",
+          "description": "Coral rollers pushing the coral onto the branch (slower for L1)."
+        },
+        "SCORING_ALGAE": {
+          "name": "Scoring algae",
+          "description": "Algae roller out: gently into the processor, full speed over the barge net."
+        },
+        "EJECTING": {
+          "name": "Ejecting",
+          "description": "Every roller out."
+        }
       },
       "transitions": [
         "* -> IDLE: !enabled  # Disabled",

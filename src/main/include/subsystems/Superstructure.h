@@ -85,6 +85,8 @@ class Superstructure {
   }
   /** Score L2-L4 over the back (the robot's back to the reef) or the front. */
   void SetBackSide(bool back) { m_backSide = back; }
+  /** Whether the pivot can swing without the arm reaching the reef (from the robot's pose). */
+  void SetReefClear(bool clear) { m_reefClear = clear; }
   bool BackSide() const { return m_backSide; }
 
   bool HasCoral() const;
@@ -139,6 +141,7 @@ class Superstructure {
   int m_scored = 0;
   bool m_pivotNear = false;
   bool m_everEnabled = false;
+  bool m_reefClear = true;
   bool m_backSide = false;
   double m_retractHoldPivot = 0;  // rotations: where the pivot waits while the elevator comes in
 

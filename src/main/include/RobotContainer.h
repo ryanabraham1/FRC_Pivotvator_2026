@@ -115,6 +115,8 @@ class RobotContainer {
   std::optional<frc::Pose2d> m_autoStartPose;
   bool m_autoAtStart = false;
   std::optional<frc::Pose2d> m_alignTarget;
+  /** The align target is backed into (station, reef back side): its outside is ahead of it. */
+  bool m_alignBackIn = false;
   Superstructure::Goal m_sideChosenFor = Superstructure::Goal::STOW;
   logging::Output<double> m_autoStartDistanceLog{"Auto/StartPoseErrorMeters"};
   logging::Output<double> m_autoStartHeadingLog{"Auto/StartPoseErrorDegrees"};

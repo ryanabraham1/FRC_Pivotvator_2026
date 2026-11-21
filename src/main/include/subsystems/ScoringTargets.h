@@ -38,11 +38,20 @@ frc::Pose2d BargePose(const frc::Pose2d& robot, bool red);
 struct Target {
   frc::Pose2d pose;
   std::string name;
+  /** The robot backs in (its back to the reef / station): the approach is ahead of the pose. */
+  bool backIn = false;
 };
 /** The target for {@code goal}, nearest to {@code robot}; empty when the goal has none. */
 std::optional<Target> For(Superstructure::Goal goal, bool hasCoral, const frc::Pose2d& robot,
                           bool red, bool back = false);
 /** True when the robot's back points more toward this alliance's reef than its front. */
 bool ReefIsBehind(const frc::Pose2d& robot, bool red);
+/** Gap between the robot's bumpers and the nearest reef face (m; the hexagon, not its centre). */
+double ReefBumperGap(const frc::Pose2d& robot, bool red);
+/**
+ * The pivot can swing without the arm reaching the reef (or a reef algae): the bumpers at least
+ * this far from the reef, or the reef behind the robot (front-side swings only reach forward).
+ */
+inline constexpr double kReefSwingGapM = 0.43;
 
 }  // namespace scoring_targets

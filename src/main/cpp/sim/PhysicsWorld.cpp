@@ -200,7 +200,7 @@ PhysicsWorld::PhysicsWorld()
       m_fixedAlgae.push_back({a.x, a.y, a.z, true});
     }
     for (const auto& c : reefscape::StagedCoral()) {
-      m_groundCoral.push_back({c.x, c.y, 0.0});
+      m_groundCoral.push_back({c.x, c.y, 0.0, true});
     }
     // The match preload.
     PreloadCoral();
@@ -662,7 +662,8 @@ void PhysicsWorld::StepCoral(double dt) {
       const Vec3 d = CoralDirectionWorld();
       if (seat[2] < 0.15 && std::abs(d[2]) < 0.3) {
         for (auto it = m_groundCoral.begin(); it != m_groundCoral.end(); ++it) {
-          if (std::hypot(seat[0] - it->x, seat[1] - it->y) <= sc::coral::kGroundCaptureM) {
+          if (!it->standing &&
+              std::hypot(seat[0] - it->x, seat[1] - it->y) <= sc::coral::kGroundCaptureM) {
             m_groundCoral.erase(it);
             m_coral = {Held::kEntering, 0.08};
             m_metrics.intaked++;
@@ -999,8 +1000,15 @@ void PhysicsWorld::Publish() {
   // Coral: on the carpet, on the branches, and in the end effector.
   std::vector<frc::Pose3d> coral = m_scoredCoral;
   for (const auto& g : m_groundCoral) {
-    coral.push_back(frc::Pose3d{units::meter_t{g.x}, units::meter_t{g.y}, 0.057_m,
-                                frc::Rotation3d{0_rad, 0_rad, units::radian_t{g.yaw}}});
+    // Lying on the carpet (its 4.5 in OD resting on it), or standing on end (centre half a coral
+    // up, axis vertical) with a staged algae balanced on top.
+    coral.push_back(
+        g.standing
+            ? frc::Pose3d{units::meter_t{g.x}, units::meter_t{g.y},
+                          units::meter_t{arm::kCoralLengthM / 2},
+                          frc::Rotation3d{0_rad, units::radian_t{-kPi / 2}, units::radian_t{g.yaw}}}
+            : frc::Pose3d{units::meter_t{g.x}, units::meter_t{g.y}, 0.057_m,
+                          frc::Rotation3d{0_rad, 0_rad, units::radian_t{g.yaw}}});
   }
   auto coralPose = [](const Vec3& c, const Vec3& d) {
     return frc::Pose3d{

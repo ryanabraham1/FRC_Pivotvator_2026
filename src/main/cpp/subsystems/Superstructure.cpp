@@ -187,6 +187,7 @@ void Superstructure::UpdateArmMachine(bool enabled) {
   in.enabled = enabled;
   in.pivotNear = m_pivotNear;
   in.extensionSafe = m_elevator.Position() <= sp::kSafeExtensionM;
+  in.reefClear = m_reefClear;
   in.atGoal = atGoal;
   m_armMachine.Settle();
   if (m_armMachine.Is(ArmPhase::RETRACTING) && before != ArmPhase::RETRACTING) {

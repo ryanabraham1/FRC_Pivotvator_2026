@@ -51,6 +51,16 @@ bool ReefIsBehind(const frc::Pose2d& robot, bool red) {
   return toReef.X().value() < 0;
 }
 
+double ReefBumperGap(const frc::Pose2d& robot, bool red) {
+  const frc::Translation2d d = robot.Translation() - fc::reef::Center(red);
+  double out = -std::numeric_limits<double>::infinity();
+  for (int face = 0; face < fc::reef::kFaces; face++) {
+    const double n = fc::reef::FaceNormal(face, red);
+    out = std::max(out, d.X().value() * std::cos(n) + d.Y().value() * std::sin(n));
+  }
+  return out - fc::reef::kFaceApothem - kBumperHalfM;
+}
+
 frc::Pose2d FacePose(int face, double standoff, bool red) {
   const double psi = fc::reef::FaceNormal(face, false);
   const double d = fc::reef::kFaceApothem + kBumperHalfM + kContactGapM + standoff;
@@ -103,8 +113,10 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
         const double d = Distance(p, robot);
         if (d < bestDistance) {
           bestDistance = d;
-          best = {p, std::string{fc::reef::kFaceNames[face]} + (left ? " left " : " right ") +
-                         std::string{level.name}};
+          best = {p,
+                  std::string{fc::reef::kFaceNames[face]} + (left ? " left " : " right ") +
+                      std::string{level.name},
+                  back};
         }
       }
     }
@@ -141,8 +153,8 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
     case Goal::INTAKE_STATION: {
       const frc::Pose2d left = StationPose(true, sp::kStation.standoffM, red);
       const frc::Pose2d right = StationPose(false, sp::kStation.standoffM, red);
-      return Distance(left, robot) < Distance(right, robot) ? Target{left, "Left station"}
-                                                            : Target{right, "Right station"};
+      return Distance(left, robot) < Distance(right, robot) ? Target{left, "Left station", true}
+                                                            : Target{right, "Right station", true};
     }
     case Goal::PREP_PROCESSOR:
       return Target{ProcessorPose(sp::kProcessor.standoffM, red), "Processor"};
