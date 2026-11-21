@@ -16,7 +16,9 @@
 #include <cstdlib>
 
 #include <gtest/gtest.h>
+#include <networktables/NetworkTableInstance.h>
 
+#include "FieldConstants.h"
 #include "RobotHarness.h"
 #include "commands/MayhemAutos.h"
 
@@ -39,7 +41,7 @@ constexpr Expected kExpected[] = {
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
     {"Staged 2 Coral L4", 17, 2, 0},
-    {"ABBA 3 Coral", 23, 2, 0, true},
+    {"ABBA 4 Coral", 29, 2, 0, true},
 };
 
 struct Param {
@@ -57,16 +59,95 @@ std::vector<Param> AllAutos() {
 }
 }  // namespace
 
+namespace {
+/** Run i of the robustness tests: start pose, mass and carpet friction a little off (0: nominal). */
+sim::Perturbation Perturbed(int i) {
+  sim::Perturbation p;
+  if (i > 0) {
+    const double s = (i % 2 ? 1 : -1);
+    p.startX = 0.04 * s * ((i / 2) % 2 ? 1 : 0.5);
+    p.startY = 0.03 * ((i % 3) - 1);
+    p.startYaw = 0.03 * ((i % 3) - 1) * s;
+    p.massScale = 1 + 0.05 * (((i + 1) % 3) - 1);
+    p.muScale = 1 + 0.10 * (((i + 2) % 3) - 1);
+  }
+  return p;
+}
+}  // namespace
+
+namespace {
+/**
+ * AUTO_TRACE=1: prints a line whenever the auto's step, the arm's goal or phase, or the rollers
+ * change (and every loop between TRACE_FROM and TRACE_TO seconds): time, robot pose and speed, the
+ * nearest loose coral in the robot's frame (ahead, left, height, how upright), the arm's joints.
+ */
+void Trace(RobotHarness& h, double t, std::string& last) {
+  if (!std::getenv("AUTO_TRACE")) {
+    return;
+  }
+  auto& ss = h.C().GetSuperstructure();
+  const std::string now = nt::NetworkTableInstance::GetDefault()
+                              .GetEntry("/Mayhem/States/Autonomous/state")
+                              .GetString("") +
+                          " | " + std::string{ss.GoalName()} + " " +
+                          std::string{ss.ArmPhaseName()} + " " + std::string{ss.RollersName()} +
+                          (ss.HasCoral() ? " coral" : "");
+  const char* from = std::getenv("TRACE_FROM");
+  const char* to = std::getenv("TRACE_TO");
+  if (now == last && !(from && to && t >= std::atof(from) && t <= std::atof(to))) {
+    return;
+  }
+  last = now;
+  const auto p = sim::PhysicsWorld::Get().TruePose();
+  const auto v = h.C().GetDrivetrain().GetFieldRelativeSpeeds();
+  const auto a = ss.Measured();
+  double ahead = 0, left = 0, height = 0, upright = 0, best = 1e9;
+  for (const auto& c : sim::PhysicsWorld::Get().CoralPieces().Pieces()) {
+    if (c.state == mayhem::sim::CylinderState::Held ||
+        c.state == mayhem::sim::CylinderState::Removed) {
+      continue;
+    }
+    const double dx = c.position[0] - p.X().value(), dy = c.position[1] - p.Y().value();
+    if (std::hypot(dx, dy) < best) {
+      best = std::hypot(dx, dy);
+      const double yaw = p.Rotation().Radians().value();
+      ahead = dx * std::cos(yaw) + dy * std::sin(yaw);
+      left = -dx * std::sin(yaw) + dy * std::cos(yaw);
+      height = c.position[2];
+      upright = c.Axis()[2];
+    }
+  }
+  std::printf("%6.2f  (%.2f, %.2f, %4.0f) v=%.2f  coral %.2f %+.2f z%.2f up%+.1f  arm %5.1f %.2f "
+              "%6.1f  %s\n",
+              t, p.X().value(), p.Y().value(), p.Rotation().Degrees().value(),
+              std::hypot(v.vx.value(), v.vy.value()), ahead, left, height, upright,
+              a.pivot * 57.2958, a.extension, a.wrist * 57.2958, now.c_str());
+}
+}  // namespace
+
 class AutoTest : public ::testing::TestWithParam<Param> {};
 
 TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   const auto& [e, red] = GetParam();
+  if (const char* i = std::getenv("AUTO_PERTURB")) {  // tracing one of the perturbed runs
+    sim::PhysicsWorld::SetNextPerturbation(Perturbed(std::atoi(i)));
+  }
   RobotHarness h{red, true};
+  if (const char* gone = std::getenv("AUTO_REMOVE_STAGED")) {  // tracing a missing staged coral
+    const auto spot = suite_autos::Resolve(
+        {field_constants::staged::kX, field_constants::staged::kY[std::atoi(gone)], 0}, red);
+    sim::PhysicsWorld::Get().RemoveStagedCoral(spot.x, spot.y);
+  }
   h.C().GetAutoChooser().Select(e.name);
   h.Step(5);
   ASSERT_EQ(h.C().GetAutoChooser().Selected(), e.name);
   h.Autonomous();
-  h.Step(750);  // 15 s: the REEFSCAPE auto period
+  // 15 s: the REEFSCAPE auto period.
+  std::string last;
+  for (int i = 0; i < 750; i++) {
+    h.Step();
+    Trace(h, (i + 1) * 0.02, last);
+  }
   // Every routine has to finish inside the period (Mayhem's sim proof checks "auto completes").
   EXPECT_TRUE(h.C().IsAutoCompleted()) << e.name << " did not complete within 15 s";
   h.Disable();
@@ -176,13 +257,7 @@ TEST(AutoRobustnessTest, DISABLED_EveryAutoUnderPerturbations) {
       int ok = 0;
       constexpr int kRuns = 6;
       for (int i = 0; i < kRuns; i++) {
-        sim::Perturbation p;
-        const double s = (i % 2 ? 1 : -1);
-        p.startX = 0.04 * s * ((i / 2) % 2 ? 1 : 0.5);
-        p.startY = 0.03 * ((i % 3) - 1);
-        p.startYaw = 0.03 * ((i % 3) - 1) * s;
-        p.massScale = 1 + 0.05 * (((i + 1) % 3) - 1);
-        p.muScale = 1 + 0.10 * (((i + 2) % 3) - 1);
+        sim::Perturbation p = Perturbed(i);
         p.stationDelayScale = 0.8 + 0.1 * i;
         sim::PhysicsWorld::SetNextPerturbation(p);
         RobotHarness h{red, true};
@@ -209,4 +284,78 @@ TEST(AutoRobustnessTest, DISABLED_EveryAutoUnderPerturbations) {
     }
   }
   sim::PhysicsWorld::SetNextPerturbation({});
+}
+
+// The four-coral auto over perturbed runs (start pose, mass, carpet friction) on both alliances:
+// the staged-coral pickup on the move has to work every time, not only from the nominal start.
+// AUTO_EVENTS=1 prints each run (pickup times, score, tilt) and what went wrong in any that fell
+// short.
+TEST(AbbaTest, FourCoralUnderPerturbations) {
+  constexpr int kRuns = 6;
+  int total = 0, allFour = 0;
+  for (bool red : {false, true}) {
+    for (int i = 0; i < kRuns; i++) {
+      sim::PhysicsWorld::SetNextPerturbation(Perturbed(i));
+      RobotHarness h{red, true};
+      h.C().GetAutoChooser().Select("ABBA 4 Coral");
+      h.Step(5);
+      h.Autonomous();
+      double pickup[3] = {-1, -1, -1};
+      for (int k = 0; k < 750; k++) {
+        h.Step();
+        const int n = sim::PhysicsWorld::Get().GetMetrics().intaked;
+        if (n >= 1 && n <= 3 && pickup[n - 1] < 0) {
+          pickup[n - 1] = (k + 1) * 0.02;
+        }
+      }
+      h.Disable();
+      h.Step(1);
+      const auto m = sim::PhysicsWorld::Get().GetMetrics();
+      const int coral = m.coralScored[2] + m.coralScored[3];
+      const std::string run = std::string{red ? "red " : "blue "} + std::to_string(i);
+      total++;
+      allFour += coral >= 4;
+      if (std::getenv("AUTO_EVENTS")) {
+        std::printf("run %s: pickups %.2f %.2f %.2f  coral %d  points %d  tilt %.1f\n", run.c_str(),
+                    pickup[0], pickup[1], pickup[2], coral, m.points, m.maxTiltDeg);
+        for (std::size_t k = 0; coral < 4 && k < m.hits.size() && k < 8; k++) {
+          std::printf("    %s\n", m.hits[k].c_str());
+        }
+      }
+      EXPECT_EQ(m.intaked, 3) << run << ": a staged coral was not taken";
+      EXPECT_GE(coral, 3) << run;
+      EXPECT_EQ(m.wallHits + m.reefHits + m.obstacleHits + m.armHits + m.armReefHits, 0) << run;
+      EXPECT_LT(m.maxTiltDeg, 2.0) << run;
+    }
+  }
+  sim::PhysicsWorld::SetNextPerturbation({});
+  // (A run may place its fourth coral just after the 15 s; most have to make it.)
+  EXPECT_GE(allFour, total - 2) << allFour << " of " << total << " runs scored all four in auto";
+}
+
+// A staged coral that is not there (another robot took it, or it fell): the auto notices at
+// once, goes on to the next one and scores what it has, without touching anything.
+TEST(AbbaTest, CarriesOnWhenAStagedCoralIsMissing) {
+  for (bool red : {false, true}) {
+    for (std::size_t gone = 0; gone < field_constants::staged::kY.size(); gone++) {
+      RobotHarness h{red, true};
+      const auto spot = suite_autos::Resolve(
+          {field_constants::staged::kX, field_constants::staged::kY[gone], 0}, red);
+      sim::PhysicsWorld::Get().RemoveStagedCoral(spot.x, spot.y);
+      h.C().GetAutoChooser().Select("ABBA 4 Coral");
+      h.Step(5);
+      h.Autonomous();
+      h.Step(750);
+      h.Disable();
+      h.Step(1);
+      const auto m = sim::PhysicsWorld::Get().GetMetrics();
+      const std::string run =
+          std::string{red ? "red" : "blue"} + ", staged coral " + std::to_string(gone) + " missing";
+      // The preload and at least one of the two that are there.
+      EXPECT_GE(m.coralScored[2] + m.coralScored[3], 2) << run;
+      EXPECT_EQ(m.wallHits + m.reefHits + m.obstacleHits + m.armHits + m.armReefHits, 0) << run;
+      EXPECT_LT(m.maxTiltDeg, 2.0) << run;
+      EXPECT_FALSE(m.tippedOver) << run;
+    }
+  }
 }

@@ -67,6 +67,8 @@ const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back, bool stage
       return sp::kStation;
     case Goal::INTAKE_GROUND:
       return sp::kGroundCoral;
+    case Goal::MARK_PUNCH:
+      return sp::kMarkPunch;
     case Goal::PREP_L1:
       return sp::kL1;
     case Goal::PREP_L2:
@@ -104,6 +106,22 @@ bool Superstructure::IsCoralScorePose() const {
 bool Superstructure::IsAlgaeScorePose() const {
   const Goal g = GetGoal();
   return g == Goal::PREP_PROCESSOR || g == Goal::PREP_BARGE;
+}
+
+bool Superstructure::NearGoal() const {
+  const arm::ArmState goal = CurrentSetpoint().State(), now = Measured();
+  return m_pivotNear && std::abs(now.pivot - goal.pivot) < 4 * arm::kDeg &&
+         std::abs(now.extension - goal.extension) < 0.12 &&
+         std::abs(now.wrist - goal.wrist) < 12 * arm::kDeg;
+}
+
+double Superstructure::PunchReach() {
+  const arm::ArmState a = SetpointFor(Goal::MARK_PUNCH).State();
+  double front = 0;
+  for (const auto& p : arm::kEndEffectorHull) {
+    front = std::max(front, arm::EndEffectorPoint(a, p[0], p[1]).x);
+  }
+  return front + 4.5 / 2 * 0.0254;  // the coral's radius
 }
 
 bool Superstructure::CoralSeen() const { return m_endEffector.CoralSeen(); }
@@ -166,10 +184,16 @@ std::vector<arm::ArmState> Superstructure::RemainingArmPath() const {
   const double swingExtension =
       std::min(now.extension, std::max(m_overlap.swingStartExtension, goal.extension));
   const double swingWrist = SwingWristAngle(now, goal, swingExtension, HasAlgae(), PivotStop(now, goal));
+  // Over the back at the reef the wrist stays as it is until the pivot has swung out from over
+  // the branches (HoldWristOverReef), then turns.
+  const bool hold = HoldWristOverReef(now, goal);
+  const double exitPivot = sp::kBackExitPivotDeg * arm::kDeg;
   for (int i = 0; i <= kSamples; i++) {  // elevator in, the pivot holding
     const double t = static_cast<double>(i) / kSamples;
     path.push_back({now.pivot, lerp(now.extension, swingExtension, t), now.wrist});
-    path.push_back({now.pivot, lerp(now.extension, swingExtension, t), swingWrist});
+    if (!hold) {
+      path.push_back({now.pivot, lerp(now.extension, swingExtension, t), swingWrist});
+    }
   }
   // The swing: the elevator keeps coming in to the swing extension (ApplyArm, SWINGING), which
   // takes it well under a fifth of the swing; count the first fifth at the start extension.
@@ -178,8 +202,19 @@ std::vector<arm::ArmState> Superstructure::RemainingArmPath() const {
   for (int i = 0; i <= 2 * kSamples; i++) {
     const double t = static_cast<double>(i) / (2 * kSamples);
     const double e = t <= 0.2 ? swingExtension : std::min(swingExtension, safeExtension);
-    path.push_back({lerp(now.pivot, goal.pivot, t), std::max(e, std::min(inExtension, e)),
-                    swingWrist});
+    const double pivot = lerp(now.pivot, goal.pivot, t);
+    if (!hold || pivot <= exitPivot) {
+      path.push_back({pivot, std::max(e, std::min(inExtension, e)), swingWrist});
+    }
+    if (hold && pivot >= exitPivot - 3 * arm::kDeg) {
+      path.push_back({pivot, std::max(e, std::min(inExtension, e)), now.wrist});
+    }
+  }
+  if (hold) {  // the turn, at the exit angle
+    for (int i = 0; i <= kSamples; i++) {
+      path.push_back({exitPivot, std::min(swingExtension, safeExtension),
+                      lerp(now.wrist, swingWrist, static_cast<double>(i) / kSamples)});
+    }
   }
   const double outFrom = std::min(swingExtension, safeExtension);
   for (int i = 0; i <= kSamples; i++) {  // out to the goal
@@ -188,6 +223,12 @@ std::vector<arm::ArmState> Superstructure::RemainingArmPath() const {
     path.push_back({goal.pivot, lerp(outFrom, goal.extension, t), goal.wrist});
   }
   return path;
+}
+
+bool Superstructure::HoldWristOverReef(const arm::ArmState& now, const arm::ArmState& goal) const {
+  const double exitPivot = sp::kBackExitPivotDeg * arm::kDeg;
+  return m_reefGap < 1.0 && m_reefFacing.towardReef < -0.8 && now.pivot > exitPivot &&
+         goal.pivot < exitPivot;
 }
 
 void Superstructure::SetReefContext(double gap, const reef_clearance::Facing& facing) {
@@ -200,11 +241,23 @@ void Superstructure::UpdateReef() {
   namespace rc = reef_clearance;
   const double gap = m_reefGap;
   const rc::Facing& facing = m_reefFacing;
+  m_reefTilt = false;
   if (gap > 1.6) {  // nothing of the arm reaches that far
     m_reefClear = true;
     m_reefClearedFor = CurrentSetpoint().name;
     m_reefFree = {-1e9, 1e9};
     return;
+  }
+  // The arm well into where this face's algae sits: the algae is not there any more
+  // (RobotContainer remembers it per face and stops counting it).
+  m_algaeDisplaced = false;
+  if (facing.algaeHeight > 0) {
+    rc::Facing none = facing;
+    none.algaeHeight = -1;
+    rc::Blocked with, without;
+    rc::AddPose(Measured(), facing, with, -kAlgaeDisplacedDepthM);
+    rc::AddPose(Measured(), none, without, -kAlgaeDisplacedDepthM);
+    m_algaeDisplaced = rc::IsBlocked(with, gap) && !rc::IsBlocked(without, gap);
   }
   // A goal that is itself into the face's algae (knocking it off on purpose, or taking it): the
   // algae doesn't count.
@@ -244,6 +297,40 @@ void Superstructure::UpdateReef() {
   if (m_reefClear) {
     m_reefFree = rc::FreeAround(blocked, gap);
     return;
+  }
+  // Over the back with the elevator out (back L4): tilting the pivot forward first takes the end
+  // effector out from over the reef where the robot stands, so it doesn't have to back away
+  // before the elevator comes in. Allowed if that tilt itself touches nothing.
+  if (m_armMachine.Is(ArmPhase::RETRACTING) || !m_pivotNear) {
+    const arm::ArmState at = Measured();
+    const double tilt = sp::kBackExitPivotDeg * arm::kDeg;
+    if (facing.towardReef < -0.8 && at.pivot > tilt && goal.pivot < tilt &&
+        at.extension > m_overlap.swingStartExtension) {
+      rc::Blocked tilting;
+      // (From a little way in: where the arm already is, it is; tilting only takes it away.)
+      for (int i = 1; i <= 10; i++) {
+        rc::AddPose({at.pivot + (tilt - at.pivot) * i / 10.0, at.extension, at.wrist}, f, tilting,
+                    rc::kPoseMarginM);
+      }
+      m_reefTilt = !rc::IsBlocked(tilting, gap);
+      // While it tilts, the elevator comes in as far as stays clear at the pivot's angle now
+      // (less mass up high, so the tilt itself speeds up); all the way once the angle allows.
+      m_reefTiltExtension = at.extension;
+      if (m_reefTilt) {
+        constexpr int kSteps = 16;
+        const double in = std::max(m_overlap.swingStartExtension, 0.0);
+        for (int i = 1; i <= kSteps; i++) {
+          const double e = at.extension + (in - at.extension) * i / kSteps;
+          rc::Blocked b;
+          rc::AddPose({at.pivot, e, at.wrist}, f, b,
+                      at.extension - e < 0.03 ? rc::kPoseMarginM : rc::kMarginM);
+          if (rc::IsBlocked(b, gap)) {
+            break;
+          }
+          m_reefTiltExtension = e;
+        }
+      }
+    }
   }
   // The arm holds where it is (RETRACTING) until the robot moves to a gap the move is clear
   // from: only the pose it holds limits the drive. Already into something: out only.
@@ -298,9 +385,14 @@ void Superstructure::UpdateArmMachine(bool enabled) {
   const arm::ArmState target = goal.State();
   const double pivotError = std::abs(m_pivot.Position() - ToRotations(target.pivot)) * 360.0;
   // Hysteresis: near inside 6 deg, far again only beyond 10 deg.
-  if (pivotError <= m_overlap.extendWithinDeg) {
+  // (The punch pose is low and out front: its elevator goes out from further up the swing.)
+  const double within =
+      GetGoal() == Goal::MARK_PUNCH
+          ? std::max(sp::kPunchExtendWithinDeg, m_overlap.extendWithinDeg)
+          : m_overlap.extendWithinDeg;
+  if (pivotError <= within) {
     m_pivotNear = true;
-  } else if (pivotError > m_overlap.extendWithinDeg + (sp::kPivotFarDeg - sp::kPivotNearDeg)) {
+  } else if (pivotError > within + (sp::kPivotFarDeg - sp::kPivotNearDeg)) {
     m_pivotNear = false;
   }
   const bool atGoal = m_atGoalDebouncer.Calculate(
@@ -375,8 +467,20 @@ void Superstructure::ApplyArm() {
   const double swingWrist =
       SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae(),
                       PivotStop(now, goal));
+  // Leaving the reef over the back: the wrist stays where it was until the pivot is out from over
+  // the branches.
+  const bool holdWrist = HoldWristOverReef(now, goal);
+  if (holdWrist && !m_wristHeld) {
+    m_wristHeldAt = now.wrist;
+  }
+  m_wristHeld = holdWrist;
+  const double travelWrist = holdWrist ? m_wristHeldAt : swingWrist;
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
+      // The pivot holds, or (back L4 at the reef) tilts forward out from over it.
+      if (m_reefTilt) {
+        m_retractHoldPivot = ToRotations(sp::kBackExitPivotDeg * arm::kDeg);
+      }
       m_pivot.SetPosition(m_retractHoldPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       // Still at the reef: the elevator and wrist hold too (coming in, the end effector slides down the
       // elevator through a high algae under L4).
@@ -388,14 +492,16 @@ void Superstructure::ApplyArm() {
           m_reefHoldWrist = now.wrist;
           m_reefHoldValid = true;
         }
-        m_elevator.SetPosition(m_reefHoldExtension, elevatorFf);
+        m_elevator.SetPosition(
+            m_reefTilt ? std::min(m_reefHoldExtension, m_reefTiltExtension) : m_reefHoldExtension,
+            elevatorFf);
       }
-      m_wrist.SetPosition(ToRotations(m_reefClear ? swingWrist : m_reefHoldWrist), wristFf);
+      m_wrist.SetPosition(ToRotations(m_reefClear ? travelWrist : m_reefHoldWrist), wristFf);
       break;
     case ArmPhase::SWINGING:
       m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       m_elevator.SetPosition(safeExtension, elevatorFf);
-      m_wrist.SetPosition(ToRotations(swingWrist), wristFf);
+      m_wrist.SetPosition(ToRotations(travelWrist), wristFf);
       break;
     case ArmPhase::EXTENDING:
     case ArmPhase::HOLDING:

@@ -74,6 +74,17 @@ inline constexpr Setpoint kStation{"STATION", 134.05, 0.031, 57.95, 0.42};
  * the wheel stacks 7 cm off the carpet. */
 inline constexpr Setpoint kGroundCoral{"GROUND_CORAL", 0.3, 0.15, -90.3, 0.0};
 
+/**
+ * Staged coral ("mark") punch, autos: elevator flat and 0.5 m out, end effector nose-down 15 deg.
+ * Driving at a standing staged coral, the end effector's flat front face meets the coral's top
+ * and tips it over away from the robot (2910's MARK_PUNCH). Level, the sloped corner under that
+ * face rides onto the coral's rim and presses it down instead (sim: 7 of 12 pickups, against 12
+ * of 12 nose-down). The ground pose (elevator back in to 0.15 m, end effector down) then comes
+ * down short of the lying coral's near end and the robot drives on, onto it: the 0.35 m the
+ * elevator comes in is the room that takes, so the robot never has to back up.
+ */
+inline constexpr Setpoint kMarkPunch{"MARK_PUNCH", 0.3, 0.50, -15.0, 0.0};
+
 // Algae: the ball's centre on the seat between the two flex-wheel rows (arm::AlgaeCenter), the
 // mouth (arm::AlgaeMouthAngle) pointing at it, so the robot drives the wheels onto the ball and
 // they pull it in. Solved with the CAD end effector's outline clear of the carpet and the ball clear
@@ -120,5 +131,14 @@ inline constexpr double kWristTravelDeg = 0.0;
 /** Clearance the end effector keeps from the carpet and bumpers while the arm moves (m). */
 inline constexpr double kSwingClearanceM = 0.02;
 inline constexpr double kPivotFarDeg = 19.0;
+/** Coming down to the punch pose (low, out front), the elevator goes out once the pivot is within
+ * this (deg): the pose is ready ~0.2 s sooner than with the 15 deg of the high poses. */
+inline constexpr double kPunchExtendWithinDeg = 45.0;
+/**
+ * Leaving the reef from back L4: the pivot tilts forward to here with the elevator still out,
+ * which takes the end effector out from over the branches, and the elevator then comes in
+ * without the robot having to back away first (at 85 deg it is clear from the scoring distance).
+ */
+inline constexpr double kBackExitPivotDeg = 80.0;
 
 }  // namespace arm_setpoints

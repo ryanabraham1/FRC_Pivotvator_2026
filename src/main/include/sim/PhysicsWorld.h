@@ -137,6 +137,8 @@ class PhysicsWorld {
   /** The arm's true joint angles (the plants, not the encoders). */
   arm::ArmState ArmTrue() const;
   bool HoldsCoral() const { return m_coral.state != Held::kNone; }
+  /** Every coral on the field (tests and traces). */
+  const mayhem::sim::CylinderPieces& CoralPieces() const { return *m_coralPieces; }
   /** Coral roller position (roller rotations; positive pulls in through the open end). */
   double CoralRollerRotations() const { return m_coralRoller.Position() / (2 * std::numbers::pi); }
   /**
@@ -156,6 +158,8 @@ class PhysicsWorld {
   void PreloadAlgae();
   /** Places a loose coral / algae on the carpet (tests). */
   void PlaceCoral(double x, double y);
+  /** Takes the staged coral nearest (x, y) off the field with its algae (another robot took it). */
+  void RemoveStagedCoral(double x, double y);
   void PlaceAlgae(double x, double y);
   double BatteryVolts() const { return m_battery.BusVoltage(); }
   const Metrics& GetMetrics() const { return m_metrics; }

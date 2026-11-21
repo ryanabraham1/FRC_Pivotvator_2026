@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 15,
+  "revision": 16,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -46,6 +46,27 @@
     {
       "key": "superstructure.atGoal",
       "name": "Arm at its goal",
+      "type": "boolean",
+      "initial": false,
+      "category": "sensor"
+    },
+    {
+      "key": "superstructure.punchReady",
+      "name": "Punch pose out",
+      "type": "boolean",
+      "initial": false,
+      "category": "sensor"
+    },
+    {
+      "key": "superstructure.coralSeen",
+      "name": "The coral wheels have a coral (seated or coming in)",
+      "type": "boolean",
+      "initial": false,
+      "category": "sensor"
+    },
+    {
+      "key": "superstructure.pickupMissed",
+      "name": "Ground pose down, stopped, nothing coming in",
       "type": "boolean",
       "initial": false,
       "category": "sensor"
@@ -2285,7 +2306,7 @@
     },
     {
       "id": "abba-4-coral",
-      "name": "ABBA 3 Coral",
+      "name": "ABBA 4 Coral",
       "start": {
         "x": 7.2,
         "y": 6.15,
@@ -2305,12 +2326,14 @@
             "rotationTolerance": 0.2,
             "velocityTolerance": 0.5,
             "settleTime": 0,
-            "handoffRadius": 0.5
+            "handoffRadius": 0.5,
+            "stop": false,
+            "markers": []
           },
-          "timeout": 4,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3,
+            "maxVelocity": 3.0,
             "maxAcceleration": 3.5
           }
         },
@@ -2324,16 +2347,16 @@
             "heading": 3.1416,
             "translationTolerance": 0.15,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 3,
+            "velocityTolerance": 3.0,
             "settleTime": 0,
             "handoffRadius": 0.35,
             "stop": false,
             "markers": []
           },
-          "timeout": 4,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3,
+            "maxVelocity": 3.0,
             "maxAcceleration": 3.5
           }
         },
@@ -2347,23 +2370,23 @@
             "heading": 3.1416,
             "translationTolerance": 0.15,
             "rotationTolerance": 0.2,
-            "velocityTolerance": 3,
+            "velocityTolerance": 3.0,
             "settleTime": 0,
             "handoffRadius": 0.35,
             "stop": false,
             "markers": [
               {
                 "kind": "event",
-                "t": 0,
+                "t": 0.0,
                 "key": "superstructure.prepL4Back"
               }
             ]
           },
-          "timeout": 4,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
             "maxVelocity": 2.2,
-            "maxAcceleration": 3
+            "maxAcceleration": 3.0
           }
         },
         {
@@ -2378,17 +2401,20 @@
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0,
+            "handoffRadius": 0.0,
             "stop": true,
             "markers": []
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 1.6,
-            "maxAcceleration": 3,
-            "translationKp": 3.5
-          }
+            "maxVelocity": 3.0,
+            "maxAcceleration": 7,
+            "translationKp": 8
+          },
+          "during": [
+            "drive.brakeToStop"
+          ]
         },
         {
           "id": "abba-1-arm",
@@ -2407,358 +2433,109 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
-          "id": "abba-2-mark-line",
-          "name": "In line with the staged coral, square to it",
+          "id": "abba-2-out",
+          "name": "Toward the middle staged coral, arm to the punch pose",
           "kind": "pose",
           "goal": {
-            "x": 2.2,
-            "y": 4.026,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 3.5,
-            "maxAcceleration": 3,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-2-mark-stowed",
-          "name": "Arm stowed (its end effector out front, the knocker)",
-          "kind": "action",
-          "action": "superstructure.waitArm",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-2-mark-knock",
-          "name": "Push the staged coral over with the stowed end effector",
-          "kind": "pose",
-          "goal": {
-            "x": 1.92,
-            "y": 4.026,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.2,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-2-mark-lower",
-          "name": "Back off it, end effector down to the carpet in front of it",
-          "kind": "pose",
-          "goal": {
-            "x": 2.2,
-            "y": 4.026,
-            "heading": 3.1416,
+            "x": 2.8517,
+            "y": 4.1685,
+            "heading": -3.0545,
             "translationTolerance": 0.05,
-            "rotationTolerance": 0.035,
+            "rotationTolerance": 0.06,
             "velocityTolerance": 0.5,
             "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0,
-                "key": "superstructure.intakeGround"
-              }
-            ]
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 0.8,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-2-mark-down",
-          "name": "End effector down onto it: in, or nothing coming in",
-          "kind": "action",
-          "action": "superstructure.waitIntake",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-2-mark",
-          "name": "Drive onto it: in through the far end",
-          "kind": "pose",
-          "goal": {
-            "x": 1.78,
-            "y": 4.026,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 0.8,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-2-take",
-          "name": "Staged coral 2 in",
-          "kind": "action",
-          "action": "superstructure.intakeGround",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-2-in",
-          "name": "Back in to B (L4 over the back)",
-          "kind": "pose",
-          "goal": {
-            "x": 3.1008,
-            "y": 3.8616,
-            "heading": 3.1416,
-            "translationTolerance": 0.03,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0,
-                "key": "superstructure.prepL4Back"
-              }
-            ]
-          },
-          "timeout": 5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.6,
-            "maxAcceleration": 3,
-            "translationKp": 3.5
-          }
-        },
-        {
-          "id": "abba-2-arm",
-          "name": "Arm at L4 over the back (B)",
-          "kind": "action",
-          "action": "superstructure.prepL4Back",
-          "timeout": 2.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-2-score",
-          "name": "Score B (L4)",
-          "kind": "action",
-          "action": "superstructure.score",
-          "timeout": 2,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-3-mark-line",
-          "name": "In line with the staged coral, square to it",
-          "kind": "pose",
-          "goal": {
-            "x": 2.2,
-            "y": 2.197,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 3.5,
-            "maxAcceleration": 3,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-3-mark-stowed",
-          "name": "Arm stowed (its end effector out front, the knocker)",
-          "kind": "action",
-          "action": "superstructure.waitArm",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-3-mark-knock",
-          "name": "Push the staged coral over with the stowed end effector",
-          "kind": "pose",
-          "goal": {
-            "x": 1.92,
-            "y": 2.197,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.2,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-3-mark-lower",
-          "name": "Back off it, end effector down to the carpet in front of it",
-          "kind": "pose",
-          "goal": {
-            "x": 2.2,
-            "y": 2.197,
-            "heading": 3.1416,
-            "translationTolerance": 0.05,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.5,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": [
-              {
-                "kind": "event",
-                "t": 0,
-                "key": "superstructure.intakeGround"
-              }
-            ]
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 0.8,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-3-mark-down",
-          "name": "End effector down onto it: in, or nothing coming in",
-          "kind": "action",
-          "action": "superstructure.waitIntake",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-3-mark",
-          "name": "Drive onto it: in through the far end",
-          "kind": "pose",
-          "goal": {
-            "x": 1.78,
-            "y": 2.197,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 0.8,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "abba-3-take",
-          "name": "Staged coral 3 in",
-          "kind": "action",
-          "action": "superstructure.intakeGround",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "abba-3-arc",
-          "name": "Up from staged coral 3",
-          "kind": "pose",
-          "goal": {
-            "x": 2.45,
-            "y": 3.25,
-            "heading": 3.1416,
-            "translationTolerance": 0.15,
-            "rotationTolerance": 0.2,
-            "velocityTolerance": 3,
-            "settleTime": 0,
-            "handoffRadius": 0.35,
+            "handoffRadius": 0.12,
             "stop": false,
             "markers": [
               {
                 "kind": "event",
-                "t": 0,
-                "key": "superstructure.prepL3Back"
+                "t": 0.0,
+                "key": "superstructure.punch"
+              },
+              {
+                "kind": "rotation",
+                "t": 0.5,
+                "heading": -3.0545
               }
             ]
           },
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 2.2,
-            "maxAcceleration": 3
-          }
+            "maxVelocity": 3.5,
+            "maxAcceleration": 4.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
+          },
+          "during": [
+            "superstructure.markPickup"
+          ]
         },
         {
-          "id": "abba-3-in",
+          "id": "abba-2-punch",
+          "name": "Through the middle staged coral: knock it over, end effector down, onto it",
+          "kind": "pose",
+          "goal": {
+            "x": 1.269,
+            "y": 4.0303,
+            "heading": -3.0545,
+            "translationTolerance": 0.04,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.3,
+            "settleTime": 0,
+            "handoffRadius": 3.0,
+            "stop": false,
+            "markers": []
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.4,
+            "maxAcceleration": 3.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
+          },
+          "during": [
+            "superstructure.markPickup"
+          ]
+        },
+        {
+          "id": "abba-2-in",
           "name": "Back in to B (L3 over the back)",
           "kind": "pose",
           "goal": {
             "x": 3.2008,
             "y": 3.8616,
             "heading": 3.1416,
-            "translationTolerance": 0.03,
+            "translationTolerance": 0.015,
             "rotationTolerance": 0.035,
             "velocityTolerance": 0.12,
             "settleTime": 0.06,
-            "handoffRadius": 0,
+            "handoffRadius": 0.0,
             "stop": true,
-            "markers": []
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.prepL3Back"
+              }
+            ]
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 1.6,
-            "maxAcceleration": 3,
-            "translationKp": 3.5
-          }
+            "maxVelocity": 3.0,
+            "maxAcceleration": 7.0,
+            "translationKp": 8
+          },
+          "during": [
+            "drive.brakeToStop"
+          ]
         },
         {
-          "id": "abba-3-arm",
+          "id": "abba-2-arm",
           "name": "Arm at L3 over the back (B)",
           "kind": "action",
           "action": "superstructure.prepL3Back",
@@ -2766,8 +2543,304 @@
           "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
-          "id": "abba-3-score",
+          "id": "abba-2-score",
           "name": "Score B (L3)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "abba-3-reset",
+          "name": "(The staged coral before wasn't there.) Lined up on the left one",
+          "kind": "pose",
+          "goal": {
+            "x": 2.594,
+            "y": 4.4721,
+            "heading": 2.3532,
+            "translationTolerance": 0.08,
+            "rotationTolerance": 0.08,
+            "velocityTolerance": 0.4,
+            "settleTime": 0,
+            "handoffRadius": 0.0,
+            "stop": true,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.punch"
+              }
+            ]
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 2.5,
+            "maxAcceleration": 3.5,
+            "translationKp": 3
+          }
+        },
+        {
+          "id": "abba-3-out",
+          "name": "Toward the left staged coral, arm to the punch pose",
+          "kind": "pose",
+          "goal": {
+            "x": 2.594,
+            "y": 4.4721,
+            "heading": 2.3532,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.12,
+            "stop": false,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.punch"
+              },
+              {
+                "kind": "rotation",
+                "t": 0.5,
+                "heading": 2.3532
+              }
+            ]
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 3.5,
+            "maxAcceleration": 4.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
+          },
+          "during": [
+            "superstructure.markPickup"
+          ]
+        },
+        {
+          "id": "abba-3-punch",
+          "name": "Through the left staged coral: knock it over, end effector down, onto it",
+          "kind": "pose",
+          "goal": {
+            "x": 1.2545,
+            "y": 5.8195,
+            "heading": 2.3532,
+            "translationTolerance": 0.04,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.3,
+            "settleTime": 0,
+            "handoffRadius": 3.0,
+            "stop": false,
+            "markers": []
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.4,
+            "maxAcceleration": 3.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
+          },
+          "during": [
+            "superstructure.markPickup"
+          ]
+        },
+        {
+          "id": "abba-3-in",
+          "name": "Back in to A (L3 over the back)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.2008,
+            "y": 4.1902,
+            "heading": 3.1416,
+            "translationTolerance": 0.015,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.prepL3Back"
+              }
+            ]
+          },
+          "timeout": 5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 3.0,
+            "maxAcceleration": 7.0,
+            "translationKp": 8
+          },
+          "during": [
+            "drive.brakeToStop"
+          ]
+        },
+        {
+          "id": "abba-3-arm",
+          "name": "Arm at L3 over the back (A)",
+          "kind": "action",
+          "action": "superstructure.prepL3Back",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "abba-3-score",
+          "name": "Score A (L3)",
+          "kind": "action",
+          "action": "superstructure.score",
+          "timeout": 2,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "abba-4-reset",
+          "name": "(The staged coral before wasn't there.) Lined up on the right one",
+          "kind": "pose",
+          "goal": {
+            "x": 2.594,
+            "y": 3.5799,
+            "heading": -2.3533,
+            "translationTolerance": 0.08,
+            "rotationTolerance": 0.08,
+            "velocityTolerance": 0.4,
+            "settleTime": 0,
+            "handoffRadius": 0.0,
+            "stop": true,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.punch"
+              }
+            ]
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 2.5,
+            "maxAcceleration": 3.5,
+            "translationKp": 3
+          }
+        },
+        {
+          "id": "abba-4-out",
+          "name": "Toward the right staged coral, arm to the punch pose",
+          "kind": "pose",
+          "goal": {
+            "x": 2.594,
+            "y": 3.5799,
+            "heading": -2.3533,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.5,
+            "settleTime": 0,
+            "handoffRadius": 0.12,
+            "stop": false,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.punch"
+              },
+              {
+                "kind": "rotation",
+                "t": 0.5,
+                "heading": -2.3533
+              }
+            ]
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 3.5,
+            "maxAcceleration": 4.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
+          },
+          "during": [
+            "superstructure.markPickup"
+          ]
+        },
+        {
+          "id": "abba-4-punch",
+          "name": "Through the right staged coral: knock it over, end effector down, onto it",
+          "kind": "pose",
+          "goal": {
+            "x": 1.2545,
+            "y": 2.2325,
+            "heading": -2.3533,
+            "translationTolerance": 0.04,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.3,
+            "settleTime": 0,
+            "handoffRadius": 3.0,
+            "stop": false,
+            "markers": []
+          },
+          "timeout": 4,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 1.4,
+            "maxAcceleration": 3.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
+          },
+          "during": [
+            "superstructure.markPickup"
+          ]
+        },
+        {
+          "id": "abba-4-in",
+          "name": "Back in to B (L4 over the back)",
+          "kind": "pose",
+          "goal": {
+            "x": 3.1008,
+            "y": 3.8616,
+            "heading": 3.1416,
+            "translationTolerance": 0.015,
+            "rotationTolerance": 0.035,
+            "velocityTolerance": 0.12,
+            "settleTime": 0.06,
+            "handoffRadius": 0.0,
+            "stop": true,
+            "markers": [
+              {
+                "kind": "event",
+                "t": 0.0,
+                "key": "superstructure.prepL4Back"
+              }
+            ]
+          },
+          "timeout": 5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxVelocity": 3.0,
+            "maxAcceleration": 7.0,
+            "translationKp": 8
+          },
+          "during": [
+            "drive.brakeToStop"
+          ]
+        },
+        {
+          "id": "abba-4-arm",
+          "name": "Arm at L4 over the back (B)",
+          "kind": "action",
+          "action": "superstructure.prepL4Back",
+          "timeout": 2.5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+        },
+        {
+          "id": "abba-4-score",
+          "name": "Score B (L4)",
           "kind": "action",
           "action": "superstructure.score",
           "timeout": 2,
@@ -2824,81 +2897,37 @@
         {
           "id": "t5",
           "from": "abba-1-score",
-          "to": "abba-2-mark-line",
+          "to": "abba-2-out",
           "condition": {
             "kind": "always"
           }
         },
         {
           "id": "t6",
-          "from": "abba-2-mark-line",
-          "to": "abba-2-mark-stowed",
+          "from": "abba-2-out",
+          "to": "abba-2-punch",
           "condition": {
-            "kind": "always"
-          }
+            "kind": "signal",
+            "key": "superstructure.punchReady",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Punch pose out"
         },
         {
           "id": "t7",
-          "from": "abba-2-mark-stowed",
-          "to": "abba-2-mark-knock",
+          "from": "abba-2-punch",
+          "to": "abba-2-in",
           "condition": {
-            "kind": "always"
-          }
+            "kind": "signal",
+            "key": "superstructure.coralSeen",
+            "op": "eq",
+            "value": true
+          },
+          "name": "The wheels have it"
         },
         {
           "id": "t8",
-          "from": "abba-2-mark-knock",
-          "to": "abba-2-mark-lower",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t9",
-          "from": "abba-2-mark-lower",
-          "to": "abba-2-mark-down",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t10s",
-          "from": "abba-2-mark-down",
-          "to": "abba-2-in",
-          "name": "Has it",
-          "condition": {
-            "kind": "signal",
-            "key": "superstructure.hasCoral",
-            "op": "eq",
-            "value": true
-          }
-        },
-        {
-          "id": "t10",
-          "from": "abba-2-mark-down",
-          "to": "abba-2-mark",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t11",
-          "from": "abba-2-mark",
-          "to": "abba-2-take",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t12",
-          "from": "abba-2-take",
-          "to": "abba-2-in",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t13",
           "from": "abba-2-in",
           "to": "abba-2-arm",
           "condition": {
@@ -2906,7 +2935,7 @@
           }
         },
         {
-          "id": "t14",
+          "id": "t9",
           "from": "abba-2-arm",
           "to": "abba-2-score",
           "condition": {
@@ -2914,91 +2943,39 @@
           }
         },
         {
-          "id": "t15",
+          "id": "t10",
           "from": "abba-2-score",
-          "to": "abba-3-mark-line",
+          "to": "abba-3-out",
           "condition": {
             "kind": "always"
           }
         },
         {
-          "id": "t16",
-          "from": "abba-3-mark-line",
-          "to": "abba-3-mark-stowed",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t17",
-          "from": "abba-3-mark-stowed",
-          "to": "abba-3-mark-knock",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t18",
-          "from": "abba-3-mark-knock",
-          "to": "abba-3-mark-lower",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t19",
-          "from": "abba-3-mark-lower",
-          "to": "abba-3-mark-down",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t20s",
-          "from": "abba-3-mark-down",
-          "to": "abba-3-arc",
-          "name": "Has it",
+          "id": "t11",
+          "from": "abba-3-out",
+          "to": "abba-3-punch",
           "condition": {
             "kind": "signal",
-            "key": "superstructure.hasCoral",
+            "key": "superstructure.punchReady",
             "op": "eq",
             "value": true
-          }
+          },
+          "name": "Punch pose out"
         },
         {
-          "id": "t20",
-          "from": "abba-3-mark-down",
-          "to": "abba-3-mark",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t21",
-          "from": "abba-3-mark",
-          "to": "abba-3-take",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t22",
-          "from": "abba-3-take",
-          "to": "abba-3-arc",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t23",
-          "from": "abba-3-arc",
+          "id": "t12",
+          "from": "abba-3-punch",
           "to": "abba-3-in",
           "condition": {
-            "kind": "always"
-          }
+            "kind": "signal",
+            "key": "superstructure.coralSeen",
+            "op": "eq",
+            "value": true
+          },
+          "name": "The wheels have it"
         },
         {
-          "id": "t24",
+          "id": "t13",
           "from": "abba-3-in",
           "to": "abba-3-arm",
           "condition": {
@@ -3006,7 +2983,7 @@
           }
         },
         {
-          "id": "t25",
+          "id": "t14",
           "from": "abba-3-arm",
           "to": "abba-3-score",
           "condition": {
@@ -3014,9 +2991,109 @@
           }
         },
         {
-          "id": "t26",
+          "id": "t15",
           "from": "abba-3-score",
+          "to": "abba-4-out",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t16",
+          "from": "abba-4-out",
+          "to": "abba-4-punch",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.punchReady",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Punch pose out"
+        },
+        {
+          "id": "t17",
+          "from": "abba-4-punch",
+          "to": "abba-4-in",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.coralSeen",
+            "op": "eq",
+            "value": true
+          },
+          "name": "The wheels have it"
+        },
+        {
+          "id": "t18",
+          "from": "abba-4-in",
+          "to": "abba-4-arm",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t19",
+          "from": "abba-4-arm",
+          "to": "abba-4-score",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t20",
+          "from": "abba-4-score",
           "to": "abba-done",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t21",
+          "from": "abba-2-punch",
+          "to": "abba-3-reset",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.pickupMissed",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Not there: next one"
+        },
+        {
+          "id": "t22",
+          "from": "abba-3-punch",
+          "to": "abba-4-reset",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.pickupMissed",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Not there: next one"
+        },
+        {
+          "id": "t23",
+          "from": "abba-4-punch",
+          "to": "abba-done",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.pickupMissed",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Not there: next one"
+        },
+        {
+          "id": "t24",
+          "from": "abba-3-reset",
+          "to": "abba-3-out",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "t25",
+          "from": "abba-4-reset",
+          "to": "abba-4-out",
           "condition": {
             "kind": "always"
           }
@@ -3057,6 +3134,12 @@
             "id": "INTAKE_GROUND",
             "name": "Ground coral",
             "description": "Rollers pointing down at the carpet (hold left bumper). Also takes a staged coral: the end effector pushes it over forward, then takes it in lying.",
+            "source": "src/main/cpp/subsystems/Superstructure.cpp"
+          },
+          {
+            "id": "MARK_PUNCH",
+            "name": "Mark punch",
+            "description": "Autos only: elevator flat and reaching out, end effector level, so driving at a staged coral knocks it over away from the robot. The ground pose then takes it lying.",
             "source": "src/main/cpp/subsystems/Superstructure.cpp"
           },
           {
@@ -3243,7 +3326,7 @@
           },
           {
             "key": "autoRequest",
-            "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
+            "name": "Auto asks for a goal (STATION, GROUND, PUNCH, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
             "type": "string",
             "initial": "",
             "category": "auto",
@@ -3429,6 +3512,35 @@
               ]
             },
             "name": "Ground intake"
+          },
+          {
+            "id": "any-to-MARK_PUNCH",
+            "from": "*",
+            "to": "MARK_PUNCH",
+            "condition": {
+              "kind": "all",
+              "conditions": [
+                {
+                  "kind": "signal",
+                  "key": "autoRequest",
+                  "op": "eq",
+                  "value": "PUNCH"
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasCoral",
+                  "op": "eq",
+                  "value": false
+                },
+                {
+                  "kind": "signal",
+                  "key": "hasAlgae",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            },
+            "name": "Punch a staged coral over (auto)"
           },
           {
             "id": "INTAKE_STATION-to-STOW",
@@ -3834,6 +3946,7 @@
               "STOW_ALGAE",
               "INTAKE_STATION",
               "INTAKE_GROUND",
+              "MARK_PUNCH",
               "INTAKE_ALGAE_LOW",
               "INTAKE_ALGAE_HIGH",
               "INTAKE_ALGAE_GROUND"

@@ -432,7 +432,7 @@ void RobotContainer::Periodic() {
   UpdateScoringSide();
   UpdateAlignTarget();
   m_drivetrain.SetTipState({m_superstructure.Mass(), m_superstructure.PivotSwinging(),
-                            m_superstructure.PivotAccelRad()});
+                            m_superstructure.PivotAccelRad(), m_superstructure.GoalMass()});
   {
     // The reef against the arm's move, from its real pipes (ReefClearance.h): the arm starts a
     // move only from a clear distance, and the drive keeps the robot in the clear stretch while
@@ -447,7 +447,17 @@ void RobotContainer::Periodic() {
     // Into the reef is against the face's outward normal.
     facing.towardReef = -std::cos(pose.Rotation().Radians().value() - n);
     facing.algaeHeight = reef::kHighAlgae[face] ? reef::kHighAlgaeHeight : reef::kLowAlgaeHeight;
+    // An algae the arm has been through is gone (until the robot is disabled: a new match).
+    if (frc::DriverStation::IsDisabled()) {
+      m_reefAlgaeGone.fill(false);
+    }
+    if (m_reefAlgaeGone[static_cast<std::size_t>(face)]) {
+      facing.algaeHeight = -1;
+    }
     m_superstructure.SetReefContext(gap, facing);
+    if (gap < 1.0 && m_superstructure.ReefAlgaeDisplaced()) {
+      m_reefAlgaeGone[static_cast<std::size_t>(face)] = true;
+    }
     const auto free = m_superstructure.ReefFreeGap();
     // Near the reef the bumpers stay off it too: scoring poses stand kContactGapM (2 cm) off, and
     // the drive may not come closer than 1.2 cm.

@@ -69,7 +69,7 @@
         },
         "auto": {
           "autoRequest": {
-            "name": "Auto asks for a goal (STATION, GROUND, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
+            "name": "Auto asks for a goal (STATION, GROUND, PUNCH, L1-L4, ALGAE_LOW, ALGAE_HIGH, ALGAE_GROUND, PROCESSOR, BARGE, STOW)",
             "type": "string",
             "event": true
           }
@@ -110,6 +110,10 @@
         "INTAKE_GROUND": {
           "name": "Ground coral",
           "description": "Rollers pointing down at the carpet (hold left bumper). Also takes a staged coral: the end effector pushes it over forward, then takes it in lying."
+        },
+        "MARK_PUNCH": {
+          "name": "Mark punch",
+          "description": "Autos only: elevator flat and reaching out, end effector level, so driving at a staged coral knocks it over away from the robot. The ground pose then takes it lying."
         },
         "PREP_L1": {
           "name": "L1",
@@ -153,6 +157,7 @@
         "* -> STOW: stowPressed || autoRequest == \"STOW\"  # Stow (Back)",
         "* -> INTAKE_STATION: (stationPressed || autoRequest == \"STATION\") && !hasCoral && !hasAlgae  # Station intake",
         "* -> INTAKE_GROUND: (groundPressed || autoRequest == \"GROUND\") && !hasCoral && !hasAlgae  # Ground intake",
+        "* -> MARK_PUNCH: autoRequest == \"PUNCH\" && !hasCoral && !hasAlgae  # Punch a staged coral over (auto)",
         "INTAKE_STATION -> STOW: hasCoral || stationReleased  # Got a coral, or released",
         "INTAKE_GROUND -> STOW: hasCoral || groundReleased  # Got a coral, or released",
         "* -> PREP_L1: (l1Pressed || autoRequest == \"L1\") && !hasAlgae  # L1 (A)",
@@ -167,7 +172,7 @@
         "INTAKE_ALGAE_GROUND -> STOW_ALGAE: hasAlgae  # Got the algae",
         "* -> PREP_PROCESSOR: (processorPressed || autoRequest == \"PROCESSOR\") && hasAlgae  # Processor (D-pad right)",
         "* -> PREP_BARGE: (bargePressed || autoRequest == \"BARGE\") && hasAlgae  # Barge (left stick)",
-        "* except STOW, STOW_ALGAE, INTAKE_STATION, INTAKE_GROUND, INTAKE_ALGAE_LOW, INTAKE_ALGAE_HIGH, INTAKE_ALGAE_GROUND -> STOW: pieceReleased  # Scored: come home",
+        "* except STOW, STOW_ALGAE, INTAKE_STATION, INTAKE_GROUND, MARK_PUNCH, INTAKE_ALGAE_LOW, INTAKE_ALGAE_HIGH, INTAKE_ALGAE_GROUND -> STOW: pieceReleased  # Scored: come home",
         "STOW -> STOW_ALGAE: enabled && hasAlgae  # Holding algae",
         "STOW_ALGAE -> STOW: !hasAlgae  # Algae gone"
       ]

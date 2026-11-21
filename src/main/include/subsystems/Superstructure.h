@@ -96,6 +96,8 @@ class Superstructure {
    * far the robot may move in or out meanwhile.
    */
   void SetReefContext(double gap, const reef_clearance::Facing& facing);
+  /** The arm is well into where the nearest face's algae sits: that algae has been knocked off. */
+  bool ReefAlgaeDisplaced() const { return m_algaeDisplaced; }
   /** The free stretch of reef gaps around the robot's for the rest of the arm's move (m). */
   reef_clearance::Interval ReefFreeGap() const { return m_reefFree; }
   /** Arm poses the rest of the move goes through (robot frame), for the reef check. */
@@ -104,6 +106,10 @@ class Superstructure {
   double PivotStop(const arm::ArmState& now, const arm::ArmState& goal) const;
   /** The whole robot's mass state at the measured arm pose (anti-tip). */
   const anti_tip::MassState& Mass() const { return m_mass; }
+  /** The same with the arm at its goal pose (what the robot must be able to stop with). */
+  anti_tip::MassState GoalMass() const {
+    return anti_tip::Compute(CurrentSetpoint().State(), arm::HeldPayload(HasCoral(), HasAlgae()));
+  }
   /** The pivot's current profile acceleration (rad/s^2) and whether it is swinging. */
   double PivotAccelRad() const { return m_pivotAccel * 2 * std::numbers::pi; }
   bool PivotSwinging() const { return !m_pivotNear; }
@@ -132,6 +138,11 @@ class Superstructure {
   bool HasAlgae() const;
   /** The arm is holding the goal pose. */
   bool AtGoal() const { return m_armMachine.Is(ArmPhase::HOLDING); }
+  /** The pivot is at the goal angle and the elevator and wrist are nearly there. */
+  bool NearGoal() const;
+  /** How far ahead of the robot's centre the punch pose's front edge meets a standing coral's
+   * axis (m). */
+  static double PunchReach();
   /** Pieces scored (coral or algae released at a scoring pose) since boot. */
   int ScoredCount() const { return m_scored; }
   /** Measured joint angles. */
@@ -182,6 +193,14 @@ class Superstructure {
   bool m_pivotNear = false;
   bool m_everEnabled = false;
   bool m_reefClear = true;
+  bool m_reefTilt = false;
+  double m_reefTiltExtension = 0;
+  bool m_algaeDisplaced = false;
+  /** The arm this far (m) into a reef algae's sphere has pushed it off. */
+  static constexpr double kAlgaeDisplacedDepthM = 0.06;
+  bool HoldWristOverReef(const arm::ArmState& now, const arm::ArmState& goal) const;
+  bool m_wristHeld = false;
+  double m_wristHeldAt = 0;
   reef_clearance::Interval m_reefFree{-1e9, 1e9};
   double m_reefGap = 1e9;
   std::string_view m_reefClearedFor;

@@ -67,7 +67,8 @@ load it puts on the chassis (tipping).
 Three Mayhem state machines (`tools/mayhem/machines.json`, applied to `robot.mayhem.json`, generated
 into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstructure.cpp`:
 
-- **Superstructure** (goal): STOW, the intakes, PREP_L1–L4, the algae poses, processor, barge.
+- **Superstructure** (goal): STOW, the intakes, PREP_L1–L4, the algae poses, processor, barge, and
+  MARK_PUNCH (autos: the pose that knocks a staged coral over, below).
 - **ArmSequence** (priority): RETRACTING → SWINGING → EXTENDING → HOLDING. The elevator comes in before
   any long pivot swing and goes back out (with the wrist) once the pivot is within 6°. During a swing
   the wrist turns to its goal only if the end effector (and a held algae) stays clear of the carpet
@@ -82,6 +83,13 @@ into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstruc
   (`Drivetrain::SetReefKeepOut`, braking within the anti-tip limit). So the robot drives straight
   in while the arm rises, and only slows if the arm is late, like 2910's single drive-to-point
   approach. After scoring it backs off only as far as the arm's way home needs.
+- **Leaving the reef over the back** without waiting for the robot to back away: from back L4 the
+  pivot first tilts forward to 80° with the elevator still out (the end effector comes out from
+  over the branches) and the elevator comes in as far as stays clear on the way; the wrist keeps
+  its scoring angle until the pivot is past 80° (turning it sooner swings the end effector into
+  the branches). An algae the arm has been through (back L3 knocks its face's algae off) is
+  remembered as gone for that face, so the arm's way home is not planned around it. From back L3
+  the arm now leaves at once; from back L4 in 0.6 s instead of 0.75-1.0 s.
 - Auto-align at the reef drives straight in under the same keep-out; at a station or the
   processor it waits 0.45 m back in its lane until the arm is at its goal.
 - **EndEffector**: IDLE (holding), INTAKING_CORAL/ALGAE, SCORING_CORAL/ALGAE, EJECTING.
@@ -119,26 +127,54 @@ worst-case moves are 12.5% faster than before with every wheel down.
 | --- | --- | --- |
 | Leave | Off the starting line | 3 |
 | Center L4 | Preload on H, L4 | 10 |
-| ABBA 3 Coral | 2910's 2025 "ABBA" plan with our arm: preload on A L4 over the back, then the middle staged coral to B L4, the right one to B L3 (knocking AB's high algae off, as 2910's L3s did), one drive straight to each scoring pose with the arm rising on the way (last coral at ~14.6 s) | 23 |
+| ABBA 4 Coral | 2910's 2025 "ABBA" plan with our arm, all four on the AB face over the back: preload on A L4, then the middle staged coral to B L3, the left one to A L3, the right one to B L4. Scores at about 3.7, 7.4, 11.0 and 14.6 s. One straight drive to each staged coral, taken on the move, and one straight drive back with the arm rising | 29 |
 | Staged 2 Coral L4 | Preload on IJ, then the staged coral nearest the left side onto K, L4 (a third doesn't fit in 15 s) | 17 |
 | Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
 | Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (last coral at ~14.5-14.8 s) | 24 |
 | Right 3 Coral L4 | The same on the processor side (EF, CD ×2; last coral at ~14.6-15.0 s, tight) | 24 |
 
-**Staged coral pickup** (physical coral): the robot lines up on the staged coral with the arm
-stowed, so the stowed end effector's tip (out past the bumper, 0.16-0.34 m up) is the knocker.
-It drives 0.25 m into the coral, which tips over away from the robot, lying lined up with it.
-Then the end effector comes down onto it at the ground pose and the wheels take it. If they
+**Staged coral pickup on the move** (ABBA 4 Coral; 2910's "mark punch"): the arm goes to
+MARK_PUNCH on the way out (elevator flat and 0.5 m out, end effector nose-down 15°, so its flat
+front face meets the top of the standing coral). The robot drives straight at the coral, meets
+it at no more than 1.4 m/s and tips it over away from itself; the end effector then goes to the
+ground pose (the elevator coming 0.35 m in is the room that takes, so the robot never backs up)
+and the robot carries on, onto the lying coral, which goes in through the far end. The auto
+leaves for the reef as soon as the wheels have the coral; the arm starts up when it is seated.
+Robot code keeps the timing honest whatever the path does (`MayhemAutos.cpp`, the
+`superstructure.markPickup` action): the robot stays out of reach of the coral until the punch
+pose is out, slows to the punch speed by the time it gets there, and stays 1.1 m off while the end
+effector comes down, so that never lands on the coral. A staged coral that is not there is
+noticed 0.2 m past where it would have been taken, and the auto goes on to the next one.
+Order and levels: the first L3 knocks AB's algae off, after which the arm leaves the reef at once;
+back L4 is slow to leave (the tilt above), so it is used first (the arm rises during the long first
+drive) and last (nothing to leave for).
+
+**Stopping on a scoring pose** (`drive.brakeToStop`, a `during` action on a step): the path
+follower slows in proportion to the distance left, which asks for more braking than the robot has
+with the arm up (the anti-tip limit), so it overshot the pose by up to 6 cm toward the reef and
+crept back. Steps with this action are braked by the drivetrain instead: speed <= sqrt(2 a d),
+with a = 0.75 x the anti-tip limit for the arm's pose now and at its goal (at most 3 m/s^2). Those
+steps then use a high gain (8) and arrive without overshoot. Their arrival tolerance is 1.5 cm:
+back L3 drops the coral straight onto the pipe and misses from 2 cm short.
+
+**Staged coral pickup, stop-and-go** (Staged 2 Coral L4): the robot lines up on the staged coral
+with the arm stowed, so the stowed end effector's tip (out past the bumper, 0.16-0.34 m up) is the
+knocker. It drives 0.25 m into the coral, which tips over away from the robot, lying lined up with
+it. Then the end effector comes down onto it at the ground pose and the wheels take it. If they
 haven't got it once the arm is down, the robot drives 0.14 m onto it, in through the far end.
-Driving through with the end effector already down failed about half the time in the sim: a low
-hit slides the coral along standing, or catches it on a wheel stack.
 
 **Station pickup**: the human player's coral is dropped once the robot is all but stopped at the
 station (< 0.2 m/s), and it falls into the end effector physically. So the station approach is
 tuned not to overshoot (acceleration 4 m/s^2, gain 2.2), and the station spot sits 0.42 m off.
 
-Placing a fourth coral in 15 s is out of reach for now: the arm is the bottleneck, about 3.3 s of
-every cycle (back L4 to the ground pose 2.0 s: elevator in, ~100 deg pivot swing; back up 1.3 s).
+The four-coral auto is checked beyond its nominal run (`AutoTest.cpp`, `AbbaTest`): six
+perturbed runs per alliance (start pose off by up to 4 cm and 1.7°, mass ±5 %, carpet friction
+±10 %) take all three staged coral and score all four in every run in the sim, and with any one
+staged coral missing the auto scores the preload and at least one more, touching nothing. The
+fourth coral lands with about 0.3 s to spare, so on the real robot expect to tune it: the
+numbers that matter are in `MayhemAutos.cpp` (punch speed, push, the stand-off while the end
+effector comes down) and `ArmSetpoints.h` (`kMarkPunch`). `AUTO_TRACE=1` on the auto test prints
+the timeline (robot, nearest coral, arm) to tune against.
 
 Every auto runs on both alliances (red is the blue routine rotated about the field centre) with
 zero wall, reef or station contacts in the sim (`AutoTest.cpp`). Pose steps raise the arm on a path

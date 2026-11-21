@@ -84,9 +84,9 @@ TEST(ArmKinematicsTest, GravityPullsTheArmDownAndTheFeedforwardsHoldIt) {
 
 TEST(ArmSetpointTest, EverySetpointIsInsideTheJointLimits) {
   for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
-                        sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kAlgaeLow,
-                        sp::kAlgaeHigh, sp::kAlgaeGround, sp::kAlgaeStaged, sp::kProcessor,
-                        sp::kBarge}) {
+                        sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch,
+                        sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround, sp::kAlgaeStaged,
+                        sp::kProcessor, sp::kBarge}) {
     EXPECT_GE(s.pivotDeg / 360.0, pivot::kMinRotations) << s.name;
     EXPECT_LE(s.pivotDeg / 360.0, pivot::kMaxRotations) << s.name;
     EXPECT_GE(s.extensionM, elevator::kMinMeters) << s.name;
@@ -178,8 +178,8 @@ TEST(ArmSetpointTest, AlgaeSeatsAgainstBothWheelRows) {
 
 TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
   for (const auto& s : {sp::kStow, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
-                        sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kAlgaeLow,
-                        sp::kAlgaeHigh}) {
+                        sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch,
+                        sp::kAlgaeLow, sp::kAlgaeHigh}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), false), 0.0) << s.name;
   }
   // Poses that hold an algae: the ball too.

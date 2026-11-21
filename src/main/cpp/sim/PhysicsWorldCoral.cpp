@@ -280,6 +280,24 @@ void PhysicsWorld::PreloadCoral() {
 
 void PhysicsWorld::PlaceCoral(double x, double y) { m_coralPieces->SpawnLying(x, y, 0.0); }
 
+void PhysicsWorld::RemoveStagedCoral(double x, double y) {
+  StagedCoral* nearest = nullptr;
+  for (auto& s : m_stagedCoral) {
+    if (s.piece >= 0 &&
+        (!nearest || std::hypot(s.x - x, s.y - y) < std::hypot(nearest->x - x, nearest->y - y))) {
+      nearest = &s;
+    }
+  }
+  if (!nearest) {
+    return;
+  }
+  m_coralPieces->Remove(nearest->piece);
+  if (nearest->algae >= 0) {
+    m_fixedAlgae[static_cast<std::size_t>(nearest->algae)].present = false;
+  }
+  nearest->piece = -1;
+}
+
 void PhysicsWorld::UpdateCoralColliders(double dt) {
   const arm::ArmState a = ArmTrue();
   const arm::Point wrist = arm::Wrist(a);

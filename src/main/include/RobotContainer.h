@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <array>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -144,4 +146,6 @@ class RobotContainer {
   double m_lastVx = 0, m_lastVy = 0;
 
   ctre::phoenix6::swerve::requests::FieldCentric m_drive;
+  /** Reef faces whose algae the arm has knocked off (this alliance's reef, face index). */
+  std::array<bool, 6> m_reefAlgaeGone{};
 };

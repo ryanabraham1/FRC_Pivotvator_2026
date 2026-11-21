@@ -8,6 +8,8 @@
 #include "commands/MayhemAutos.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 #include <frc/Alert.h>
 #include <frc/DriverStation.h>
@@ -69,6 +71,58 @@ class SuiteRoutine final : public AutoRoutine {
     BindAlgaeIntake("superstructure.algaeGround", "ALGAE_GROUND", Goal::INTAKE_ALGAE_GROUND);
     BindCoralIntake("superstructure.intakeStation", "STATION", Goal::INTAKE_STATION);
     BindCoralIntake("superstructure.intakeGround", "GROUND", Goal::INTAKE_GROUND);
+    // Staged coral punch pose (knocks it over on the way in): done when the arm holds it.
+    runner_.Bind("superstructure.punch",
+                 {[this] { ss_.Request("PUNCH"); },
+                  [this] {
+                    if (ss_.HasCoral())
+                      return mayhem::ActionStatus::Succeeded;
+                    if (ss_.GetGoal() != Goal::MARK_PUNCH) {
+                      ss_.Request("PUNCH");
+                      return mayhem::ActionStatus::Running;
+                    }
+                    return ss_.AtGoal() ? mayhem::ActionStatus::Succeeded
+                                        : mayhem::ActionStatus::Running;
+                  },
+                  [](bool) {}});
+    // Staged coral pickup on the move (a `during` action of the drive through it): the punch pose
+    // out front tips the coral over; once the end effector's front is at the coral's spot (so it
+    // has been pushed over, by the drive or by the elevator still going out), the ground pose
+    // comes down behind its near end and the drive carries on, onto it.
+    runner_.Bind("superstructure.markPickup",
+                 {[this] { coralKeepOut_ = coralContact_ = -1; },
+                  [this] {
+                    coralKeepOut_ = -1;
+                    coralContact_ = Superstructure::PunchReach() + 0.05;
+                    if (ss_.HasCoral())
+                      return mayhem::ActionStatus::Succeeded;
+                    const double reach = Superstructure::PunchReach();
+                    const Goal g = ss_.GetGoal();
+                    if (g == Goal::MARK_PUNCH && ss_.NearGoal()) {
+                      // Out: drive on into the coral, and once it has been pushed over, down.
+                      if (StagedCoralAhead().first <= reach - kPunchPushM) {
+                        ss_.Request("GROUND");
+                        coralKeepOut_ = kGroundKeepOutM;
+                      }
+                    } else if (g == Goal::INTAKE_GROUND) {
+                      coralContact_ = -1;
+                      // Coming down: the robot waits short of the lying coral until it is.
+                      coralKeepOut_ = ss_.AtGoal() || ss_.NearGoal() ? -1 : kGroundKeepOutM;
+                    } else {
+                      // The punch pose still on its way: no closer than its reach.
+                      if (g != Goal::MARK_PUNCH)
+                        ss_.Request("PUNCH");
+                      coralKeepOut_ = reach + kPunchClearM;
+                    }
+                    return mayhem::ActionStatus::Running;
+                  },
+                  [this](bool) { coralKeepOut_ = coralContact_ = -1; }});
+    // A `during` action of a step that stops (a scoring pose): the robot brakes onto the point
+    // within the anti-tip limit for the arm's pose (Drivetrain::ApplyMayhemSpeeds with a stop
+    // point), so the step can use a high gain and speed without overshooting toward the reef.
+    runner_.Bind("drive.brakeToStop", {[this] { brakeToStop_ = true; },
+                                       [] { return mayhem::ActionStatus::Running; },
+                                       [this](bool) { brakeToStop_ = false; }});
     // Score whatever is held at the current pose: done when it has left (or when there is nothing
     // to score, so a missed pickup does not stop the rest of the auto).
     runner_
@@ -115,8 +169,30 @@ class SuiteRoutine final : public AutoRoutine {
                [](bool) {}})
         .BindSignal("superstructure.hasCoral",
                     [this] { return mayhem::SignalValue{ss_.HasCoral()}; })
+        // The wheels have a coral (seated, or still on its way in).
+        .BindSignal("superstructure.coralSeen",
+                    [this] { return mayhem::SignalValue{ss_.HasCoral() || ss_.CoralSeen()}; })
         .BindSignal("superstructure.hasAlgae",
                     [this] { return mayhem::SignalValue{ss_.HasAlgae()}; })
+        // The arm is on its way to the punch pose: on toward the staged coral (markPickup keeps
+        // the robot off it until the pose is out).
+        .BindSignal("superstructure.punchReady",
+                    [this] { return mayhem::SignalValue{ss_.GetGoal() == Goal::MARK_PUNCH}; })
+        // The staged coral isn't there (or got away): the ground pose is down and nothing has
+        // come in, with the robot already past where a coral lying there is taken, or stopped.
+        .BindSignal("superstructure.pickupMissed",
+                    [this] {
+                      const double now = frc::Timer::GetFPGATimestamp().value();
+                      const auto v = drive_.GetFieldRelativeSpeeds();
+                      const bool down = ss_.GetGoal() == Goal::INTAKE_GROUND && ss_.AtGoal() &&
+                                        !ss_.CoralSeen();
+                      if (!down || std::hypot(v.vx.value(), v.vy.value()) >= 0.08) {
+                        missSince_ = now;
+                      }
+                      return mayhem::SignalValue{
+                          down && (now - missSince_ > 0.25 ||
+                                   StagedCoralAhead().first < kPickupMissedM)};
+                    })
         .BindSignal("superstructure.atGoal", [this] { return mayhem::SignalValue{ss_.AtGoal()}; });
     // Built while disabled, when the routine is selected: an ID in the project that nothing here
     // handles is an error before the match, not a failed step during it.
@@ -132,13 +208,36 @@ class SuiteRoutine final : public AutoRoutine {
     routine_.Apply(Transform(IsRed()));
     drive_.ResetPose(ToWpi(routine_.StartPose()));
     failureHandled_ = false;
+    pendingGoal_ = nullptr;
+    brakeToStop_ = false;
+    coralKeepOut_ = coralContact_ = -1;
     runner_.Start(Velocity());
     statusLog_.Set("Running");
     nameLog_.Set(def_.name);
   }
   void Periodic() override {
-    const auto out = runner_.Tick(Pose(), Velocity());
-    Output(out);
+    if (pendingGoal_) {
+      if (ss_.GetGoal() == pendingTarget_ || !ss_.CoralSeen()) {
+        pendingGoal_ = nullptr;  // on its way, or the coral got away
+      } else if (ss_.HasCoral()) {
+        ss_.SetAutoBackSide(pendingBack_);
+        ss_.Request(pendingGoal_);  // (asked until the goal machine takes it)
+      }
+    }
+    const auto raw = runner_.Tick(Pose(), Velocity());
+    // A step that asks for it (drive.brakeToStop): braked to a stop on its point within the
+    // anti-tip limit.
+    const auto out = LimitForStagedCoral(raw);
+    const auto* stop = runner_.ActiveGoal();
+    if (brakeToStop_ && stop && std::isfinite(runner_.LastResult().remaining) &&
+        stop->handoffRadius <= 0) {
+      drive_.ApplyMayhemSpeeds({units::meters_per_second_t{out.vx}, units::meters_per_second_t{out.vy},
+                                units::radians_per_second_t{out.omega}},
+                               frc::Translation2d{units::meter_t{stop->pose.x},
+                                                  units::meter_t{stop->pose.y}});
+    } else {
+      Output(out);
+    }
     const auto status = runner_.Status();
     if (status == mayhem::RunStatus::Failed && !failureHandled_) {
       failureHandled_ = true;
@@ -165,11 +264,22 @@ class SuiteRoutine final : public AutoRoutine {
 
  private:
   void BindGoal(const char* id, const char* request, Goal goal, bool back = false) {
-    runner_.Bind(id, {[this, request, back] {
+    runner_.Bind(id, {[this, request, back, goal] {
+                        // A coral still on its way in (the wheels have it, it isn't seated): the
+                        // intake finishes first, then the arm goes.
+                        if (ss_.CoralSeen() && !ss_.HasCoral()) {
+                          pendingGoal_ = request;
+                          pendingTarget_ = goal;
+                          pendingBack_ = back;
+                          return;
+                        }
+                        pendingGoal_ = nullptr;
                         ss_.SetAutoBackSide(back);
                         ss_.Request(request);
                       },
                       [this, request, goal] {
+                        if (pendingGoal_)
+                          return mayhem::ActionStatus::Running;
                         if (ss_.GetGoal() != goal) {
                           if (!ss_.HasCoral())
                             return mayhem::ActionStatus::Succeeded;
@@ -217,6 +327,83 @@ class SuiteRoutine final : public AutoRoutine {
                       },
                       [](bool) {}});
   }
+  /**
+   * The staged coral the active step is going for: the spot nearest the step's own goal, or (the
+   * approach step, which ends short of it) nearest the goal of the step after it. Returns the
+   * distance to it from the robot (m) and the unit vector toward it.
+   */
+  std::pair<double, std::array<double, 2>> StagedCoralAhead() const {
+    const auto pose = drive_.State().Pose;
+    mayhem::Pose aim{pose.X().value(), pose.Y().value(), 0};
+    if (const auto* node = runner_.ActiveNode(); node && node->kind == mayhem::NodeKind::Pose) {
+      aim = node->goal.pose;
+      const auto& routine = runner_.Routine();
+      for (std::size_t i = 0; i < routine.transitionCount; i++) {
+        if (routine.transitions[i].from != node->id) {
+          continue;
+        }
+        for (std::size_t n = 0; n < routine.nodeCount; n++) {
+          if (routine.nodes[n].id == routine.transitions[i].to &&
+              routine.nodes[n].kind == mayhem::NodeKind::Pose && SpotDistance(aim) > 0.3) {
+            aim = routine.nodes[n].goal.pose;
+          }
+        }
+        break;
+      }
+    }
+    mayhem::Pose spot = aim;
+    double best = 1e9;
+    for (double y : field_constants::staged::kY) {
+      const auto m = Resolve({field_constants::staged::kX, y, 0}, IsRed());
+      const double d = std::hypot(m.x - aim.x, m.y - aim.y);
+      if (d < best) {
+        best = d;
+        spot = m;
+      }
+    }
+    const double dx = spot.x - pose.X().value(), dy = spot.y - pose.Y().value();
+    const double d = std::max(std::hypot(dx, dy), 1e-6);
+    return {d, {dx / d, dy / d}};
+  }
+  /** Distance from a point to the nearest staged coral spot (m). */
+  static double SpotDistance(const mayhem::Pose& p) {
+    double best = 1e9;
+    for (double y : field_constants::staged::kY) {
+      const auto m = Resolve({field_constants::staged::kX, y, 0}, IsRed());
+      best = std::min(best, std::hypot(m.x - p.x, m.y - p.y));
+    }
+    return best;
+  }
+  /**
+   * While the arm is not ready for it (markPickup), the robot comes no closer to the staged coral
+   * than coralKeepOut_: its speed toward the coral is capped to what it can brake from in the
+   * room left.
+   */
+  mayhem::Velocity LimitForStagedCoral(mayhem::Velocity v) const {
+    if (coralKeepOut_ <= 0 && coralContact_ <= 0) {
+      return v;
+    }
+    const auto [distance, toward] = StagedCoralAhead();
+    const double closing = v.vx * toward[0] + v.vy * toward[1];
+    double limit = 1e9;
+    if (coralKeepOut_ > 0) {
+      limit = std::sqrt(2 * kCoralBrake * std::max(0.0, distance - coralKeepOut_ - 0.02));
+    }
+    if (coralContact_ > 0) {
+      // Slowing to the punch speed by the time the end effector's front meets the coral.
+      // (From where the robot will be once the wheels follow the command.)
+      const auto measured = drive_.GetFieldRelativeSpeeds();
+      const double closingNow = measured.vx.value() * toward[0] + measured.vy.value() * toward[1];
+      const double room = distance - coralContact_ - std::max(0.0, closingNow) * 0.08;
+      limit = std::min(limit, std::sqrt(kPunchSpeed * kPunchSpeed +
+                                        2 * kPunchBrake * std::max(0.0, room)));
+    }
+    if (closing > limit) {
+      v.vx -= (closing - limit) * toward[0];
+      v.vy -= (closing - limit) * toward[1];
+    }
+    return v;
+  }
   mayhem::Pose Pose() const {
     const auto p = drive_.State().Pose;
     return {p.X().value(), p.Y().value(), p.Rotation().Radians().value()};
@@ -238,6 +425,27 @@ class SuiteRoutine final : public AutoRoutine {
   mayhem::AutoRunner runner_{routine_.View()};
   int scoredAtStart_ = 0;
   double intakeWaitStart_ = -1;
+  double missSince_ = 1e18;
+  bool brakeToStop_ = false;
+  const char* pendingGoal_ = nullptr;
+  Goal pendingTarget_ = Goal::STOW;
+  bool pendingBack_ = false;
+  double coralKeepOut_ = -1, coralContact_ = -1;
+  /**
+   * Staged coral pickup (distances from the coral's spot to the robot's centre, m; sim-tuned over
+   * perturbed runs on both alliances, AutoRobustnessTest.PickupStats):
+   *  - until the punch pose is out, the robot stays its reach + kPunchClearM away;
+   *  - it meets the coral at no more than kPunchSpeed, braking for that at kPunchBrake;
+   *  - once the punch's front is kPunchPushM past the coral's spot, the end effector goes down
+   *    (the coral is tipping; pushing it further slides it along instead);
+   *  - while the end effector comes down the robot stays kGroundKeepOutM away, so its far end
+   *    lands short of the lying coral's near end and not on it (braking at kCoralBrake).
+   */
+  /** A lying staged coral is in the wheels by the time the robot is 0.8 m from its spot; this
+   * close with nothing in, there is none. */
+  static constexpr double kPickupMissedM = 0.60;
+  static constexpr double kPunchClearM = 0.03, kPunchSpeed = 1.4, kPunchBrake = 2.5,
+                          kPunchPushM = 0.08, kGroundKeepOutM = 1.15, kCoralBrake = 3.0;
   bool failureHandled_ = false;
   frc::Alert unboundAlert_{"", frc::Alert::AlertType::kError};
   logging::Output<std::string> statusLog_{"Mayhem/Auto/Status"}, nameLog_{"Mayhem/Auto/Name"};
