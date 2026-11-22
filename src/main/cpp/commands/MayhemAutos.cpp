@@ -177,6 +177,13 @@ class SuiteRoutine final : public AutoRoutine {
                     [this] { return mayhem::SignalValue{ss_.HasCoral() || ss_.CoralSeen()}; })
         .BindSignal("superstructure.hasAlgae",
                     [this] { return mayhem::SignalValue{ss_.HasAlgae()}; })
+        // The arm holds a reef algae pose (the drive in to the algae can go).
+        .BindSignal("superstructure.algaeReady",
+                    [this] {
+                      const Goal g = ss_.GetGoal();
+                      return mayhem::SignalValue{
+                          (g == Goal::INTAKE_ALGAE_LOW || g == Goal::INTAKE_ALGAE_HIGH) && ss_.AtGoal()};
+                    })
         // The arm is on its way to the punch pose: on toward the staged coral (markPickup keeps
         // the robot off it until the pose is out).
         .BindSignal("superstructure.punchReady",
@@ -233,8 +240,7 @@ class SuiteRoutine final : public AutoRoutine {
     // anti-tip limit.
     const auto out = LimitForStagedCoral(raw);
     const auto* stop = runner_.ActiveGoal();
-    if (brakeToStop_ && stop && std::isfinite(runner_.LastResult().remaining) &&
-        stop->handoffRadius <= 0) {
+    if (brakeToStop_ && stop) {
       drive_.ApplyMayhemSpeeds({units::meters_per_second_t{out.vx}, units::meters_per_second_t{out.vy},
                                 units::radians_per_second_t{out.omega}},
                                frc::Translation2d{units::meter_t{stop->pose.x},

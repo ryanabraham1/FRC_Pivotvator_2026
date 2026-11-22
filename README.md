@@ -143,7 +143,7 @@ worst-case moves are 12.5% faster than before with every wheel down.
 | Center L4 | Preload on H, L4 | 10 |
 | ABBA 4 Coral | 2910's 2025 "ABBA" plan with our arm, all four on the AB face over the back: preload on A L4 (the arm sweeps the face's algae off as it comes down), then the middle staged coral to B L3, the left one to A L3, the right one to B L4. Scores at about 3.7, 7.2, 11.0 and 14.8 s. One straight drive to each staged coral, taken on the move, and one straight drive back with the arm rising | 29 |
 | Staged 2 Coral L4 | Preload on IJ, then the staged coral nearest the left side onto K, L4, taken on the move (second coral at 7.3 s) | 17 |
-| Center L4 + 2 Barge | Preload on H (L4), GH low algae → net, IJ high algae → net | 15 |
+| Center L4 + 2 Barge + Algae | Preload on H (L4), GH low algae → net (6.2 s), IJ high algae → net (11.0 s), then EF's algae taken and held (13.8 s) for the first throw of teleop. A third throw in auto does not fit: it would land at about 16 s | 18 |
 | Left 3 Coral L4 | IJ, then KL ×2 from the left coral station (last coral at ~14.5-14.8 s) | 24 |
 | Right 3 Coral L4 | The same on the processor side (EF, CD ×2; last coral at ~14.6-15.0 s, tight) | 24 |
 

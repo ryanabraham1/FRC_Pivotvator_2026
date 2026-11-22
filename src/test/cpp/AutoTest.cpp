@@ -47,7 +47,7 @@ constexpr double kGroundPickupReachM = 19.9 * 0.0254;
 constexpr Expected kExpected[] = {
     {"Leave", 3, 0, 0},
     {"Center L4", 10, 1, 0},
-    {"Center L4 + 2 Barge", 15, 1, 2},
+    {"Center L4 + 2 Barge + Algae", 15, 1, 2},
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
     {"Staged 2 Coral L4", 17, 2, 0, true},
