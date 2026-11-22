@@ -85,37 +85,9 @@ class SuiteRoutine final : public AutoRoutine {
                                         : mayhem::ActionStatus::Running;
                   },
                   [](bool) {}});
-    // Staged coral pickup on the move (a `during` action of the drive through it): the arm waits
-    // cocked (the strike pose); when the coral is kStrikeM ahead (further, the faster the robot
-    // closes) the end effector swings down to the ground pose, its far corner tipping the coral
-    // over away from the robot on the way, and the drive carries on, onto the lying coral.
-    runner_.Bind("superstructure.markPickup",
-                 {[this] { coralKeepOut_ = coralContact_ = -1; },
-                  [this] {
-                    coralKeepOut_ = -1;
-                    coralContact_ = kStrikeM;
-                    if (ss_.HasCoral())
-                      return mayhem::ActionStatus::Succeeded;
-                    const Goal g = ss_.GetGoal();
-                    if (g == Goal::MARK_PUNCH && ss_.NearGoal()) {
-                      const auto [distance, toward] = StagedCoralAhead();
-                      const auto v = drive_.GetFieldRelativeSpeeds();
-                      const double closing = v.vx.value() * toward[0] + v.vy.value() * toward[1];
-                      if (distance <= kStrikeM + kStrikeLeadS * std::max(0.0, closing)) {
-                        ss_.Request("GROUND");
-                      }
-                    } else if (g == Goal::INTAKE_GROUND) {
-                      coralContact_ = -1;
-                      // Swinging down through the coral: the drive carries on.
-                    } else {
-                      // The strike pose still on its way: the robot stays back of the strike.
-                      if (g != Goal::MARK_PUNCH)
-                        ss_.Request("PUNCH");
-                      coralKeepOut_ = kStrikeM + kStrikeLeadS * kPunchSpeed + kPunchClearM;
-                    }
-                    return mayhem::ActionStatus::Running;
-                  },
-                  [this](bool) { coralKeepOut_ = coralContact_ = -1; }});
+    BindStagedPickup("superstructure.markPickup", kStrikeM);
+    // The Staged 2 Coral approach needs the wrist to swing closer to the coral.
+    BindStagedPickup("superstructure.markPickupLate", 0.84);
     // From here on the arm sweeps the reef algae in its way off as it comes down from a back-side
     // L4 (Superstructure::SetKnockReefAlgae), until the routine ends.
     runner_.Bind("superstructure.knockReefAlgae",
@@ -263,6 +235,39 @@ class SuiteRoutine final : public AutoRoutine {
   }
 
  private:
+  void BindStagedPickup(const char* id, double strikeDistanceM) {
+    // Staged coral pickup on the move (a `during` action of the drive through it): the arm waits
+    // cocked (the strike pose); when the coral is strikeDistanceM ahead (further, the faster the robot
+    // closes) the end effector swings down to the ground pose, its far corner tipping the coral
+    // over away from the robot on the way, and the drive carries on, onto the lying coral.
+    runner_.Bind(id,
+                 {[this] { coralKeepOut_ = coralContact_ = -1; },
+                  [this, strikeDistanceM] {
+                    coralKeepOut_ = -1;
+                    coralContact_ = strikeDistanceM;
+                    if (ss_.HasCoral())
+                      return mayhem::ActionStatus::Succeeded;
+                    const Goal g = ss_.GetGoal();
+                    if (g == Goal::MARK_PUNCH && ss_.NearGoal()) {
+                      const auto [distance, toward] = StagedCoralAhead();
+                      const auto v = drive_.GetFieldRelativeSpeeds();
+                      const double closing = v.vx.value() * toward[0] + v.vy.value() * toward[1];
+                      if (distance <= strikeDistanceM + kStrikeLeadS * std::max(0.0, closing)) {
+                        ss_.Request("GROUND");
+                      }
+                    } else if (g == Goal::INTAKE_GROUND) {
+                      coralContact_ = -1;
+                      // Swinging down through the coral: the drive carries on.
+                    } else {
+                      // The strike pose still on its way: the robot stays back of the strike.
+                      if (g != Goal::MARK_PUNCH)
+                        ss_.Request("PUNCH");
+                      coralKeepOut_ = strikeDistanceM + kStrikeLeadS * kPunchSpeed + kPunchClearM;
+                    }
+                    return mayhem::ActionStatus::Running;
+                  },
+                  [this](bool) { coralKeepOut_ = coralContact_ = -1; }});
+  }
   void BindGoal(const char* id, const char* request, Goal goal, bool back = false) {
     runner_.Bind(id, {[this, request, back, goal] {
                         // A coral still on its way in (the wheels have it, it isn't seated): the

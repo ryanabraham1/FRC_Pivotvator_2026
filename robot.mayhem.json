@@ -2031,7 +2031,7 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupLate"
           ],
           "goal": {
             "x": 2.9192,
@@ -2066,7 +2066,7 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupLate"
           ],
           "goal": {
             "x": 1.2692,
@@ -2110,7 +2110,10 @@
             ]
           },
           "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "constraints": {
+            "maxAcceleration": 4.5
+          }
         },
         {
           "id": "staged3-2-drive",
