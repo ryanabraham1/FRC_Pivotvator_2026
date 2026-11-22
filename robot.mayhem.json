@@ -2286,22 +2286,22 @@
           "name": "Around the reef (left)",
           "kind": "pose",
           "goal": {
-            "x": 4.6,
-            "y": 6.1,
+            "x": 4.423,
+            "y": 5.923,
             "heading": 3.1416,
             "translationTolerance": 0.12,
             "rotationTolerance": 0.2,
             "velocityTolerance": 0.5,
             "settleTime": 0,
-            "handoffRadius": 0.5,
+            "handoffRadius": 0.15,
             "stop": false,
             "markers": []
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
-            "maxAcceleration": 3.5
+            "maxVelocity": 4,
+            "maxAcceleration": 5
           }
         },
         {
@@ -2323,8 +2323,8 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
-            "maxAcceleration": 3.5
+            "maxVelocity": 3.5,
+            "maxAcceleration": 4.5
           }
         },
         {
@@ -2339,7 +2339,7 @@
             "rotationTolerance": 0.2,
             "velocityTolerance": 3.0,
             "settleTime": 0,
-            "handoffRadius": 0.35,
+            "handoffRadius": 0.7,
             "stop": false,
             "markers": [
               {
@@ -2371,8 +2371,8 @@
             "heading": 3.1416,
             "translationTolerance": 0.03,
             "rotationTolerance": 0.035,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
+            "velocityTolerance": 0.17,
+            "settleTime": 0.02,
             "handoffRadius": 0.0,
             "stop": true,
             "markers": []
@@ -2383,7 +2383,8 @@
             "maxVelocity": 3.0,
             "maxAcceleration": 7,
             "translationKp": 8,
-            "stopDeceleration": 3
+            "stopDeceleration": 1.65,
+            "minVelocity": 0.26
           }
         },
         {
@@ -2439,7 +2440,7 @@
             "crossTrackKp": 6
           },
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupLate"
           ]
         },
         {
@@ -2468,7 +2469,7 @@
             "crossTrackKp": 6
           },
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupLate"
           ]
         },
         {
@@ -2479,27 +2480,31 @@
             "x": 3.2008,
             "y": 3.8616,
             "heading": 3.1416,
-            "translationTolerance": 0.015,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
+            "translationTolerance": 0.022,
+            "rotationTolerance": 0.04,
+            "velocityTolerance": 0.17,
+            "settleTime": 0.02,
             "handoffRadius": 0.0,
             "stop": true,
             "markers": [
               {
                 "kind": "event",
                 "t": 0.0,
-                "key": "superstructure.prepL3Back"
+                "key": "superstructure.prepL3Back",
+                "hold": true
               }
             ]
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3.5,
             "maxAcceleration": 7.0,
             "translationKp": 8,
-            "stopDeceleration": 3
+            "stopDeceleration": 3,
+            "minVelocity": 0.23,
+            "stopLag": 0.035,
+            "rotationKp": 6
           }
         },
         {
@@ -2570,8 +2575,8 @@
               },
               {
                 "kind": "rotation",
-                "t": 0.5,
-                "heading": 2.3532
+                "t": 0.32,
+                "heading": 3.1416
               }
             ]
           },
@@ -2585,7 +2590,7 @@
             "crossTrackKp": 6
           },
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupClose"
           ]
         },
         {
@@ -2593,8 +2598,8 @@
           "name": "Through the left staged coral: the end effector swings down, tipping it over, and takes it",
           "kind": "pose",
           "goal": {
-            "x": 1.2545,
-            "y": 5.8195,
+            "x": 1.17,
+            "y": 5.905,
             "heading": 2.3532,
             "translationTolerance": 0.04,
             "rotationTolerance": 0.06,
@@ -2614,7 +2619,7 @@
             "crossTrackKp": 6
           },
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupClose"
           ]
         },
         {
@@ -2625,9 +2630,9 @@
             "x": 3.2008,
             "y": 4.1902,
             "heading": 3.1416,
-            "translationTolerance": 0.015,
-            "rotationTolerance": 0.06,
-            "velocityTolerance": 0.12,
+            "translationTolerance": 0.022,
+            "rotationTolerance": 0.04,
+            "velocityTolerance": 0.17,
             "settleTime": 0.02,
             "handoffRadius": 0.0,
             "stop": true,
@@ -2635,17 +2640,21 @@
               {
                 "kind": "event",
                 "t": 0.0,
-                "key": "superstructure.prepL3Back"
+                "key": "superstructure.prepL3Back",
+                "hold": true
               }
             ]
           },
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3.5,
             "maxAcceleration": 7.0,
             "translationKp": 8,
-            "stopDeceleration": 3
+            "stopDeceleration": 3,
+            "minVelocity": 0.23,
+            "stopLag": 0.035,
+            "rotationKp": 6
           }
         },
         {
@@ -2716,8 +2725,8 @@
               },
               {
                 "kind": "rotation",
-                "t": 0.5,
-                "heading": -2.3533
+                "t": 0.32,
+                "heading": 3.1416
               }
             ]
           },
@@ -2731,7 +2740,7 @@
             "crossTrackKp": 6
           },
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupLate"
           ]
         },
         {
@@ -2760,7 +2769,7 @@
             "crossTrackKp": 6
           },
           "during": [
-            "superstructure.markPickup"
+            "superstructure.markPickupLate"
           ]
         },
         {
@@ -2771,17 +2780,23 @@
             "x": 3.1008,
             "y": 3.8616,
             "heading": 3.1416,
-            "translationTolerance": 0.055,
-            "rotationTolerance": 0.05,
-            "velocityTolerance": 0.28,
-            "settleTime": 0,
+            "translationTolerance": 0.035,
+            "rotationTolerance": 0.024,
+            "velocityTolerance": 0.16,
+            "settleTime": 0.02,
             "handoffRadius": 0.0,
             "stop": true,
             "markers": [
               {
                 "kind": "event",
                 "t": 0.0,
-                "key": "superstructure.prepL4Back"
+                "key": "superstructure.prepL4Back",
+                "hold": true
+              },
+              {
+                "kind": "rotation",
+                "t": 0.68,
+                "heading": 3.1416
               }
             ]
           },
@@ -2792,7 +2807,7 @@
             "maxAcceleration": 7.0,
             "translationKp": 8,
             "stopDeceleration": 3,
-            "minVelocity": 0.4,
+            "minVelocity": 0.3,
             "rotationKp": 6,
             "stopLag": 0.035
           }

@@ -486,41 +486,41 @@ inline bool guard_24([[maybe_unused]] const mayhem::RobotHooks& h) { return (std
 inline bool guard_25([[maybe_unused]] const mayhem::RobotHooks& h) { return (std::optional<bool>{true}).value_or(false); }
 inline constexpr std::array<mayhem::PathMarker,2> markers_2 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.knockReefAlgae"},true},{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL4Back"},true}}};
 inline constexpr std::array<mayhem::PathMarker,2> markers_6 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true},{mayhem::MarkerKind::Rotation,0.5,-3.0545,{},true}}};
-inline constexpr std::array<std::string_view,1> during_6 = {"superstructure.markPickup"};
-inline constexpr std::array<std::string_view,1> during_7 = {"superstructure.markPickup"};
-inline constexpr std::array<mayhem::PathMarker,1> markers_8 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL3Back"},true}}};
+inline constexpr std::array<std::string_view,1> during_6 = {"superstructure.markPickupLate"};
+inline constexpr std::array<std::string_view,1> during_7 = {"superstructure.markPickupLate"};
+inline constexpr std::array<mayhem::PathMarker,1> markers_8 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL3Back"},true,mayhem::MarkerTrigger::Progress,0,0,0,true}}};
 inline constexpr std::array<mayhem::PathMarker,1> markers_11 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true}}};
-inline constexpr std::array<mayhem::PathMarker,2> markers_12 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true},{mayhem::MarkerKind::Rotation,0.5,2.3532,{},true}}};
-inline constexpr std::array<std::string_view,1> during_12 = {"superstructure.markPickup"};
-inline constexpr std::array<std::string_view,1> during_13 = {"superstructure.markPickup"};
-inline constexpr std::array<mayhem::PathMarker,1> markers_14 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL3Back"},true}}};
+inline constexpr std::array<mayhem::PathMarker,2> markers_12 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true},{mayhem::MarkerKind::Rotation,0.32,3.1416,{},true}}};
+inline constexpr std::array<std::string_view,1> during_12 = {"superstructure.markPickupClose"};
+inline constexpr std::array<std::string_view,1> during_13 = {"superstructure.markPickupClose"};
+inline constexpr std::array<mayhem::PathMarker,1> markers_14 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL3Back"},true,mayhem::MarkerTrigger::Progress,0,0,0,true}}};
 inline constexpr std::array<mayhem::PathMarker,1> markers_17 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true}}};
-inline constexpr std::array<mayhem::PathMarker,2> markers_18 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true},{mayhem::MarkerKind::Rotation,0.5,-2.3533,{},true}}};
-inline constexpr std::array<std::string_view,1> during_18 = {"superstructure.markPickup"};
-inline constexpr std::array<std::string_view,1> during_19 = {"superstructure.markPickup"};
-inline constexpr std::array<mayhem::PathMarker,1> markers_20 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL4Back"},true}}};
+inline constexpr std::array<mayhem::PathMarker,2> markers_18 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.punch"},true},{mayhem::MarkerKind::Rotation,0.32,3.1416,{},true}}};
+inline constexpr std::array<std::string_view,1> during_18 = {"superstructure.markPickupLate"};
+inline constexpr std::array<std::string_view,1> during_19 = {"superstructure.markPickupLate"};
+inline constexpr std::array<mayhem::PathMarker,2> markers_20 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL4Back"},true,mayhem::MarkerTrigger::Progress,0,0,0,true},{mayhem::MarkerKind::Rotation,0.68,3.1416,{},true}}};
 inline constexpr std::array<mayhem::AutoNode,24> nodes = {{
-  {"abba-1-around",mayhem::NodeKind::Pose,{{4.6,6.1,3.1416},0.12,0.2,0.5,0,0.5,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},5,"",{3,3.5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,1,true},
-  {"abba-1-arc1",mayhem::NodeKind::Pose,{{3.3,5.5,3.1416},0.15,0.2,3,0,0.35,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},5,"",{3,3.5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,2,true},
-  {"abba-1-arc2",mayhem::NodeKind::Pose,{{2.62,4.75,3.1416},0.15,0.2,3,0,0.35,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_2.data(),markers_2.size(),0},5,"",{2.2,3,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,3,true},
-  {"abba-1-in",mayhem::NodeKind::Pose,{{3.1008,4.1902,3.1416},0.03,0.035,0.12,0.06,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,nullptr,0,0},5,"",{3,7,6,12,8,4,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
+  {"abba-1-around",mayhem::NodeKind::Pose,{{4.423,5.923,3.1416},0.12,0.2,0.5,0,0.15,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},5,"",{4,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,1,true},
+  {"abba-1-arc1",mayhem::NodeKind::Pose,{{3.3,5.5,3.1416},0.15,0.2,3,0,0.35,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},5,"",{3.5,4.5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,2,true},
+  {"abba-1-arc2",mayhem::NodeKind::Pose,{{2.62,4.75,3.1416},0.15,0.2,3,0,0.7,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_2.data(),markers_2.size(),0},5,"",{2.2,3,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,3,true},
+  {"abba-1-in",mayhem::NodeKind::Pose,{{3.1008,4.1902,3.1416},0.03,0.035,0.17,0.02,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,nullptr,0,0},5,"",{3,7,6,12,8,4,0.45,2,0.26,true,1.65,0.06},nullptr,0,-1,false},
   {"abba-1-arm",mayhem::NodeKind::Action,{},2.5,"superstructure.prepL4Back",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-1-score",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-2-out",mayhem::NodeKind::Pose,{{2.8517,4.1685,-3.0545},0.05,0.06,0.5,0,0.12,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_6.data(),markers_6.size(),0},4,"",{3.5,4,6,12,3,6,0.45,6,0,true,0,0.06},during_6.data(),during_6.size(),-1,true},
   {"abba-2-punch",mayhem::NodeKind::Pose,{{1.269,4.0303,-3.0545},0.04,0.06,0.3,0,3,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},4,"",{1.4,3,6,12,3,6,0.45,6,0,true,0,0.06},during_7.data(),during_7.size(),-1,true},
-  {"abba-2-in",mayhem::NodeKind::Pose,{{3.2008,3.8616,3.1416},0.015,0.035,0.12,0.06,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_8.data(),markers_8.size(),0},5,"",{3,7,6,12,8,4,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
+  {"abba-2-in",mayhem::NodeKind::Pose,{{3.2008,3.8616,3.1416},0.022,0.04,0.17,0.02,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_8.data(),markers_8.size(),0},5,"",{3.5,7,6,12,8,6,0.45,2,0.23,true,3,0.035},nullptr,0,-1,false},
   {"abba-2-arm",mayhem::NodeKind::Action,{},2.5,"superstructure.prepL3Back",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-2-score",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-3-reset",mayhem::NodeKind::Pose,{{2.594,4.4721,2.3532},0.08,0.08,0.4,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_11.data(),markers_11.size(),0},4,"",{2.5,3.5,6,12,3,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-3-out",mayhem::NodeKind::Pose,{{2.594,4.4721,2.3532},0.05,0.06,0.5,0,0.12,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_12.data(),markers_12.size(),0},4,"",{3.5,4,6,12,3,6,0.45,6,0,true,0,0.06},during_12.data(),during_12.size(),-1,true},
-  {"abba-3-punch",mayhem::NodeKind::Pose,{{1.2545,5.8195,2.3532},0.04,0.06,0.3,0,3,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},4,"",{1.4,3,6,12,3,6,0.45,6,0,true,0,0.06},during_13.data(),during_13.size(),-1,true},
-  {"abba-3-in",mayhem::NodeKind::Pose,{{3.2008,4.1902,3.1416},0.015,0.06,0.12,0.02,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_14.data(),markers_14.size(),0},5,"",{3,7,6,12,8,4,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
+  {"abba-3-punch",mayhem::NodeKind::Pose,{{1.17,5.905,2.3532},0.04,0.06,0.3,0,3,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},4,"",{1.4,3,6,12,3,6,0.45,6,0,true,0,0.06},during_13.data(),during_13.size(),-1,true},
+  {"abba-3-in",mayhem::NodeKind::Pose,{{3.2008,4.1902,3.1416},0.022,0.04,0.17,0.02,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_14.data(),markers_14.size(),0},5,"",{3.5,7,6,12,8,6,0.45,2,0.23,true,3,0.035},nullptr,0,-1,false},
   {"abba-3-arm",mayhem::NodeKind::Action,{},2.5,"superstructure.prepL3Back",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-3-score",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-4-reset",mayhem::NodeKind::Pose,{{2.594,3.5799,-2.3533},0.08,0.08,0.4,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_17.data(),markers_17.size(),0},4,"",{2.5,3.5,6,12,3,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-4-out",mayhem::NodeKind::Pose,{{2.594,3.5799,-2.3533},0.05,0.06,0.5,0,0.12,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_18.data(),markers_18.size(),0},4,"",{3.5,4,6,12,3,6,0.45,6,0,true,0,0.06},during_18.data(),during_18.size(),-1,true},
   {"abba-4-punch",mayhem::NodeKind::Pose,{{1.2545,2.2325,-2.3533},0.04,0.06,0.3,0,3,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},4,"",{1.4,3,6,12,3,6,0.45,6,0,true,0,0.06},during_19.data(),during_19.size(),-1,true},
-  {"abba-4-in",mayhem::NodeKind::Pose,{{3.1008,3.8616,3.1416},0.055,0.05,0.28,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_20.data(),markers_20.size(),0},5,"",{3.5,7,6,12,8,6,0.45,2,0.4,true,3,0.035},nullptr,0,-1,false},
+  {"abba-4-in",mayhem::NodeKind::Pose,{{3.1008,3.8616,3.1416},0.035,0.024,0.16,0.02,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_20.data(),markers_20.size(),0},5,"",{3.5,7,6,12,8,6,0.45,2,0.3,true,3,0.035},nullptr,0,-1,false},
   {"abba-4-arm",mayhem::NodeKind::Action,{},2.5,"superstructure.prepL4Back",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-4-score",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-done",mayhem::NodeKind::Finish,{},1,"",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
@@ -561,21 +561,21 @@ inline constexpr std::array<std::string_view,3> signalKeys = {{
 }};
 inline constexpr mayhem::RoutineView routine{"abba-4-coral","abba-1-around",nodes.data(),nodes.size(),transitions.data(),transitions.size(),signalKeys.data(),signalKeys.size()};
 // Path preview: the editor's path-only playback, about every 0.1 m, blue origin (mayhem::PreviewPath).
-inline constexpr std::array<mayhem::Pose,84> preview = {{
-  {7.2,6.15,-3.1416},{7.091,6.148,-3.1416},{6.986,6.146,-3.1416},{6.877,6.144,-3.1416},{6.745,6.141,-3.1416},{6.632,6.139,-3.1416},
-  {6.506,6.137,-3.1416},{6.367,6.134,-3.1416},{6.216,6.131,-3.1416},{6.108,6.129,-3.1416},{5.995,6.127,-3.1416},{5.876,6.125,-3.1416},
-  {5.756,6.122,-3.1416},{5.636,6.12,-3.1416},{5.516,6.118,-3.1416},{5.396,6.115,-3.1416},{5.276,6.113,-3.1416},{5.156,6.111,-3.1416},
-  {5.036,6.108,-3.1416},{4.917,6.102,-3.1416},{4.798,6.09,-3.1416},{4.68,6.072,-3.1416},{4.564,6.049,-3.1416},{4.449,6.021,-3.1416},
-  {4.335,5.987,-3.1416},{4.223,5.948,-3.1416},{4.113,5.903,-3.1416},{4.007,5.855,-3.1416},{3.906,5.805,-3.1416},{3.81,5.756,-3.1416},
-  {3.72,5.71,-3.1416},{3.593,5.645,-3.1416},{3.476,5.581,-3.1416},{3.365,5.51,-3.1416},{3.261,5.429,-3.1416},{3.164,5.341,-3.1416},
-  {3.074,5.245,-3.1416},{2.984,5.148,-3.1416},{2.895,5.051,-3.1416},{2.806,4.953,-3.1416},{2.732,4.851,-3.1416},{2.684,4.745,-3.1416},
-  {2.661,4.642,-3.1416},{2.667,4.516,-3.1416},{2.713,4.411,-3.1416},{2.791,4.336,-3.1416},{2.903,4.294,-3.1416},{2.997,4.256,-3.1416},
-  {3.083,4.205,-3.1416},{2.971,4.182,-3.1121},{2.863,4.151,-3.1045},{2.843,4.053,-3.115},{2.909,3.969,-3.1195},{3.005,3.922,-3.1231},
-  {3.104,3.885,-3.1283},{3.075,3.983,3.0295},{3.001,4.058,2.9203},{2.909,4.152,2.7685},{2.83,4.232,2.6395},{2.759,4.304,2.5479},
-  {2.678,4.387,2.47},{2.607,4.463,2.4334},{2.584,4.557,2.6119},{2.695,4.541,2.7661},{2.797,4.486,2.823},{2.891,4.422,2.8735},
-  {2.988,4.353,2.9297},{3.077,4.287,2.9869},{3.158,4.224,3.0523},{3.124,4.117,-3.1056},{3.045,4.038,-2.9983},{2.962,3.953,-2.8656},
-  {2.888,3.878,-2.7368},{2.81,3.799,-2.6131},{2.721,3.708,-2.5088},{2.642,3.629,-2.4466},{2.567,3.544,-2.4386},{2.561,3.49,-2.6291},
-  {2.622,3.503,-2.7917},{2.732,3.567,-2.8783},{2.824,3.637,-2.9296},{2.918,3.711,-2.9843},{3.002,3.779,-3.0372},{3.075,3.839,-3.0961},
+inline constexpr std::array<mayhem::Pose,80> preview = {{
+  {7.2,6.15,-3.1416},{7.09,6.141,-3.1416},{6.961,6.13,-3.1416},{6.859,6.122,-3.1416},{6.74,6.112,-3.1416},{6.602,6.101,-3.1416},
+  {6.5,6.093,-3.1416},{6.391,6.084,-3.1416},{6.273,6.074,-3.1416},{6.148,6.064,-3.1416},{6.014,6.053,-3.1416},{5.872,6.041,-3.1416},
+  {5.723,6.029,-3.1416},{5.565,6.016,-3.1416},{5.406,6.003,-3.1416},{5.247,5.99,-3.1416},{5.087,5.977,-3.1416},{4.928,5.964,-3.1416},
+  {4.775,5.952,-3.1416},{4.631,5.94,-3.1416},{4.491,5.929,-3.1416},{4.353,5.912,-3.1416},{4.218,5.889,-3.1416},{4.086,5.859,-3.1416},
+  {3.96,5.825,-3.1416},{3.84,5.787,-3.1416},{3.726,5.746,-3.1416},{3.619,5.702,-3.1416},{3.518,5.656,-3.1416},{3.423,5.609,-3.1416},
+  {3.333,5.559,-3.1416},{3.246,5.508,-3.1416},{3.124,5.426,-3.1416},{3.012,5.339,-3.1416},{2.91,5.245,-3.1416},{2.827,5.137,-3.1416},
+  {2.768,5.023,-3.1416},{2.734,4.91,-3.1416},{2.725,4.804,-3.1416},{2.745,4.684,-3.1416},{2.794,4.594,-3.1416},{2.857,4.503,-3.1416},
+  {2.924,4.412,-3.1416},{2.989,4.328,-3.1416},{3.053,4.247,-3.1416},{2.963,4.187,-3.1111},{2.856,4.15,-3.1069},{2.839,4.048,-3.1193},
+  {2.908,3.963,-3.1233},{3.009,3.916,-3.1266},{3.114,3.882,-3.1318},{3.067,3.985,-3.1386},{2.994,4.061,-3.1394},{2.902,4.155,3.113},
+  {2.824,4.235,3.0462},{2.754,4.307,2.9531},{2.674,4.39,2.8121},{2.603,4.466,2.6945},{2.631,4.563,2.8192},{2.741,4.523,2.9055},
+  {2.846,4.455,2.9511},{2.937,4.391,2.9898},{3.029,4.324,3.0304},{3.111,4.262,3.0689},{3.165,4.176,3.1183},{3.087,4.096,3.1223},
+  {2.999,4.003,3.1283},{2.908,3.908,-3.1219},{2.83,3.827,-3.0549},{2.76,3.753,-2.962},{2.679,3.669,-2.8211},{2.604,3.59,-2.6895},
+  {2.549,3.503,-2.6337},{2.605,3.496,-2.8131},{2.707,3.549,-2.9682},{2.802,3.62,-3.0376},{2.882,3.682,-3.0792},{2.963,3.747,-3.1087},
+  {3.042,3.811,-3.1281},{3.09,3.852,-3.1378},
 }};
 inline constexpr mayhem::RoutineInfo info{name,routine,startPose,preview.data(),preview.size()};
 }

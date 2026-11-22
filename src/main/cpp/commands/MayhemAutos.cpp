@@ -88,6 +88,7 @@ class SuiteRoutine final : public AutoRoutine {
     BindStagedPickup("superstructure.markPickup", kStrikeM);
     // The Staged 2 Coral approach needs the wrist to swing closer to the coral.
     BindStagedPickup("superstructure.markPickupLate", 0.84);
+    BindStagedPickup("superstructure.markPickupClose", 0.79);
     // From here on the arm sweeps the reef algae in its way off as it comes down from a back-side
     // L4 (Superstructure::SetKnockReefAlgae), until the routine ends.
     runner_.Bind("superstructure.knockReefAlgae",
@@ -199,7 +200,7 @@ class SuiteRoutine final : public AutoRoutine {
   }
   void Periodic() override {
     if (pendingGoal_) {
-      if (ss_.GetGoal() == pendingTarget_ || !ss_.CoralSeen()) {
+      if (ss_.GetGoal() == pendingTarget_ || (!ss_.HasCoral() && !ss_.CoralSeen())) {
         pendingGoal_ = nullptr;  // on its way, or the coral got away
       } else if (ss_.HasCoral()) {
         ss_.SetAutoBackSide(pendingBack_);
