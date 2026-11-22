@@ -457,8 +457,9 @@ void Superstructure::ApplyArm() {
   m_mass = anti_tip::Compute(now, payload);
   m_pivotAccel = std::clamp(anti_tip::MaxPivotAccel(m_mass) / (2 * std::numbers::pi),
                             pivot::kMinAccelRotPerS2, pivot::kAccelRotPerS2);
+  const bool rearBarge = GetGoal() == Goal::PREP_BARGE && m_backSide;
   if (GetGoal() == Goal::PREP_BARGE) {
-    // Keep the pivot's reaction down while the drivetrain and the rear wrist are also moving.
+    // Keep the pivot's reaction down while the drivetrain and wrist are also moving.
     constexpr double kBargePivotAccelRotPerS2 = 1.55;
     m_pivotAccel = std::min(m_pivotAccel, kBargePivotAccelRotPerS2);
   }
@@ -492,8 +493,7 @@ void Superstructure::ApplyArm() {
   const double pivotAhead =
       now.pivot + m_pivot.Velocity() * 2 * std::numbers::pi * sp::kReachLookaheadS;
   const auto command = [&](double pivotTarget, double extension, double wristTarget) {
-    if (GetGoal() == Goal::PREP_BARGE && m_backSide &&
-        std::abs(now.wrist - goal.wrist) > 18 * arm::kDeg) {
+    if (rearBarge && std::abs(now.wrist - goal.wrist) > 18 * arm::kDeg) {
       // The loaded wrist has to turn up before the carriage can rise at the rear shot.
       extension = std::min(extension, sp::kAlgaeHigh.extensionM);
     }
@@ -551,7 +551,12 @@ void Superstructure::ApplyArm() {
       }
     }
     m_elevator.SetPosition(std::max(0.0, std::min(extension, limit)), elevatorFf);
-    m_wrist.SetPosition(ToRotations(wrist), wristFf);
+    if (rearBarge) {
+      // The loaded wrist turns nearly a quarter rotation as the chassis backs toward the net.
+      m_wrist.SetPosition(ToRotations(wrist), wristFf, 1.05, 4.5);
+    } else {
+      m_wrist.SetPosition(ToRotations(wrist), wristFf);
+    }
   };
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:

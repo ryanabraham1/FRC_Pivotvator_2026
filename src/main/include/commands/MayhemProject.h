@@ -97,7 +97,7 @@ inline bool guard_20([[maybe_unused]] const mayhem::RobotHooks& h) { return (std
 inline bool guard_21([[maybe_unused]] const mayhem::RobotHooks& h) { return (std::optional<bool>{true}).value_or(false); }
 inline constexpr std::array<mayhem::PathMarker,1> markers_0 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.prepL4"},true}}};
 inline constexpr std::array<mayhem::PathMarker,1> markers_4 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.algaeLow"},true}}};
-inline constexpr std::array<mayhem::PathMarker,1> markers_6 = {{{mayhem::MarkerKind::Event,0.09,0,std::string_view{"superstructure.bargeBack"},true}}};
+inline constexpr std::array<mayhem::PathMarker,1> markers_6 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.bargeBack"},true}}};
 inline constexpr std::array<mayhem::PathMarker,1> markers_10 = {{{mayhem::MarkerKind::Event,0.1,0,std::string_view{"superstructure.algaeHigh"},true}}};
 inline constexpr std::array<mayhem::PathMarker,1> markers_12 = {{{mayhem::MarkerKind::Event,0,0,std::string_view{"superstructure.bargeBack"},true}}};
 inline constexpr std::array<mayhem::PathMarker,1> markers_16 = {{{mayhem::MarkerKind::Event,0.1,0,std::string_view{"superstructure.algaeHigh"},true}}};
@@ -119,8 +119,8 @@ inline constexpr std::array<mayhem::AutoNode,23> nodes = {{
   {"center-barge-3-barge",mayhem::NodeKind::Pose,{{7.75,4.95,-2.93},0.06,0.08,0.15,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,nullptr,0,0},5,"",{3.5,4.6,6,12,6,6,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
   {"center-barge-3-armup",mayhem::NodeKind::Action,{},2.5,"superstructure.bargeBack",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"center-barge-3-throw",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
-  {"center-barge-4-standoff",mayhem::NodeKind::Pose,{{5.234,2.7361,2.0944},0.05,0.055,0.3,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_16.data(),markers_16.size(),0},5,"",{3.5,4.2,6,12,6,6,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
-  {"center-barge-4-algae",mayhem::NodeKind::Pose,{{5.1385,2.9188,2.0944},0.03,0.08,0.3,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,nullptr,0,0},5,"",{0.8,2.8,6,12,6,4,0.45,2,0,true,3,0.09},nullptr,0,-1,false},
+  {"center-barge-4-standoff",mayhem::NodeKind::Pose,{{5.234,2.7361,2.0944},0.04,0.038,0.3,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_16.data(),markers_16.size(),0},5,"",{3.5,4.2,6,12,6,6,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
+  {"center-barge-4-algae",mayhem::NodeKind::Pose,{{5.1385,2.9188,2.0944},0.03,0.08,0.3,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,nullptr,0,0},5,"",{0.65,2.8,6,12,6,4,0.45,2,0,true,3,0.12},nullptr,0,-1,false},
   {"center-barge-4-back",mayhem::NodeKind::Pose,{{5.3585,2.5204,2.0944},0.12,0.08,0.3,0,0.45,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_18.data(),markers_18.size(),0},5,"",{2.5,5,6,12,3,4,0.45,2,0,true,0,0.06},nullptr,0,19,true},
   {"center-barge-4-barge",mayhem::NodeKind::Pose,{{7.8,4.82,-3.12},0.06,0.08,0.15,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,nullptr,0,0},5,"",{3.5,4.6,6,12,6,6,0.45,2,0,true,3,0.06},nullptr,0,-1,false},
   {"center-barge-4-armup",mayhem::NodeKind::Action,{},2.5,"superstructure.bargeBack",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
@@ -175,12 +175,12 @@ inline constexpr std::array<mayhem::Pose,129> preview = {{
   {7.223,4.537,-3.0115},{7.114,4.439,-3.0533},{7.036,4.368,-3.0844},{6.952,4.292,-3.1182},{6.864,4.212,3.1286},{6.771,4.128,3.0895},
   {6.674,4.04,3.0478},{6.581,3.956,3.0039},{6.491,3.874,2.9587},{6.404,3.796,2.913},{6.32,3.72,2.8671},{6.24,3.647,2.8216},
   {6.163,3.578,2.7768},{6.054,3.479,2.7114},{5.953,3.387,2.6486},{5.858,3.301,2.5889},{5.771,3.222,2.5325},{5.691,3.15,2.4797},
-  {5.595,3.063,2.4148},{5.512,2.988,2.3565},{5.426,2.91,2.2929},{5.346,2.837,2.23},{5.268,2.767,2.1565},{5.197,2.846,2.1403},
-  {5.277,2.928,2.1589},{5.37,2.965,2.1763},{5.488,3.018,2.1997},{5.592,3.067,2.222},{5.71,3.127,2.2487},{5.84,3.198,2.28},
-  {5.933,3.252,2.3035},{6.031,3.312,2.3292},{6.132,3.378,2.357},{6.236,3.451,2.387},{6.339,3.531,2.4192},{6.437,3.611,2.4531},
-  {6.531,3.689,2.4881},{6.621,3.764,2.5237},{6.707,3.837,2.5593},{6.789,3.908,2.5948},{6.868,3.976,2.6297},{6.979,4.073,2.6807},
-  {7.082,4.164,2.7297},{7.177,4.249,2.7763},{7.265,4.328,2.8203},{7.345,4.4,2.8616},{7.441,4.487,2.9123},{7.523,4.563,2.9579},
-  {7.61,4.643,3.0076},{7.689,4.716,3.0568},{7.761,4.784,3.11},
+  {5.595,3.063,2.4148},{5.512,2.988,2.3565},{5.426,2.91,2.2929},{5.346,2.837,2.23},{5.268,2.767,2.1565},{5.193,2.838,2.1242},
+  {5.256,2.921,2.1439},{5.368,2.965,2.165},{5.486,3.017,2.1886},{5.59,3.067,2.2111},{5.708,3.127,2.2381},{5.838,3.197,2.2697},
+  {5.931,3.251,2.2935},{6.029,3.311,2.3194},{6.13,3.377,2.3476},{6.234,3.45,2.3779},{6.337,3.53,2.4105},{6.435,3.61,2.4448},
+  {6.529,3.688,2.4802},{6.619,3.763,2.5161},{6.705,3.836,2.5522},{6.788,3.907,2.588},{6.866,3.975,2.6233},{6.978,4.072,2.6749},
+  {7.081,4.163,2.7244},{7.176,4.248,2.7716},{7.264,4.327,2.8161},{7.344,4.4,2.8579},{7.44,4.487,2.9092},{7.523,4.563,2.9553},
+  {7.609,4.642,3.0056},{7.689,4.716,3.0554},{7.761,4.784,3.1092},
 }};
 inline constexpr mayhem::RoutineInfo info{name,routine,startPose,preview.data(),preview.size()};
 }
@@ -523,7 +523,7 @@ inline constexpr std::array<mayhem::AutoNode,24> nodes = {{
   {"abba-2-score",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-3-reset",mayhem::NodeKind::Pose,{{2.594,4.4721,2.3532},0.08,0.08,0.4,0,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_11.data(),markers_11.size(),0},4,"",{2.5,3.5,6,12,3,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-3-out",mayhem::NodeKind::Pose,{{2.594,4.4721,2.3532},0.05,0.06,0.5,0,0.12,mayhem::HeadingMode::Fixed,0,0,false,false,true,markers_12.data(),markers_12.size(),0},4,"",{3.5,4,6,12,3,6,0.45,6,0,true,0,0.06},during_12.data(),during_12.size(),-1,true},
-  {"abba-3-punch",mayhem::NodeKind::Pose,{{1.17,5.905,2.3532},0.04,0.06,0.3,0,3,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},4,"",{1.4,3,6,12,3,6,0.45,6,0,true,0,0.06},during_13.data(),during_13.size(),-1,true},
+  {"abba-3-punch",mayhem::NodeKind::Pose,{{1.17,5.905,2.3532},0.04,0.06,0.3,0,3,mayhem::HeadingMode::Fixed,0,0,false,false,true,nullptr,0,0},4,"",{1.34,3,6,12,3,6,0.45,6,0,true,0,0.06},during_13.data(),during_13.size(),-1,true},
   {"abba-3-in",mayhem::NodeKind::Pose,{{3.2008,4.1902,3.1416},0.022,0.04,0.17,0.02,0,mayhem::HeadingMode::Fixed,0,0,true,false,true,markers_14.data(),markers_14.size(),0},5,"",{3.5,7,3.5,8,8,6,0.45,2,0.23,true,3,0.035},nullptr,0,-1,false},
   {"abba-3-arm",mayhem::NodeKind::Action,{},2.5,"superstructure.prepL3Back",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
   {"abba-3-score",mayhem::NodeKind::Action,{},2,"superstructure.score",{4.2,5,6,12,5,4,0.45,2,0,true,0,0.06},nullptr,0,-1,false},
@@ -581,10 +581,10 @@ inline constexpr std::array<mayhem::Pose,80> preview = {{
   {2.768,5.023,-3.1416},{2.734,4.91,-3.1416},{2.725,4.804,-3.1416},{2.745,4.684,-3.1416},{2.794,4.594,-3.1416},{2.857,4.503,-3.1416},
   {2.924,4.412,-3.1416},{2.989,4.328,-3.1416},{3.053,4.247,-3.1416},{2.963,4.187,-3.1111},{2.856,4.15,-3.1069},{2.839,4.048,-3.1193},
   {2.908,3.963,-3.1233},{3.009,3.916,-3.1266},{3.114,3.882,-3.1318},{3.067,3.985,-3.1386},{2.994,4.061,-3.1394},{2.902,4.155,3.113},
-  {2.824,4.235,3.0462},{2.754,4.307,2.9531},{2.674,4.39,2.8121},{2.603,4.466,2.6897},{2.631,4.563,2.6493},{2.741,4.523,2.7778},
-  {2.846,4.455,2.9189},{2.937,4.391,3.0153},{3.029,4.324,3.0755},{3.111,4.262,3.1109},{3.165,4.176,3.1351},{3.087,4.096,3.1362},
-  {2.999,4.003,3.1379},{2.908,3.908,-3.1161},{2.83,3.827,-3.051},{2.76,3.753,-2.9593},{2.679,3.669,-2.8195},{2.604,3.59,-2.6885},
-  {2.549,3.503,-2.6338},{2.605,3.496,-2.8142},{2.707,3.549,-2.9688},{2.802,3.62,-3.038},{2.882,3.682,-3.0795},{2.963,3.747,-3.1088},
+  {2.826,4.234,3.0463},{2.737,4.325,2.9207},{2.661,4.403,2.7807},{2.582,4.491,2.6394},{2.673,4.55,2.6724},{2.774,4.501,2.797},
+  {2.876,4.433,2.9365},{2.962,4.372,3.0255},{3.049,4.308,3.0805},{3.134,4.244,3.1166},{3.128,4.136,3.1353},{3.056,4.061,3.1366},
+  {2.978,3.981,3.1382},{2.909,3.908,-3.1162},{2.831,3.827,-3.0511},{2.76,3.753,-2.9594},{2.68,3.669,-2.8195},{2.604,3.59,-2.6886},
+  {2.549,3.503,-2.6338},{2.605,3.496,-2.8143},{2.707,3.549,-2.9688},{2.802,3.62,-3.038},{2.882,3.682,-3.0795},{2.963,3.747,-3.1088},
   {3.042,3.811,-3.1282},{3.09,3.852,-3.1379},
 }};
 inline constexpr mayhem::RoutineInfo info{name,routine,startPose,preview.data(),preview.size()};

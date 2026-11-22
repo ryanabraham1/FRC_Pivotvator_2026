@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 37,
+  "revision": 40,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -422,7 +422,7 @@
             "markers": [
               {
                 "kind": "event",
-                "t": 0.09,
+                "t": 0,
                 "key": "superstructure.bargeBack"
               }
             ]
@@ -613,8 +613,8 @@
             "x": 5.234,
             "y": 2.7361,
             "heading": 2.0944,
-            "translationTolerance": 0.05,
-            "rotationTolerance": 0.055,
+            "translationTolerance": 0.04,
+            "rotationTolerance": 0.038,
             "velocityTolerance": 0.3,
             "settleTime": 0,
             "handoffRadius": 0,
@@ -654,11 +654,11 @@
             "markers": []
           },
           "constraints": {
-            "maxVelocity": 0.8,
+            "maxVelocity": 0.65,
             "translationKp": 6,
             "stopDeceleration": 3,
             "maxAcceleration": 2.8,
-            "stopLag": 0.09
+            "stopLag": 0.12
           }
         },
         {
@@ -2679,7 +2679,7 @@
           "timeout": 4,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 1.4,
+            "maxVelocity": 1.34,
             "maxAcceleration": 3.0,
             "translationKp": 3,
             "rotationKp": 6,

@@ -385,19 +385,23 @@ void RobotContainer::UpdateDrive() {
       return m_alignTarget->TransformBy(
           frc::Transform2d{units::meter_t{outward * distance}, 0_m, frc::Rotation2d{}});
     };
+    const bool highAlgae = m_superstructure.GetGoal() == Superstructure::Goal::INTAKE_ALGAE_HIGH;
+    // Leave room for the elevator to pass the branch tips before driving in for high algae.
+    constexpr double kHighAlgaeWaitM = 0.30;
+    const double armWaitDistance = highAlgae ? kHighAlgaeWaitM : align::kArmWaitDistance;
+    const bool armReady = highAlgae ? m_superstructure.NearGoal() : m_superstructure.AtGoal();
     const bool inLane = out > -0.05 && std::abs(rel.Y().value()) < align::kLaneHalfWidth;
     if (!inLane && pose.Translation().Distance(m_alignTarget->Translation()).value() > 0.10) {
       m_drivetrain.DriveToPose(backedOut(align::kApproachDistance), maxSpeed, align::kMaxOmega,
                                0.08, 0.1);
       m_aligned = false;
       m_alignedLog.Set(false);
-    } else if (!m_alignCommitted && !m_superstructure.AtGoal() && out < align::kArmWaitDistance &&
-               scoring_targets::ReefBumperGap(*m_alignTarget, suite_autos::IsRed()) > 0.5) {
-      // Away from the reef (a station, the processor), the arm is still moving: wait in the lane
-      // so it never swings into the wall, then drive the last bit in with it set. At the reef the
-      // robot drives straight in: the reef keep-out (ReefClearance.h) holds it off only as far
-      // as the arm's move needs.
-      m_drivetrain.DriveToPose(backedOut(align::kArmWaitDistance), maxSpeed, align::kMaxOmega);
+    } else if (!m_alignCommitted && !armReady &&
+               (highAlgae || (out < armWaitDistance &&
+                             scoring_targets::ReefBumperGap(*m_alignTarget, suite_autos::IsRed()) > 0.5))) {
+      // Wait in the lane for the arm to clear the structure. The reef keep-out also limits
+      // the approach as the arm passes through individual pipe heights.
+      m_drivetrain.DriveToPose(backedOut(armWaitDistance), maxSpeed, align::kMaxOmega);
       m_aligned = false;
       m_alignedLog.Set(false);
     } else {
