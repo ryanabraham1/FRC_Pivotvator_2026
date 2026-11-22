@@ -79,13 +79,13 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   /** Blue-origin field speeds from Mayhem; request storage lives as long as the drivetrain. */
   void ApplyMayhemSpeeds(frc::ChassisSpeeds speeds);
   /**
-   * The same, for a path that ends at {@code stopAt}: the speed is also capped to what the robot
-   * can brake from in the distance left, within the anti-tip limit for the arm's pose now and at
-   * its goal (the arm is usually rising on the way in). The path follower's own approach is
-   * proportional to distance, which asks for more braking than the robot has with the arm up and
-   * overshoots; with this the robot arrives at the limit and stops on the point.
+   * What the robot can brake at (m/s^2) on its way to a stop at {@code stopAt}: a share of the
+   * anti-tip limit for the arm's pose now and at its goal (the arm is usually rising on the way
+   * in), against the direction of travel. Mayhem's path follower brakes to this
+   * (AutoRunner::SetStopDeceleration), so the robot arrives at the limit and stops on the point
+   * instead of overshooting it.
    */
-  void ApplyMayhemSpeeds(frc::ChassisSpeeds speeds, const frc::Translation2d& stopAt);
+  double StopBrake(const frc::Translation2d& stopAt);
 
   /** What the anti-tip limit needs each loop: the robot's mass state and the pivot's swing. */
   struct TipState {
@@ -160,8 +160,7 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   logging::Output<double> m_tipAccelLog{"Drivetrain/AntiTipAccelLimit"};
   /** Stopping on a path's end point: the share of the anti-tip limit used to brake, its cap
    * (m/s^2), and the wheels' velocity-loop lag (s). */
-  static constexpr double kStopBrakeShare = 0.75, kStopBrakeMax = 3.0, kStopLagS = 0.06;
-  logging::Output<double> m_stopSpeedLog{"Drivetrain/StopSpeedLimit"};
+  static constexpr double kStopBrakeShare = 0.75, kStopBrakeMax = 3.0;
   std::array<double, 2> m_tipCommand{0, 0};
   bool m_tipCommandValid = false;
   void Init();

@@ -185,35 +185,22 @@ void Drivetrain::ApplyMayhemSpeeds(frc::ChassisSpeeds speeds) {
   SetControl(m_suiteRequest);
 }
 
-void Drivetrain::ApplyMayhemSpeeds(frc::ChassisSpeeds speeds, const frc::Translation2d& stopAt) {
+double Drivetrain::StopBrake(const frc::Translation2d& stopAt) {
   const auto& pose = State().Pose;
   const double ex = stopAt.X().value() - pose.X().value();
   const double ey = stopAt.Y().value() - pose.Y().value();
   const double distance = std::hypot(ex, ey);
-  const double vx = speeds.vx.value(), vy = speeds.vy.value();
-  const double speed = std::hypot(vx, vy);
-  if (speed > 1e-3 && distance > 1e-3) {
-    // Braking is an acceleration against the direction of travel (robot frame).
-    const double yaw = pose.Rotation().Radians().value();
-    const double ux = -(ex * std::cos(yaw) + ey * std::sin(yaw)) / distance;
-    const double uy = -(-ex * std::sin(yaw) + ey * std::cos(yaw)) / distance;
-    const double brake =
-        kStopBrakeShare *
-        std::min({kStopBrakeMax,
-                  anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging, m_tip.pivotAccel),
-                  anti_tip::MaxDriveAccel(m_tip.goalMass, ux, uy, false, 0)});
-    // From where the robot will be once the wheels follow (their velocity loops lag ~60 ms).
-    const auto measured = GetFieldRelativeSpeeds();
-    const double closing = (measured.vx.value() * ex + measured.vy.value() * ey) / distance;
-    const double room = std::max(0.0, distance - std::max(0.0, closing) * kStopLagS);
-    const double limit = std::sqrt(2 * brake * room);
-    m_stopSpeedLog.Set(limit);
-    if (speed > limit) {
-      speeds.vx = units::meters_per_second_t{vx * limit / speed};
-      speeds.vy = units::meters_per_second_t{vy * limit / speed};
-    }
+  if (distance < 1e-3) {
+    return kStopBrakeShare * kStopBrakeMax;
   }
-  ApplyMayhemSpeeds(speeds);
+  // Braking is an acceleration against the direction of travel (robot frame).
+  const double yaw = pose.Rotation().Radians().value();
+  const double ux = -(ex * std::cos(yaw) + ey * std::sin(yaw)) / distance;
+  const double uy = -(-ex * std::sin(yaw) + ey * std::cos(yaw)) / distance;
+  return kStopBrakeShare *
+         std::min({kStopBrakeMax,
+                   anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging, m_tip.pivotAccel),
+                   anti_tip::MaxDriveAccel(m_tip.goalMass, ux, uy, false, 0)});
 }
 
 void Drivetrain::ResetPose(frc::Pose2d const& pose) {

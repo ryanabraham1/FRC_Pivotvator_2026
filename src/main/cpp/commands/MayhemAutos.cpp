@@ -120,12 +120,12 @@ class SuiteRoutine final : public AutoRoutine {
     // L4 (Superstructure::SetKnockReefAlgae), until the routine ends.
     runner_.Bind("superstructure.knockReefAlgae",
                  mayhem::Instant([this] { ss_.SetKnockReefAlgae(true); }));
-    // A `during` action of a step that stops (a scoring pose): the robot brakes onto the point
-    // within the anti-tip limit for the arm's pose (Drivetrain::ApplyMayhemSpeeds with a stop
-    // point), so the step can use a high gain and speed without overshooting toward the reef.
-    runner_.Bind("drive.brakeToStop", {[this] { brakeToStop_ = true; },
-                                       [] { return mayhem::ActionStatus::Running; },
-                                       [this](bool) { brakeToStop_ = false; }});
+    // Steps with a braking profile use the lower of the configured deceleration and the
+    // anti-tip limit for the arm's current and requested poses.
+    runner_.SetStopDeceleration([this](const mayhem::StopQuery& q) {
+      if (q.node->constraints.stopDeceleration <= 0) return 0.0;
+      return drive_.StopBrake({units::meter_t{q.end.x}, units::meter_t{q.end.y}});
+    });
     // Score whatever is held at the current pose: done when it has left (or when there is nothing
     // to score, so a missed pickup does not stop the rest of the auto).
     runner_
@@ -220,7 +220,6 @@ class SuiteRoutine final : public AutoRoutine {
     failureHandled_ = false;
     ss_.SetKnockReefAlgae(false);
     pendingGoal_ = nullptr;
-    brakeToStop_ = false;
     coralKeepOut_ = coralContact_ = -1;
     runner_.Start(Velocity());
     statusLog_.Set("Running");
@@ -236,18 +235,8 @@ class SuiteRoutine final : public AutoRoutine {
       }
     }
     const auto raw = runner_.Tick(Pose(), Velocity());
-    // A step that asks for it (drive.brakeToStop): braked to a stop on its point within the
-    // anti-tip limit.
     const auto out = LimitForStagedCoral(raw);
-    const auto* stop = runner_.ActiveGoal();
-    if (brakeToStop_ && stop) {
-      drive_.ApplyMayhemSpeeds({units::meters_per_second_t{out.vx}, units::meters_per_second_t{out.vy},
-                                units::radians_per_second_t{out.omega}},
-                               frc::Translation2d{units::meter_t{stop->pose.x},
-                                                  units::meter_t{stop->pose.y}});
-    } else {
-      Output(out);
-    }
+    Output(out);
     const auto status = runner_.Status();
     if (status == mayhem::RunStatus::Failed && !failureHandled_) {
       failureHandled_ = true;
@@ -340,8 +329,9 @@ class SuiteRoutine final : public AutoRoutine {
   }
   /**
    * The staged coral the active step is going for: the spot nearest the step's own goal, or (the
-   * approach step, which ends short of it) nearest the goal of the step after it. Returns the
-   * distance to it from the robot (m) and the unit vector toward it.
+   * approach step, which ends short of it) nearest the goal of the step after it. A goal within
+   * kOwnSpotM of a spot is assigned to that spot. Returns the distance from the robot (m) and
+   * the unit vector toward the spot.
    */
   std::pair<double, std::array<double, 2>> StagedCoralAhead() const {
     const auto pose = drive_.State().Pose;
@@ -355,7 +345,7 @@ class SuiteRoutine final : public AutoRoutine {
         }
         for (std::size_t n = 0; n < routine.nodeCount; n++) {
           if (routine.nodes[n].id == routine.transitions[i].to &&
-              routine.nodes[n].kind == mayhem::NodeKind::Pose && SpotDistance(aim) > 0.3) {
+              routine.nodes[n].kind == mayhem::NodeKind::Pose && SpotDistance(aim) > kOwnSpotM) {
             aim = routine.nodes[n].goal.pose;
           }
         }
@@ -437,7 +427,6 @@ class SuiteRoutine final : public AutoRoutine {
   int scoredAtStart_ = 0;
   double intakeWaitStart_ = -1;
   double missSince_ = 1e18;
-  bool brakeToStop_ = false;
   const char* pendingGoal_ = nullptr;
   Goal pendingTarget_ = Goal::STOW;
   bool pendingBack_ = false;
@@ -456,6 +445,7 @@ class SuiteRoutine final : public AutoRoutine {
    *    (it is pushed up to 0.4 m along first); that close with nothing in, there is none.
    */
   static constexpr double kPickupMissedM = 0.20;
+  static constexpr double kOwnSpotM = 0.5;
   static constexpr double kPunchClearM = 0.05, kPunchSpeed = 1.4, kPunchBrake = 2.5, kStrikeM = 0.89,
                           kStrikeLeadS = 0.13, kCoralBrake = 3.0;
   bool failureHandled_ = false;

@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 16,
+  "revision": 18,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -25,7 +25,8 @@
       "maxAngularAcceleration": 12,
       "translationKp": 5,
       "rotationKp": 4,
-      "anticipateSpeedCaps": true
+      "anticipateSpeedCaps": true,
+      "stopLag": 0.06
     }
   },
   "signals": [
@@ -373,11 +374,9 @@
             "maxVelocity": 1.6,
             "maxAcceleration": 2.5,
             "translationKp": 3,
-            "rotationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "rotationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-2-algae",
@@ -393,17 +392,15 @@
             "rotationTolerance": 0.08,
             "velocityTolerance": 0.3,
             "settleTime": 0,
-            "handoffRadius": 3.0,
-            "stop": false,
+            "handoffRadius": 0,
+            "stop": true,
             "markers": []
           },
           "constraints": {
             "maxVelocity": 1.8,
-            "translationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-2-back",
@@ -456,11 +453,9 @@
             "rotationKp": 6,
             "maxVelocity": 3.5,
             "maxAcceleration": 4.0,
-            "translationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-2-armup",
@@ -511,11 +506,9 @@
             "maxVelocity": 3.5,
             "maxAcceleration": 4.0,
             "translationKp": 6,
-            "rotationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "rotationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-3-algae",
@@ -531,17 +524,15 @@
             "rotationTolerance": 0.08,
             "velocityTolerance": 0.3,
             "settleTime": 0,
-            "handoffRadius": 3.0,
-            "stop": false,
+            "handoffRadius": 0,
+            "stop": true,
             "markers": []
           },
           "constraints": {
             "maxVelocity": 1.8,
-            "translationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-3-back",
@@ -594,11 +585,9 @@
             "rotationKp": 6,
             "maxVelocity": 3.5,
             "maxAcceleration": 4.0,
-            "translationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-3-armup",
@@ -649,11 +638,9 @@
             "maxVelocity": 3.5,
             "maxAcceleration": 4.0,
             "translationKp": 6,
-            "rotationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "rotationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-4-algae",
@@ -669,17 +656,15 @@
             "rotationTolerance": 0.08,
             "velocityTolerance": 0.3,
             "settleTime": 0,
-            "handoffRadius": 3.0,
-            "stop": false,
+            "handoffRadius": 0,
+            "stop": true,
             "markers": []
           },
           "constraints": {
             "maxVelocity": 1.8,
-            "translationKp": 6
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 6,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "center-barge-4-back",
@@ -766,6 +751,7 @@
             "op": "eq",
             "value": true
           },
+          "interrupt": true,
           "name": "Algae held"
         },
         {
@@ -822,6 +808,7 @@
             "op": "eq",
             "value": true
           },
+          "interrupt": true,
           "name": "Algae held"
         },
         {
@@ -878,6 +865,7 @@
             "op": "eq",
             "value": true
           },
+          "interrupt": true,
           "name": "Algae held"
         },
         {
@@ -2391,11 +2379,9 @@
           "constraints": {
             "maxVelocity": 3.0,
             "maxAcceleration": 7,
-            "translationKp": 8
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 8,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "abba-1-arm",
@@ -2509,11 +2495,9 @@
           "constraints": {
             "maxVelocity": 3.0,
             "maxAcceleration": 7.0,
-            "translationKp": 8
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 8,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "abba-2-arm",
@@ -2639,9 +2623,9 @@
             "y": 4.1902,
             "heading": 3.1416,
             "translationTolerance": 0.015,
-            "rotationTolerance": 0.035,
+            "rotationTolerance": 0.06,
             "velocityTolerance": 0.12,
-            "settleTime": 0.06,
+            "settleTime": 0.02,
             "handoffRadius": 0.0,
             "stop": true,
             "markers": [
@@ -2657,11 +2641,9 @@
           "constraints": {
             "maxVelocity": 3.0,
             "maxAcceleration": 7.0,
-            "translationKp": 8
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 8,
+            "stopDeceleration": 3
+          }
         },
         {
           "id": "abba-3-arm",
@@ -2786,10 +2768,10 @@
             "x": 3.1008,
             "y": 3.8616,
             "heading": 3.1416,
-            "translationTolerance": 0.015,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.12,
-            "settleTime": 0.06,
+            "translationTolerance": 0.055,
+            "rotationTolerance": 0.05,
+            "velocityTolerance": 0.28,
+            "settleTime": 0,
             "handoffRadius": 0.0,
             "stop": true,
             "markers": [
@@ -2803,13 +2785,14 @@
           "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 3.0,
+            "maxVelocity": 3.5,
             "maxAcceleration": 7.0,
-            "translationKp": 8
-          },
-          "during": [
-            "drive.brakeToStop"
-          ]
+            "translationKp": 8,
+            "stopDeceleration": 3,
+            "minVelocity": 0.4,
+            "rotationKp": 6,
+            "stopLag": 0.035
+          }
         },
         {
           "id": "abba-4-arm",
