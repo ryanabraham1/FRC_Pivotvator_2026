@@ -19,8 +19,9 @@ namespace reefscape {
 inline constexpr const char* kPerimeterName = "perimeter";
 inline constexpr const char* kReefPrefix = "reef";
 inline constexpr const char* kStationPrefix = "station";
+inline constexpr const char* kBargePrefix = "barge";
 
-/** Walls, both reefs (hexagonal prisms) and the four coral station corners. */
+/** Walls, reefs, coral stations and the barge structure. */
 void BuildField(mayhem::sim::Terrain& terrain, mayhem::sim::Obstacles& obstacles);
 
 struct Point3 {

@@ -258,14 +258,65 @@ TEST(SuperstructureTest, ReefAlgaeToProcessorAndBarge) {
   r.h.Driver().SetRightBumperButton(true);
   EXPECT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 200));
   r.h.Driver().SetRightBumperButton(false);
-  r.Teleport(scoring_targets::BargePose(frc::Pose2d{8_m, 6_m, frc::Rotation2d{}}, false));
+  const auto barge = scoring_targets::BargePose(frc::Pose2d{8_m, 6_m, frc::Rotation2d{}}, false);
+  r.Teleport(BackedOut(barge));
   r.h.Tap(&PressLeftStick);
   ASSERT_TRUE(r.StepUntilAtGoal(2.5));
+  r.Teleport(barge);
   r.Score();
   r.h.Step(60);
   EXPECT_EQ(r.metrics().algaeNet, 1);
   EXPECT_EQ(r.ss().GetGoal(), Goal::STOW);
   EXPECT_EQ(r.metrics().armHits, 0);
+  EXPECT_EQ(r.metrics().obstacleHits, 0);
+}
+
+TEST(SuperstructureTest, BargeSwitchesSidesAndAlignsForARearShot) {
+  FieldRobot r{scoring_targets::FacePose(4, sp::kAlgaeHigh.standoffM + 0.8, false)};
+  r.h.Tap(&PovUp);
+  r.h.Driver().SetRightBumperButton(true);
+  ASSERT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 200));
+  r.h.Driver().SetRightBumperButton(false);
+
+  const frc::Pose2d near{7.05_m, 6_m, frc::Rotation2d{}};
+  r.Teleport(near);
+  r.h.Tap(&PressLeftStick);
+  ASSERT_TRUE(r.StepUntilAtGoal(2.5));
+  EXPECT_FALSE(r.ss().BackSide());
+
+  const frc::Pose2d turned{near.Translation(), frc::Rotation2d{180_deg}};
+  r.Teleport(turned);
+  EXPECT_TRUE(r.ss().BackSide());
+  r.Teleport(near);
+  EXPECT_FALSE(r.ss().BackSide());
+  r.Teleport(turned);
+  ASSERT_TRUE(r.ss().BackSide());
+
+  r.h.Driver().SetRightBumperButton(true);
+  r.h.Driver().SetRightTriggerAxis(1.0);
+  ASSERT_TRUE(r.h.StepUntil([&] { return r.ss().GetRollers() == Rollers::SCORING_ALGAE; }, 150));
+  ASSERT_TRUE(r.h.StepUntil([&] { return r.metrics().algaeNet == 1; }, 200));
+  EXPECT_EQ(r.metrics().armHits, 0);
+  EXPECT_EQ(r.metrics().obstacleHits, 0);
+}
+
+TEST(SuperstructureTest, BargeRimStripsAnAlgaeFromTheRollersOnContact) {
+  FieldRobot r{scoring_targets::FacePose(4, sp::kAlgaeHigh.standoffM + 0.8, false)};
+  auto& world = sim::PhysicsWorld::Get();
+  r.h.Tap(&PovUp);
+  r.h.Driver().SetRightBumperButton(true);
+  ASSERT_TRUE(r.h.StepUntil([&] { return r.ss().HasAlgae(); }, 200));
+  r.h.Driver().SetRightBumperButton(false);
+  r.Teleport(frc::Pose2d{7.05_m, 6_m, frc::Rotation2d{180_deg}});
+  r.h.Tap(&PressLeftStick);
+  ASSERT_TRUE(r.StepUntilAtGoal(2.5));
+  ASSERT_TRUE(world.HoldsAlgae());
+
+  // Place a prepared shot at the old, intersecting approach position, with the trigger released.
+  r.Teleport(frc::Pose2d{8.12_m, 6_m, frc::Rotation2d{180_deg}});
+  ASSERT_FALSE(world.HoldsAlgae());
+  EXPECT_GT(r.metrics().obstacleHits, 0);
+  EXPECT_EQ(r.metrics().algaeNet, 0);
 }
 
 TEST(SuperstructureTest, ReefAlgaeIsOnlyTakenWhenTheWheelsTouchIt) {
@@ -410,4 +461,15 @@ TEST(SuperstructureTest, ScoresL2ToL4OverTheBackOutOfTheFarEnd) {
     EXPECT_EQ(r.metrics().armHits, 0) << "L" << c.level;
     EXPECT_FALSE(r.metrics().tippedOver);
   }
+}
+
+TEST(SuperstructureTest, MisalignedRearL4CoralStopsAtThePost) {
+  const auto at = scoring_targets::BranchPose(3, true, sp::kL4Back.standoffM, false, true);
+  const frc::Pose2d off{at.X(), at.Y() + 0.045_m, at.Rotation()};
+  FieldRobot r{BackedOut(off, true)};
+  ASSERT_TRUE(r.ArmThenIn(off, &PressY, 3.5, true));
+  r.Score();
+  EXPECT_EQ(r.metrics().coralScored[3], 0);
+  EXPECT_GT(r.metrics().armReefHits, 0);
+  EXPECT_TRUE(sim::PhysicsWorld::Get().HoldsCoral());
 }

@@ -47,7 +47,7 @@ constexpr double kGroundPickupReachM = 19.9 * 0.0254;
 constexpr Expected kExpected[] = {
     {"Leave", 3, 0, 0},
     {"Center L4", 10, 1, 0},
-    {"Center L4 + 2 Barge + Algae", 15, 1, 2},
+    {"Center L4 + 3 Barge", 19, 1, 3},
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
     {"Staged 2 Coral L4", 17, 2, 0, true},
@@ -278,7 +278,16 @@ TEST(AutoRobustnessTest, DISABLED_EveryAutoUnderPerturbations) {
         h.C().GetAutoChooser().Select(e.name);
         h.Step(5);
         h.Autonomous();
-        h.Step(750);
+        double maxTilt = 0.0;
+        double tiltAt = 0.0;
+        for (int k = 1; k <= 750; ++k) {
+          h.Step();
+          const double tilt = sim::PhysicsWorld::Get().GetMetrics().maxTiltDeg;
+          if (tilt > maxTilt) {
+            maxTilt = tilt;
+            tiltAt = k * 0.02;
+          }
+        }
         const bool done = h.C().IsAutoCompleted();
         h.Disable();
         h.Step(1);
@@ -286,9 +295,12 @@ TEST(AutoRobustnessTest, DISABLED_EveryAutoUnderPerturbations) {
         const bool good = done && m.points >= e.minPoints && m.armHits == 0 && m.armReefHits == 0 &&
                           m.reefHits == 0 && m.maxTiltDeg < 2.0;
         ok += good;
-        std::printf("%s %s run %d: %s, %d points, tilt %.1f\n", e.name, red ? "red" : "blue", i,
-                    good ? "ok" : "FAIL", m.points, m.maxTiltDeg);
+        std::printf("%s %s run %d: %s, %d points, tilt %.2f at %.2f s\n", e.name,
+                    red ? "red" : "blue", i, good ? "ok" : "FAIL", m.points, m.maxTiltDeg, tiltAt);
         if (!good) {
+          for (const auto& score : m.scores) {
+            std::printf("    %s\n", score.c_str());
+          }
           for (const auto& hit : m.hits) {
             std::printf("    %s\n", hit.c_str());
           }

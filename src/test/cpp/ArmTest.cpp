@@ -84,9 +84,9 @@ TEST(ArmKinematicsTest, GravityPullsTheArmDownAndTheFeedforwardsHoldIt) {
 
 TEST(ArmSetpointTest, EverySetpointIsInsideTheJointLimits) {
   for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
-                        sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch,
+                        sp::kL2Back, sp::kL3Back, sp::kL4Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch,
                         sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround, sp::kAlgaeStaged,
-                        sp::kProcessor, sp::kBarge}) {
+                        sp::kProcessor, sp::kBarge, sp::kBargeBack}) {
     EXPECT_GE(s.pivotDeg / 360.0, pivot::kMinRotations) << s.name;
     EXPECT_LE(s.pivotDeg / 360.0, pivot::kMaxRotations) << s.name;
     EXPECT_GE(s.extensionM, elevator::kMinMeters) << s.name;
@@ -183,7 +183,8 @@ TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), false), 0.0) << s.name;
   }
   // Poses that hold an algae: the ball too.
-  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeStaged, sp::kProcessor, sp::kBarge}) {
+  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeStaged, sp::kProcessor, sp::kBarge,
+                        sp::kBargeBack}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), true), 0.0) << s.name;
   }
   // Taking an algae off the carpet: the end effector clear of it, the ball's seat 1.6 cm lower
@@ -198,7 +199,7 @@ TEST(ArmSetpointTest, EveryPoseIsInsideTheExtensionLimit) {
   for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
                         sp::kL2Back, sp::kL3Back, sp::kL4Back, sp::kStation, sp::kGroundCoral,
                         sp::kMarkPunch, sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround,
-                        sp::kAlgaeStaged, sp::kBarge}) {
+                        sp::kAlgaeStaged, sp::kBarge, sp::kBargeBack}) {
     const double reach = arm::ReachBeyondFrame(s.State());
     std::printf("%-13s %5.2f in\n", std::string(s.name).c_str(), reach / 0.0254);
     EXPECT_LE(reach, arm::kMaxReachM + arm::kReachToleranceM) << s.name;

@@ -108,14 +108,15 @@ frc::Pose2d ProcessorPose(double standoff, bool red) {
                      red);
 }
 
-frc::Pose2d BargePose(const frc::Pose2d& robot, bool red) {
-  // Facing the net from the alliance's side; the algae flies about 0.6 m forward before it drops
-  // in.
-  constexpr double kBackFromNet = 0.62;
+frc::Pose2d BargePose(const frc::Pose2d& robot, bool red, bool back) {
+  // The rear shot releases farther from the robot center, so line up farther from the net.
+  constexpr double kFrontStandoff = 0.764;
+  constexpr double kRearStandoff = 1.024;
   const frc::Pose2d asBlue = red ? fc::FlipRotational(robot) : robot;
   const double y = std::clamp(asBlue.Y().value(), fc::barge::kBlueNetMinY + 0.45,
                               fc::barge::kBlueNetMaxY - 0.45);
-  return ForAlliance(Make(fc::barge::kNetX - kBackFromNet, y, 0.0), red);
+  return ForAlliance(Make(fc::barge::kNetX - (back ? kRearStandoff : kFrontStandoff), y,
+                          back ? std::numbers::pi : 0.0), red);
 }
 
 std::optional<frc::Pose2d> StagedAlgaePose(const frc::Pose2d& robot, bool red) {
@@ -194,7 +195,7 @@ std::optional<Target> For(Goal goal, bool hasCoral, const frc::Pose2d& robot, bo
     case Goal::PREP_PROCESSOR:
       return Target{ProcessorPose(sp::kProcessor.standoffM, red), "Processor"};
     case Goal::PREP_BARGE:
-      return Target{BargePose(robot, red), "Barge"};
+      return Target{BargePose(robot, red, back), back ? "Barge rear" : "Barge", back};
     default:
       return std::nullopt;
   }

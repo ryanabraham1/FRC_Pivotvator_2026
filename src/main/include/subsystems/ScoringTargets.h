@@ -33,7 +33,7 @@ frc::Pose2d FacePose(int face, double standoff, bool red);
 frc::Pose2d StationPose(bool leftStation, double standoff, bool red);
 frc::Pose2d ProcessorPose(double standoff, bool red);
 /** Barge throw spot at the robot's y, kept inside this alliance's net. */
-frc::Pose2d BargePose(const frc::Pose2d& robot, bool red);
+frc::Pose2d BargePose(const frc::Pose2d& robot, bool red, bool back = false);
 
 struct Target {
   frc::Pose2d pose;

@@ -211,6 +211,8 @@ class PhysicsWorld {
   void StepGame(double dt);
   void StepCoral(double dt);
   void StepAlgae(double dt);
+  void CheckHeldAlgaeBargeContact();
+  void StepAlgaeFlight(double dt);
   // Coral (PhysicsWorldCoral.cpp): every coral is a rigid cylinder (mayhem::sim::CylinderPieces)
   // pushed by the bumpers, the arm and the end effector and stopped by the reef's pipes; the end
   // effector's wheels take one only when it reaches them lined up, and one that goes onto a
@@ -260,6 +262,8 @@ class PhysicsWorld {
   mayhem::sim::Terrain m_terrain;
   mayhem::sim::Obstacles m_obstacles;
   std::unique_ptr<mayhem::sim::GamePieces> m_algaeBalls;
+  std::vector<bool> m_algaeScoredInNet;
+  std::vector<bool> m_algaeTouchingNet;
   int m_robotIndex = 0;
   DriveHooks* m_driveHooks = nullptr;
   bool m_keepPoseOnReset = false;
@@ -284,9 +288,17 @@ class PhysicsWorld {
   std::array<double, 3> m_armMomentum{}, m_armReaction{};
   bool m_armPartsValid = false;
   double m_lastArmReactionTorque = 0;
-  bool m_armInReef = false;
-  /** How far the arm (elevator tubes and end effector) is inside a reef's branches (m; 0: clear). */
-  double ArmReefPenetration() const;
+  bool m_armInReef = false, m_armInBarge = false;
+  // Contact slop for the sampled arm outline and the polygonal net surface.
+  static constexpr double kArmContactSlopM = 0.007;
+  struct ArmFieldOverlap {
+    double reef = 0;
+    double barge = 0;
+  };
+  ArmFieldOverlap ArmOverlap(const arm::ArmState& state) const;
+  double HeldCoralPostOverlap(const arm::ArmState& state, double offset) const;
+  void RecordArmFieldContact(bool reef, bool barge);
+  bool m_coralInPost = false;
   double CoralRangeNow(bool openEnd) const;
   /** The two coral CANranges (the coral Talon's remote hardware limits), at their 100 Hz. */
   mayhem::sim::CanRange m_openRange, m_farRange;

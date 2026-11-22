@@ -439,12 +439,46 @@ void PhysicsWorld::StepStation(double dt, double volts) {
   m_coralPieces->Spawn(PoseAlong(center, travel), vec::Scale(travel, kChuteSpeed));
 }
 
+double PhysicsWorld::HeldCoralPostOverlap(const arm::ArmState& state, double offset) const {
+  if (!m_fieldEnabled) return 0.0;
+  const Vec3 center = EeToWorld(state, {arm::kCoralCenterAlongM, arm::kCoralCenterUpM - offset, 0});
+  const bool red = center[0] > fc::kFieldLength / 2;
+  const auto reef = fc::reef::Center(red);
+  if (std::hypot(center[0] - reef.X().value(), center[1] - reef.Y().value()) > 1.1) return 0.0;
+  const Vec3 end = EeToWorld(state, {arm::kCoralCenterAlongM, arm::kCoralCenterUpM - offset + 1, 0});
+  const Vec3 axis = vec::Sub(end, center);
+  const auto& pipe = rc::kBranchPipes[rc::kL4Post];
+  double overlap = 0.0;
+  for (int face = 0; face < fc::reef::kFaces; ++face) {
+    for (double side : {-1.0, 1.0}) {
+      const Vec3 lower = PipePoint(red, face, side, pipe.r0, pipe.z0);
+      if (std::hypot(center[0] - lower[0], center[1] - lower[1]) > kLength / 2 + kRadius + rc::kPipeRadiusM) {
+        continue;
+      }
+      // Sample along the post's axis. Distance is to the coral's annular wall, so an aligned
+      // post can enter the bore, but a sideways strike or off-center insertion stops it.
+      constexpr int kPostSamples = 50;
+      for (int i = 0; i <= kPostSamples; ++i) {
+        const Vec3 delta{lower[0] - center[0], lower[1] - center[1],
+                         std::lerp(pipe.z0, pipe.z1, static_cast<double>(i) / kPostSamples) - center[2]};
+        const double along = vec::Dot(delta, axis);
+        const double radial = vec::Norm(vec::Sub(delta, vec::Scale(axis, along)));
+        const double wall = std::max({0.0, arm::kCoralBoreRadiusM - radial, radial - kRadius});
+        const double endGap = std::max(0.0, std::abs(along) - kLength / 2);
+        overlap = std::max(overlap, rc::kPipeRadiusM - std::hypot(wall, endGap));
+      }
+    }
+  }
+  return overlap;
+}
+
 void PhysicsWorld::StepCoral(double dt) {
   UpdateCoralColliders(dt);
   const double volts = RollerVolts(Mechanism::kCoralRollers);
   // Positive roller speed pulls the coral in (toward seated).
   const double surface = m_coralRoller.Velocity() * end_effector::kCoralWheelRadiusM;
   if (m_coral.state == Held::kNone) {
+    m_coralInPost = false;
     if (m_fieldEnabled) {
       StepStation(dt, volts);
     }
@@ -452,7 +486,18 @@ void PhysicsWorld::StepCoral(double dt) {
   } else {
     // The wheels carry it along the path (s: from centred, toward the open end). Nothing stops it
     // inside: it leaves through whichever end the wheels drive it to.
-    const double ds = -surface * dt;
+    double ds = -surface * dt;
+    const auto state = ArmTrue();
+    const bool blocked = ds != 0 && HeldCoralPostOverlap(state, m_coral.s + ds) >
+                                       std::max(kArmContactSlopM, HeldCoralPostOverlap(state, m_coral.s));
+    if (blocked) {
+      if (!m_coralInPost) {
+        ++m_metrics.armReefHits;
+        m_metrics.hits.emplace_back("held coral blocked by L4 post");
+      }
+      ds = 0;
+    }
+    m_coralInPost = blocked;
     m_coral.s += ds;
     m_coral.state = std::abs(ds) < 1e-7          ? Held::kSeated
                     : (m_coral.s > 0) == (ds > 0) ? Held::kLeaving

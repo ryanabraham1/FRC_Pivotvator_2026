@@ -30,6 +30,7 @@
 #include "subsystems/arm/ArmSetpoints.h"
 #include "subsystems/arm/ElevatorConstants.h"
 #include "subsystems/arm/PivotConstants.h"
+#include "subsystems/ReefClearance.h"
 #include "subsystems/arm/WristConstants.h"
 #include "subsystems/endeffector/EndEffectorConstants.h"
 #include "subsystems/swerve/generated/TunerConstants.h"
@@ -206,28 +207,8 @@ PhysicsWorld::PhysicsWorld()
   if (m_fieldEnabled) {
     PreloadCoral();  // the match preload
   }
-  // Goals: each alliance's barge net (algae falling in from above, behind the rim) and processor.
+  // The processor is a goal volume. The barge scores when the net catches a loose ball.
   for (bool red : {false, true}) {
-    mayhem::sim::GoalVolume net;
-    net.name = red ? "net_red" : "net_blue";
-    net.shape = mayhem::sim::GoalVolume::Shape::Box;
-    const double y = (fc::barge::kBlueNetMinY + fc::barge::kBlueNetMaxY) / 2;
-    net.cx = red ? fc::kFieldLength - (fc::barge::kNetX + 0.18) : fc::barge::kNetX + 0.18;
-    net.cy = red ? fc::kFieldWidth - y : y;
-    net.halfX = 0.24;
-    net.halfY = (fc::barge::kBlueNetMaxY - fc::barge::kBlueNetMinY) / 2;
-    net.zMin = fc::barge::kNetTopHeight - 0.25;
-    net.zMax = fc::barge::kNetTopHeight + 0.35;
-    net.entryDirection = {0, 0, -1};
-    net.removeOnScore = true;
-    net.onScore = [this, red](int, int) {
-      if (red == WeAreRed()) {
-        m_metrics.algaeNet++;
-        m_metrics.scoredOwnHub++;
-        AddPoints(4, "algae in the net");
-      }
-    };
-    m_algaeBalls->AddGoal(net);
     // Processor: the ball reaches the wall inside the opening (7 in to 27 in off the carpet,
     // 28 in wide) moving into it. The perimeter wall stops everything else.
     mayhem::sim::GoalVolume proc;
@@ -460,12 +441,34 @@ void PhysicsWorld::Step(double loopSeconds) {
     m_farRange.SetDistance(CoralRangeNow(false));
     m_openRange.Step(kDt);
     m_farRange.Step(kDt);
+    const arm::ArmState armBefore = ArmTrue();
+    const auto poseBefore = m_swerve->Pose3();
+    const auto overlapBefore = ArmOverlap(armBefore);
     StepMechanisms(kDt, bus);
+    const auto overlapArm = ArmOverlap(ArmTrue());
+    const bool armAtReef = overlapArm.reef > std::max(kArmContactSlopM, overlapBefore.reef);
+    const bool armAtBarge = overlapArm.barge > std::max(kArmContactSlopM, overlapBefore.barge);
+    if (armAtReef || armAtBarge) {
+      // Reject the joint motion into a solid. Motion away from a contact can still proceed.
+      m_pivotPlant.SetState(armBefore.pivot, 0);
+      m_elevatorPlant.SetState(armBefore.extension, 0);
+      m_wristPlant.SetState(armBefore.wrist, 0);
+    }
     ApplyArmLoadToChassis();
     // The robot's collision box (pieces, other robots, overhead structures) is the chassis and the
     // folded arm; a raised arm is a thin frame, not a solid block, so it does not push pieces.
     m_swerve->SetRobotHeight(std::min(arm::ArmTopHeight(ArmTrue()), sc::robot::kCollisionHeightM));
     m_swerve->Step(kDt, bus, &m_terrain, &m_obstacles);
+    const auto overlapDrive = ArmOverlap(ArmTrue());
+    const auto& overlapAtRest = armAtReef || armAtBarge ? overlapBefore : overlapArm;
+    const bool driveAtReef = overlapDrive.reef > std::max(kArmContactSlopM, overlapAtRest.reef);
+    const bool driveAtBarge = overlapDrive.barge > std::max(kArmContactSlopM, overlapAtRest.barge);
+    if (driveAtReef || driveAtBarge) {
+      // Inelastic contact at the previous admissible chassis position. Keep the drivetrain's
+      // encoders and let a command away from the solid move it on the next substep.
+      m_swerve->SetPose(poseBefore.x, poseBefore.y, poseBefore.yaw, &m_terrain);
+    }
+    RecordArmFieldContact(armAtReef || driveAtReef, armAtBarge || driveAtBarge);
     StepGame(kDt);
     double current = m_swerve->TotalSupplyCurrent();
     for (const auto& m : m_motors) {
@@ -665,7 +668,93 @@ void PhysicsWorld::StepGame(double dt) {
   StepCoral(dt);
   m_coralPieces->Step(dt, &m_terrain, &m_coralObstacles);
   StepAlgae(dt);
+  CheckHeldAlgaeBargeContact();
+  StepAlgaeFlight(dt);
+}
+
+void PhysicsWorld::CheckHeldAlgaeBargeContact() {
+  if (m_algae.state == Held::kNone || std::abs(m_swerve->Pose3().x - fc::barge::kNetX) > 2.0) {
+    return;
+  }
+  namespace vec = mayhem::sim::vec;
+  const Vec3 center = EeToWorld(ArmTrue(), m_algaeEe);
+  mayhem::sim::SurfaceContact deepest;
+  for (std::size_t i = 0; i < m_obstacles.Prisms().size(); ++i) {
+    if (!m_obstacles.Prisms()[i].name.starts_with(reefscape::kBargePrefix)) continue;
+    const auto contact = m_obstacles.SphereVsPrism(center[0], center[1], center[2],
+                                                  sc::algae::kRadiusM, i);
+    if (contact.depth > deepest.depth) deepest = contact;
+  }
+  if (deepest.depth <= 0.0) return;
+  // Field contact strips the ball from the compliant rollers. Start it on the field side of the
+  // contact with its seat velocity reflected by the surface, rather than launching it through.
+  const Vec3 at = vec::Add(center, vec::Scale(deepest.normal, deepest.depth));
+  const double vn = std::min(0.0, vec::Dot(m_algaeSeatVelocity, deepest.normal));
+  const double restitution = m_algaeBalls->Params().obstacleRestitution;
+  const Vec3 velocity =
+      vec::Sub(m_algaeSeatVelocity, vec::Scale(deepest.normal, (1 + restitution) * vn));
+  m_algaeBalls->Launch(at, velocity);
+  m_algae = {};
+  ++m_metrics.obstacleHits;
+  char message[100];
+  std::snprintf(message, sizeof(message), "held algae hit the barge at t=%.2f s", m_time);
+  m_metrics.hits.emplace_back(message);
+}
+
+void PhysicsWorld::StepAlgaeFlight(double dt) {
+  namespace barge = fc::barge;
+  using mayhem::sim::PieceState;
+  constexpr double kRadius = sc::algae::kRadiusM;
   m_algaeBalls->Step(dt, &m_terrain, &m_obstacles);
+  if (!m_fieldEnabled) return;
+  const auto& balls = m_algaeBalls->Balls();
+  m_algaeScoredInNet.resize(balls.size());
+  m_algaeTouchingNet.assign(balls.size(), false);
+  const auto inNet = [](const auto& ball) {
+    const auto [x, y, z] = ball.position;
+    const double blueY = std::max(y, fc::kFieldWidth - y);
+    return (ball.state == PieceState::Flying || ball.state == PieceState::OnGround) &&
+           std::abs(x - barge::kNetX) < barge::kRimHalfWidth &&
+           blueY >= barge::kBlueNetMinY && blueY <= barge::kBlueNetMaxY &&
+           z > barge::kNetBottomHeight;
+  };
+  for (std::size_t i = 0; i < balls.size(); ++i) {
+    const auto& ball = balls[i];
+    if (ball.state == PieceState::Removed) {
+      m_algaeScoredInNet[i] = false;
+      continue;
+    }
+    if (!inNet(ball)) continue;
+    const auto [x, y, z] = ball.position;
+    for (std::size_t j = 0; j < m_obstacles.Prisms().size(); ++j) {
+      if (m_obstacles.Prisms()[j].name != "barge/net") continue;
+      // The ball was already separated by the contact solver. A small probe finds that surface.
+      const auto c = m_obstacles.SphereVsPrism(x, y, z, kRadius + 0.001, j);
+      if (c.depth > 0.0 && c.normal[2] > 0.5) {
+        m_algaeTouchingNet[i] = true;
+        break;
+      }
+    }
+  }
+  for (std::size_t i = 0; i < balls.size(); ++i) {
+    if (m_algaeScoredInNet[i] || !inNet(balls[i])) continue;
+    const auto [x, y, z] = balls[i].position;
+    bool supported = m_algaeTouchingNet[i];
+    // A ball can land on one that's already sitting against the net (REEFSCAPE 6.5.1).
+    for (std::size_t j = 0; j < balls.size() && !supported; ++j) {
+      if (!m_algaeTouchingNet[j]) continue;
+      const auto [sx, sy, sz] = balls[j].position;
+      supported = z > sz && std::hypot(x - sx, y - sy, z - sz) <= 2 * kRadius + 0.002;
+    }
+    if (!supported) continue;
+    m_algaeScoredInNet[i] = true;
+    const bool red = y < fc::kFieldWidth / 2;
+    if (red == WeAreRed()) {
+      ++m_metrics.algaeNet;
+      ++m_metrics.scoredOwnHub;
+      AddPoints(4, "algae in the net");
+    }
+  }
 }
 
 Vec3 PhysicsWorld::CoralDirectionWorld() const {
@@ -682,98 +771,96 @@ Vec3 PhysicsWorld::HeldCoralCenter() const {
   return {tip[0] - d[0] * back, tip[1] - d[1] * back, tip[2] - d[2] * back};
 }
 
-namespace {
-/**
- * One reef branch's pipes in its vertical plane (r out from the reef's centre along the face
- * normal, z up), from the 2025 field model (AdvantageScope's AndyMark field): the trunk, the L2 and
- * L3 arms up and out at 35 deg to their tips, the L4 arm and its vertical post. Pipe radius 0.021.
- */
-struct PipeSegment {
-  double r0, z0, r1, z1;
-};
-constexpr std::array<PipeSegment, 5> kBranchPipes = {{{0.537, 0.46, 0.537, 1.45},
-                                                      {0.537, 0.625, 0.776, 0.795},
-                                                      {0.537, 1.03, 0.776, 1.20},
-                                                      {0.537, 1.38, 0.78, 1.58},
-                                                      {0.78, 1.58, 0.78, 1.83}}};
-constexpr double kPipeRadius = 0.021;
-/** The base under the trough: a hexagonal prism (flats 0.82 m from the centre) up to 0.47 m. */
-constexpr double kBaseApothem = 0.82, kBaseTop = 0.47;
-}  // namespace
-
-double PhysicsWorld::ArmReefPenetration() const {
+PhysicsWorld::ArmFieldOverlap PhysicsWorld::ArmOverlap(const arm::ArmState& a) const {
+  if (!m_fieldEnabled) return {};
+  namespace rc = reef_clearance;
   const auto pose = m_swerve->Pose3();
-  const double cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
-  const arm::ArmState a = ArmTrue();
+  const bool red = pose.x > fc::kFieldLength / 2;
+  const auto center = fc::reef::Center(red);
+  const double cx = center.X().value(), cy = center.Y().value();
+  const bool nearReef = std::hypot(pose.x - cx, pose.y - cy) <= 2.8;
+  const bool nearBarge = std::abs(pose.x - fc::barge::kNetX) <= 2.0;
+  if (!nearReef && !nearBarge) return {};
+  const auto rotation = mayhem::sim::ToPose3d(pose).Rotation();
   // The arm's outline in the robot's x-z plane: the elevator stages (0.07-0.21 m below the
   // elevator line, on the wrist side, from the CAD) and the end effector's CAD outline.
-  std::vector<arm::Point> pts;
-  // Points of the end effector in its coral channel (between the wheel stacks), where a post goes
-  // into the coral: they don't hit the L4 post.
-  std::vector<bool> channel;
-  const double length = arm::kWristAlongM + a.extension + 0.04;
-  for (int k = 0; k <= 20; k++) {
-    for (double below : {0.07, 0.14, 0.21}) {
-      pts.push_back(arm::ElevatorPoint(a.pivot, length * k / 20, below));
-      channel.push_back(false);
-    }
+  std::array<std::array<double, 2>, fc::reef::kFaces> normals{};
+  for (int face = 0; face < fc::reef::kFaces; ++face) {
+    const double angle = fc::reef::FaceNormal(face, red);
+    normals[face] = {std::cos(angle), std::sin(angle)};
   }
-  for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
-    const auto& p = arm::kEndEffectorHull[i];
-    const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
-    for (int k = 0; k < 4; k++) {
-      const double t = k / 4.0;
-      const double along = p[0] + (q[0] - p[0]) * t;
-      pts.push_back(arm::EndEffectorPoint(a, along, p[1] + (q[1] - p[1]) * t));
-      channel.push_back(along > 0.06 && along < 0.20);
-    }
-  }
-  // Across the arm's width: the elevator and end effector span about +-0.15 m sideways.
-  constexpr std::array<double, 3> kAcross = {-0.12, 0.0, 0.12};
-  double worst = 0;
-  for (bool red : {false, true}) {
-    const auto c = fc::reef::Center(red);
-    const double cx0 = c.X().value(), cy0 = c.Y().value();
-    if (std::hypot(pose.x - cx0, pose.y - cy0) > 2.8) {
-      continue;
-    }
-    for (std::size_t ip = 0; ip < pts.size(); ip++) {
-      const auto& p = pts[ip];
-      for (double across : kAcross) {
-        const double wx = pose.x + p.x * cy - across * sy - cx0;
-        const double wy = pose.y + p.x * sy + across * cy - cy0;
-        double out = -1e9;
-        for (int face = 0; face < fc::reef::kFaces; face++) {
-          const double n = fc::reef::FaceNormal(face, red);
-          const double r = wx * std::cos(n) + wy * std::sin(n);
-          out = std::max(out, r);
-          // This face's two branches: the point's offset from each branch's vertical plane.
-          const double lateral = -wx * std::sin(n) + wy * std::cos(n);
-          for (double side : {-1.0, 1.0}) {
-            const double dl = lateral - side * fc::reef::kBranchHalfSpacing;
-            if (std::abs(dl) > 0.06 || r < 0.3) {
-              continue;
-            }
-            for (std::size_t is = 0; is < kBranchPipes.size(); is++) {
-              if (channel[ip] && is == kBranchPipes.size() - 1) {
-                continue;  // the L4 post, into the coral
-              }
-              const auto& s = kBranchPipes[is];
-              const double vr = s.r1 - s.r0, vz = s.z1 - s.z0;
-              const double t = std::clamp(((r - s.r0) * vr + (p.z - s.z0) * vz) / (vr * vr + vz * vz),
-                                          0.0, 1.0);
-              const double d = std::hypot(std::hypot(r - s.r0 - t * vr, p.z - s.z0 - t * vz), dl);
-              worst = std::max(worst, kPipeRadius - d);
-            }
-          }
-        }
-        if (p.z < kBaseTop) {
-          worst = std::max(worst, kBaseApothem - out);
+  ArmFieldOverlap overlap;
+  const auto check = [&](arm::Point p, bool openChannel) {
+    for (double across : {-0.12, 0.0, 0.12}) {
+      const auto offset = frc::Translation3d{units::meter_t{p.x}, units::meter_t{across},
+                                             units::meter_t{p.z}}.RotateBy(rotation);
+      const double x = pose.x + offset.X().value(), y = pose.y + offset.Y().value();
+      const double z = pose.z + offset.Z().value();
+      if (nearBarge && std::abs(x - fc::barge::kNetX) < 0.6) {
+        for (std::size_t i = 0; i < m_obstacles.Prisms().size(); ++i) {
+          if (!m_obstacles.Prisms()[i].name.starts_with(reefscape::kBargePrefix)) continue;
+          overlap.barge = std::max(overlap.barge, m_obstacles.SphereVsPrism(x, y, z, 0.015, i).depth);
         }
       }
+      if (!nearReef) continue;
+      double out = -1e9;
+      for (const auto& [nx, ny] : normals) {
+        const double r = (x - cx) * nx + (y - cy) * ny;
+        out = std::max(out, r);
+        const double lateral = -(x - cx) * ny + (y - cy) * nx;
+        for (double side : {-1.0, 1.0}) {
+          const double dl = lateral - side * fc::reef::kBranchHalfSpacing;
+          if (std::abs(dl) > rc::kPipeRadiusM || r < 0.3) continue;
+          for (std::size_t i = 0; i < rc::kBranchPipes.size(); ++i) {
+            if (openChannel && across == 0.0 && i == rc::kL4Post) continue;
+            const auto& pipe = rc::kBranchPipes[i];
+            const double dr = pipe.r1 - pipe.r0, dz = pipe.z1 - pipe.z0;
+            const double t = std::clamp(((r - pipe.r0) * dr + (z - pipe.z0) * dz) /
+                                            (dr * dr + dz * dz), 0.0, 1.0);
+            const double d = std::hypot(r - pipe.r0 - t * dr, z - pipe.z0 - t * dz, dl);
+            overlap.reef = std::max(overlap.reef, rc::kPipeRadiusM - d);
+          }
+        }
+      }
+      if (z < rc::kBaseTopM) overlap.reef = std::max(overlap.reef, rc::kBaseApothemM - out);
+    }
+  };
+  const double length = arm::kWristAlongM + a.extension + 0.04;
+  for (int k = 0; k <= 32; ++k) {
+    for (double below : {0.07, 0.14, 0.21}) {
+      check(arm::ElevatorPoint(a.pivot, length * k / 32, below), false);
     }
   }
-  return worst;
+  for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); ++i) {
+    const auto& p = arm::kEndEffectorHull[i];
+    const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
+    for (int k = 0; k < 4; ++k) {
+      const double along = std::lerp(p[0], q[0], k / 4.0);
+      check(arm::EndEffectorPoint(a, along, std::lerp(p[1], q[1], k / 4.0)),
+            along > 0.06 && along < 0.20);
+    }
+  }
+  if (nearReef && m_coral.state != Held::kNone) {
+    overlap.reef = std::max(overlap.reef, HeldCoralPostOverlap(a, m_coral.s));
+  }
+  return overlap;
+}
+
+void PhysicsWorld::RecordArmFieldContact(bool reef, bool barge) {
+  if (reef && !m_armInReef) {
+    ++m_metrics.armReefHits;
+    char message[100];
+    std::snprintf(message, sizeof(message), "arm blocked by reef at t=%.2f s", m_time);
+    m_metrics.hits.emplace_back(message);
+  }
+  if (barge && !m_armInBarge) {
+    ++m_metrics.obstacleHits;
+    char message[100];
+    std::snprintf(message, sizeof(message), "arm blocked by barge at t=%.2f s", m_time);
+    m_metrics.hits.emplace_back(message);
+  }
+  m_armInReef = reef;
+  m_armInBarge = barge;
 }
 
 double PhysicsWorld::CoralRangeNow(bool openEnd) const {
@@ -1048,18 +1135,6 @@ void PhysicsWorld::UpdateMetrics(double dt) {
     m_metrics.hits.emplace_back(text);
   }
   m_armTouching = armTouching;
-  const double inReef = ArmReefPenetration();
-  if (inReef > 0.01 && !m_armInReef) {
-    m_metrics.armReefHits++;
-    const arm::ArmState a = ArmTrue();
-    char text[200];
-    std::snprintf(text, sizeof(text),
-                  "arm into the reef's branches at t=%.2f s (%.0f mm; pivot %.1f deg, extension "
-                  "%.3f m, wrist %.1f deg)",
-                  m_time, inReef * 1000, a.pivot / arm::kDeg, a.extension, a.wrist / arm::kDeg);
-    m_metrics.hits.emplace_back(text);
-  }
-  m_armInReef = inReef > 0.01;
   if (m_swerve->Beached()) {
     m_metrics.beachedSeconds += dt;
   }

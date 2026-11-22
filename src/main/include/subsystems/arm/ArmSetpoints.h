@@ -54,13 +54,13 @@ inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
  * L2-L4 over the back (the robot's back to the reef): the coral pushed out of the end effector's FAR
  * end, which reaches back over the branch. Solved against the real branch pipes (2025 field model)
  * with the elevator and end effector clear.
- * L4: your CAD's back-L4 configuration (pivot 100, 36 in, bumpers ~11 cm off), refined: the coral
- * centred over the post, 25 deg off its axis and 7 cm onto it, the arm 14 cm clear of every pipe.
+ * L4: the far end of the held coral sits above and just outside the post. The rollers feed
+ * the coral onto the post after the chassis has stopped.
  * L3 drops the coral straight onto the pipe; L2, 16 cm off the reef, meets it 26 deg off its axis.
  */
 inline constexpr Setpoint kL2Back{"L2_BACK", 109.0, 0.0, 42.0, 0.16, true};
 inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.03, true};
-inline constexpr Setpoint kL4Back{"L4_BACK", 100.0, 0.906, 55.0, 0.12, true};
+inline constexpr Setpoint kL4Back{"L4_BACK", 96.75, 0.884, 38.25, 0.12, true};
 
 /**
  * Coral station, loaded over the back (the robot's back to the station, 0.38 m off it): the open
@@ -117,9 +117,9 @@ inline constexpr double kAlgaeStagedReachM = 0.945;
  * pose that puts the ball level at the opening is inside it (ArmSetpointTest). Not used in any
  * auto. */
 inline constexpr Setpoint kProcessor{"PROCESSOR", 11.02, 0.003, -88.85, 0.82};
-/** Barge: elevator just past vertical and fully up, mouth 55 deg up to fling the algae over the
- * net. */
-inline constexpr Setpoint kBarge{"BARGE", 98.56, 0.791, -121.39, 0.0};
+/** Barge shots clear the rim with the entire ball before it falls into the net. */
+inline constexpr Setpoint kBarge{"BARGE", 91.0, 0.897, -113.83, 0.0};
+inline constexpr Setpoint kBargeBack{"BARGE_BACK", 85.0, 0.905, -44.5, 0.0};
 
 /**
  * The elevator comes in to (this - 4 cm) for a long pivot swing (m), so the end effector never

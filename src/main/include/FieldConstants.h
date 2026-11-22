@@ -110,12 +110,13 @@ inline constexpr double kOpeningHalfWidth = 14.0 * kInch;
 namespace barge {
 /** Centre line of the barge (the nets hang over it). */
 inline constexpr double kNetX = kFieldLength / 2;
-/** Blue's net spans this y range (the half of the barge on the y > centre side). */
-inline constexpr double kBlueNetMinY = kFieldWidth / 2 + 0.25;
-inline constexpr double kBlueNetMaxY = kFieldWidth - 0.30;
-/** Algae above this height crossing the net plane falls into the net. */
-inline constexpr double kNetTopHeight = 1.85;
-inline constexpr double kNetDepth = 0.30;
+// Welded field CAD, GE-25216 (outer tubes) and GE-25228 (sagging net).
+inline constexpr double kBlueNetMinY = kFieldWidth / 2 + 0.165;
+inline constexpr double kBlueNetMaxY = kFieldWidth / 2 + 3.822;
+inline constexpr double kRimHalfWidth = 0.508;
+inline constexpr double kRimHeight = 2.224;
+inline constexpr double kRimRadius = 0.015;
+inline constexpr double kNetBottomHeight = 1.908;
 }  // namespace barge
 
 namespace staged {

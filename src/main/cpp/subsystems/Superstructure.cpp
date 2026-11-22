@@ -86,7 +86,7 @@ const sp::Setpoint& Superstructure::SetpointFor(Goal goal, bool back, bool stage
     case Goal::PREP_PROCESSOR:
       return sp::kProcessor;
     case Goal::PREP_BARGE:
-      return sp::kBarge;
+      return back ? sp::kBargeBack : sp::kBarge;
   }
   return sp::kStow;
 }
@@ -457,6 +457,11 @@ void Superstructure::ApplyArm() {
   m_mass = anti_tip::Compute(now, payload);
   m_pivotAccel = std::clamp(anti_tip::MaxPivotAccel(m_mass) / (2 * std::numbers::pi),
                             pivot::kMinAccelRotPerS2, pivot::kAccelRotPerS2);
+  if (GetGoal() == Goal::PREP_BARGE) {
+    // Keep the pivot's reaction down while the drivetrain and the rear wrist are also moving.
+    constexpr double kBargePivotAccelRotPerS2 = 1.55;
+    m_pivotAccel = std::min(m_pivotAccel, kBargePivotAccelRotPerS2);
+  }
   const double elevatorFf = ElevatorFeedforward(now, payload);
   const double wristFf = WristFeedforward(now, payload);
   const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
@@ -487,6 +492,11 @@ void Superstructure::ApplyArm() {
   const double pivotAhead =
       now.pivot + m_pivot.Velocity() * 2 * std::numbers::pi * sp::kReachLookaheadS;
   const auto command = [&](double pivotTarget, double extension, double wristTarget) {
+    if (GetGoal() == Goal::PREP_BARGE && m_backSide &&
+        std::abs(now.wrist - goal.wrist) > 18 * arm::kDeg) {
+      // The loaded wrist has to turn up before the carriage can rise at the rear shot.
+      extension = std::min(extension, sp::kAlgaeHigh.extensionM);
+    }
     const bool elevatorIn = now.extension <= sp::kReachElevatorInM;
     const bool pivotArrived = std::abs(now.pivot - pivotTarget) < sp::kReachPivotArrivedDeg * arm::kDeg;
     double wrist = now.wrist;

@@ -310,17 +310,31 @@ void RobotContainer::UpdateScoringSide() {
   using Goal = Superstructure::Goal;
   const Goal goal = m_superstructure.GetGoal();
   const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3 || goal == Goal::PREP_L4;
-  if (level && goal != m_sideChosenFor) {
+  const bool enteringGoal = goal != m_sideChosenFor;
+  if (goal == Goal::PREP_BARGE) {
+    const bool aimingOrScoring = m_rightBumper.Get() || m_scoreLatched ||
+                                 m_superstructure.GetRollers() == Superstructure::Rollers::SCORING_ALGAE;
+    if (IsAutoRunning()) {
+      m_superstructure.SetBackSide(m_superstructure.AutoBackSide());
+    } else if (enteringGoal || !aimingOrScoring) {
+      const auto pose = m_drivetrain.State().Pose;
+      const auto facingNet = scoring_targets::BargePose(pose, suite_autos::IsRed()).Rotation();
+      const double forward = (pose.Rotation() - facingNet).Cos();
+      // Keep the current side within about 10 degrees of sideways to avoid preset chatter.
+      constexpr double kSideDeadband = 0.17;
+      const double threshold = m_superstructure.BackSide() ? kSideDeadband : -kSideDeadband;
+      m_superstructure.SetBackSide(forward < (enteringGoal ? 0.0 : threshold));
+    }
+  } else if (level && enteringGoal) {
     // Autos say which side they want; the driver gets the side the reef is on.
     m_superstructure.SetBackSide(
         IsAutoRunning()
             ? m_superstructure.AutoBackSide()
             : scoring_targets::ReefIsBehind(m_drivetrain.State().Pose, suite_autos::IsRed()));
-  }
-  if (!level) {
+  } else if (!level) {
     m_superstructure.SetBackSide(false);
   }
-  m_sideChosenFor = level ? goal : Goal::STOW;
+  m_sideChosenFor = goal;
   // Ground algae lined up on a staged coral (right bumper): its algae, not the carpet's. Kept
   // for the rest of this intake, so letting go of the bumper never lowers the end effector onto
   // the coral.
@@ -336,7 +350,7 @@ void RobotContainer::UpdateAlignTarget() {
                                            m_drivetrain.State().Pose, suite_autos::IsRed(),
                                            m_superstructure.BackSide());
   if (target) {
-    if (!m_alignTarget ||
+    if (!m_alignTarget || m_alignBackIn != target->backIn ||
         m_alignTarget->Translation().Distance(target->pose.Translation()).value() > 0.05) {
       m_alignCommitted = false;  // a new target
     }

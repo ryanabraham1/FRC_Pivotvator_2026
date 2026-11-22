@@ -17,7 +17,7 @@ The machines are written as a compact spec in `tools/mayhem/machines.json` and a
 | ID | Kind | Done when |
 | --- | --- | --- |
 | `superstructure.prepL1` … `prepL4` | action / path event | the arm holds that level (skipped without a coral) |
-| `superstructure.barge`, `superstructure.processor` | action / path event | the arm holds the pose (skipped without an algae) |
+| `superstructure.barge`, `bargeBack`, `processor` | action / path event | the arm holds the front barge, rear barge or processor pose (skipped without an algae) |
 | `superstructure.algaeLow`, `algaeHigh`, `algaeGround` | action / path event | an algae is held |
 | `superstructure.intakeStation`, `intakeGround` | action / path event | a coral is held |
 | `superstructure.punch` | action / path event | the arm is cocked for the staged-coral strike (ground pose, end effector still up) |

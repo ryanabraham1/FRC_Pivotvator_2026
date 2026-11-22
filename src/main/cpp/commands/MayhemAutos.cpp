@@ -64,6 +64,7 @@ class SuiteRoutine final : public AutoRoutine {
     BindGoal("superstructure.prepL4Back", "L4", Goal::PREP_L4, true);
     BindGoal("superstructure.prepL3Back", "L3", Goal::PREP_L3, true);
     BindAlgaeScore("superstructure.barge", "BARGE", Goal::PREP_BARGE);
+    BindAlgaeScore("superstructure.bargeBack", "BARGE", Goal::PREP_BARGE, true);
     BindAlgaeScore("superstructure.processor", "PROCESSOR", Goal::PREP_PROCESSOR);
     // Intakes: done once the piece is held.
     BindAlgaeIntake("superstructure.algaeLow", "ALGAE_LOW", Goal::INTAKE_ALGAE_LOW);
@@ -297,8 +298,11 @@ class SuiteRoutine final : public AutoRoutine {
                       },
                       [](bool) {}});
   }
-  void BindAlgaeScore(const char* id, const char* request, Goal goal) {
-    runner_.Bind(id, {[this, request] { ss_.Request(request); },
+  void BindAlgaeScore(const char* id, const char* request, Goal goal, bool back = false) {
+    runner_.Bind(id, {[this, request, back] {
+                        ss_.SetAutoBackSide(back);
+                        ss_.Request(request);
+                      },
                       [this, request, goal] {
                         if (!ss_.HasAlgae())
                           return mayhem::ActionStatus::Succeeded;  // nothing to do

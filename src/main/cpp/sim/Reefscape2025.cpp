@@ -25,6 +25,34 @@ Point3 Flip(Point3 p, bool red) {
 void BuildField(mayhem::sim::Terrain& terrain, mayhem::sim::Obstacles& obstacles) {
   (void)terrain;  // REEFSCAPE has no ramps or bumps on the carpet
   obstacles.SetPerimeter(0, 0, fc::kFieldLength, fc::kFieldWidth, 0.0, 0.5, kPerimeterName);
+  namespace barge = fc::barge;
+  // GE-25200: overhead truss, center tower, net rims and end panels. Leave the lanes below open.
+  const auto box = [&](const char* name, double x, double y, double dx, double dy, double bottom,
+                       double top) {
+    obstacles.AddBox(std::string{kBargePrefix} + "/" + name, barge::kNetX + x,
+                     fc::kFieldWidth / 2 + y, 0.0, dx, dy, bottom, top);
+  };
+  box("truss", 0, 0, 0.305, fc::kFieldWidth, 1.57, 1.881);
+  box("center_support", 0, 0, 0.305, 0.305, 0.0, 1.57);
+  for (double side : {-1.0, 1.0}) {
+    box("rim", side * barge::kRimHalfWidth, 0, 2 * barge::kRimRadius, 7.797,
+        barge::kRimHeight - barge::kRimRadius, barge::kRimHeight + barge::kRimRadius);
+    box("divider", 0, side * 0.156, 1.118, 0.007, 1.881, 2.567);
+    box("end_panel", 0, side * 3.881, 1.118, 0.010, 1.881, 2.262);
+  }
+  // Thin strips approximate the net's curved cross-section, leaving the top unobstructed.
+  constexpr int kStrips = 24;
+  constexpr double kNetHalfWidth = barge::kRimHalfWidth - barge::kRimRadius;
+  constexpr double kStripWidth = 2 * kNetHalfWidth / kStrips;
+  constexpr double kNetLength = barge::kBlueNetMaxY - barge::kBlueNetMinY;
+  const double netY = (barge::kBlueNetMaxY + barge::kBlueNetMinY - fc::kFieldWidth) / 2;
+  for (int i = 0; i < kStrips; i++) {
+    const double x = -kNetHalfWidth + (i + 0.5) * kStripWidth;
+    const double z = barge::kNetBottomHeight + 1.18 * x * x;
+    for (double side : {-1.0, 1.0}) {
+      box("net", x, side * netY, kStripWidth, kNetLength, z - 0.012, z + 0.012);
+    }
+  }
   for (bool red : {false, true}) {
     // Reef base: a hexagon with its flats at the face apothem (vertices at apothem / cos 30).
     const double r = fc::reef::kFaceApothem / std::cos(std::numbers::pi / 6);
