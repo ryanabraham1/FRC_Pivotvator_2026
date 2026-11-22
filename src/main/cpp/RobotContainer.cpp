@@ -29,7 +29,6 @@
 #include "subsystems/swerve/SwerveConstants.h"
 #include "subsystems/vision/VisionConstants.h"
 #include "subsystems/vision/VisionIOSim.h"
-#include "utils/Util.h"
 #ifndef ROBOT_DESKTOP_BUILD
 #include "subsystems/vision/VisionIOPhotonVision.h"
 #endif
@@ -121,7 +120,7 @@ std::vector<std::unique_ptr<VisionIO>> MakeVisionIO() {
 }
 
 /** sign(v) * v^2, inverted: the driver's squared stick response (stick forward is -1). */
-double SquareInput(double v) { return -(util::Signum(v) * v * v); }
+double SquareInput(double v) { return -std::copysign(v * v, v); }
 constexpr double kTwoPi = 2 * std::numbers::pi;
 }  // namespace
 

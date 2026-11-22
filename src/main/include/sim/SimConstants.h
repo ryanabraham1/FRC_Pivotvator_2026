@@ -137,6 +137,8 @@ inline constexpr double kGripSurfaceSpeed = 0.3;
  * effector pushes this far into it (m): a real shove, not a scrape.
  */
 inline constexpr double kDislodgeDepthM = 0.05;
+/** ...and only when that push moves out from the reef, or up, at least this fast (m/s). */
+inline constexpr double kDislodgeOutSpeed = 0.05;
 /** Launch speed per m/s of algae-roller surface speed (the ball leaves at the wheels' speed). */
 inline constexpr double kLaunchSpeedRatio = 1.0;
 }  // namespace algae

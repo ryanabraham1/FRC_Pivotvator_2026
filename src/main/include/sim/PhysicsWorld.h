@@ -73,11 +73,20 @@ struct Metrics {
   int armReefHits = 0;
   /** Reef algae the end effector knocked off the pipes instead of taking. */
   int algaeKnockedOff = 0;
+  /**
+   * Times the end effector (or the coral in it) was pushed into a reef algae toward the reef: it
+   * is wedged against the pipes behind it, so it stays, and a coral cannot go past it.
+   */
+  int algaePressed = 0;
+  /** Corals let go at a branch an algae still sat on (they don't go on). */
+  int coralBlockedByAlgae = 0;
   /** Staged algae knocked off their coral (picking up a staged coral does this on purpose). */
   int stagedAlgaeKnockedOff = 0;
   double minArmClearance = 1;
   double maxImpulse = 0, worstWallImpulse = 0;
   double beachedSeconds = 0, maxTiltDeg = 0, minBatteryVolts = 99, maxTotalCurrent = 0;
+  /** The furthest the end effector has been beyond the frame perimeter (m; 2025 G415: 18 in). */
+  double maxReachM = 0;
   /** Smallest margin of the CoM inside the wheels' support polygon (m; negative: tipping). */
   double minSupportMargin = 1, minSupportMarginAt = 0;
   /** Time with fewer than three wheels down or the CoM outside them (s). */
@@ -190,6 +199,8 @@ class PhysicsWorld {
   struct FixedAlgae {
     double x, y, z;
     bool present = true;
+    /** The end effector is pressing it further into the reef (counted once per press). */
+    bool pressed = false;
   };
 
   void ReadControls();
@@ -209,6 +220,9 @@ class PhysicsWorld {
   /** A loose coral reaching an opening of the coral path, lined up, while the wheels pull that way. */
   bool TryIntakeCoral(double volts);
   void StepStation(double dt, double volts);
+  /** The reef algae that starts on this face is still there. */
+  bool ReefAlgaePresent(bool red, int face) const;
+  int m_blockedPiece = -1;
   void StepLooseCoral(double dt);
   void StepCoralOnBranches(double dt);
   /** Out of the wheels through the open end (+1) or the far end (-1). */

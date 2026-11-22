@@ -95,7 +95,7 @@
       ]
     },
     {
-      "name": "X scores L3 on AB, knocking the face's algae off on the way in",
+      "name": "X at L3 on AB with the face's algae still on those branches: the coral is let go but does not go on",
       "field": true,
       "steps": ["teleop", "wait 0.3", "stick left -0.7 -0.5", "wait 0.8", "stick left 0 0", "wait 0.5", "press X", "down RB", "down RT", "wait 2.5", "up RT", "up RB", "wait 1"],
       "expect": [

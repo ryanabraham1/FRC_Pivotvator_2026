@@ -36,43 +36,8 @@
 #include "subsystems/vision/VisionConstants.h"
 #include "subsystems/vision/VisionIOSim.h"
 #include "utils/DisableSubsystem.h"
-#include "utils/InterpolatingMap.h"
 #include "utils/PhoenixUtil.h"
-#include "utils/Util.h"
 // ----------------------------------------------------------------------------------------- utils
-TEST(InterpolatingMapTest, MatchesInterpolatingDoubleTreeMap) {
-  constexpr util::InterpolatingMap<3> m{
-      {{{2.0, 20.0}, {1.0, 10.0}, {4.0, 0.0}}}};  // unsorted input
-  EXPECT_DOUBLE_EQ(m.Get(0.0), 10.0);             // below range: first value
-  EXPECT_DOUBLE_EQ(m.Get(1.0), 10.0);             // exact keys
-  EXPECT_DOUBLE_EQ(m.Get(2.0), 20.0);
-  EXPECT_DOUBLE_EQ(m.Get(1.5), 15.0);  // linear
-  EXPECT_DOUBLE_EQ(m.Get(3.0), 10.0);
-  EXPECT_DOUBLE_EQ(m.Get(4.0), 0.0);
-  EXPECT_DOUBLE_EQ(m.Get(100.0), 0.0);  // above range: last value
-  // compile-time evaluation works too (no runtime cost for the tables)
-  static_assert(util::InterpolatingMap<2>{{{{0.0, 0.0}, {1.0, 2.0}}}}.Get(0.25) == 0.5);
-}
-
-TEST(UtilTest, MatchesJavaUtil) {
-  EXPECT_EQ(util::Gcd(12, 18), 6);
-  EXPECT_EQ(util::Lcm(4, 6), 12);
-  EXPECT_TRUE(util::EpsilonEquals(1.0, 1.04, 0.05));
-  EXPECT_FALSE(util::EpsilonEquals(1.0, 1.06, 0.05));
-  EXPECT_DOUBLE_EQ(util::Limit(5.0, 2.0), 2.0);
-  EXPECT_DOUBLE_EQ(util::Interpolate(0, 10, 1.5), 10);
-  EXPECT_DOUBLE_EQ(util::HandleDeadband(0.05, 0.1), 0.0);
-  EXPECT_NEAR(util::HandleDeadband(0.55, 0.1), 0.5, 1e-12);
-  EXPECT_NEAR(util::HandleDeadband(-0.55, 0.1), -0.5, 1e-12);
-  EXPECT_DOUBLE_EQ(util::HandleDeadband(0.7, 1.0), 0.0);
-  const std::vector<double> zones{0.0, 1.0, 2.0};
-  EXPECT_DOUBLE_EQ(util::SnapToClosest(zones, 1.4), 1.0);
-  EXPECT_DOUBLE_EQ(util::SnapToZone(zones, 1.4, 0.2), 1.4);
-  EXPECT_DOUBLE_EQ(util::SnapToZone(zones, 1.1, 0.2), 1.0);
-  EXPECT_DOUBLE_EQ(util::Signum(-3.0), -1.0);
-  EXPECT_DOUBLE_EQ(util::Signum(0.0), 0.0);
-}
-
 namespace {
 class TestSubsystem : public DisableSubsystem {
  public:

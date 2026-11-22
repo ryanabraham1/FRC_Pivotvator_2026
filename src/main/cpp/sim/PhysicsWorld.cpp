@@ -865,12 +865,35 @@ void PhysicsWorld::StepAlgae(double dt) {
           (!AlgaeInMouth(e) &&
            arm::EndEffectorHullDistance(e[0], e[1]) < reach - sc::algae::kDislodgeDepthM);
       if (!shoved) {
+        f.pressed = false;
         continue;
+      }
+      // A reef algae rests on its two branches against the pipes behind it: it comes off when
+      // the end effector's push is out from the reef or upward (a sweep down the reef's face, a
+      // pull, a lift). Pushed toward the reef it only presses into the pipes, and stays.
+      const bool staged = f.z < 0.8;
+      if (!staged) {
+        const auto centre = fc::reef::Center(std::abs(f.x - fc::reef::Center(true).X().value()) <
+                                             std::abs(f.x - fc::reef::Center(false).X().value()));
+        const double nx = f.x - centre.X().value(), ny = f.y - centre.Y().value();
+        const double n = std::max(std::hypot(nx, ny), 1e-6);
+        const double outward = (m_algaeSeatVelocity[0] * nx + m_algaeSeatVelocity[1] * ny) / n;
+        if (outward < sc::algae::kDislodgeOutSpeed && m_algaeSeatVelocity[2] < sc::algae::kDislodgeOutSpeed) {
+          if (!f.pressed) {
+            f.pressed = true;
+            m_metrics.algaePressed++;
+            char text[200];
+            std::snprintf(text, sizeof(text),
+                          "end effector pushed into a reef algae toward the reef at t=%.2f s (it stays)",
+                          m_time);
+            m_metrics.hits.emplace_back(text);
+          }
+          continue;
+        }
       }
       f.present = false;
       m_algaeBalls->Spawn(f.x, f.y, f.z, m_algaeSeatVelocity);
-      // Reef algae sit between the pipes (0.95 / 1.35 m); staged ones on a coral (0.51 m).
-      const bool staged = f.z < 0.8;
+      // (Reef algae sit between the pipes, 0.95 / 1.35 m; staged ones on a coral, 0.51 m.)
       char text[200];
       std::snprintf(text, sizeof(text), "%s algae knocked off by the end effector at t=%.2f s (%s)",
                     staged ? "staged" : "reef", m_time,
@@ -1060,6 +1083,7 @@ void PhysicsWorld::UpdateMetrics(double dt) {
       m_metrics.hits.emplace_back(text);
     }
     m_metrics.maxTiltDeg = std::max(m_metrics.maxTiltDeg, tilt);
+    m_metrics.maxReachM = std::max(m_metrics.maxReachM, arm::ReachBeyondFrame(ArmTrue()));
   }
   if (!m_metrics.tippedOver && m_swerve->TippedOver()) {
     char text[120];

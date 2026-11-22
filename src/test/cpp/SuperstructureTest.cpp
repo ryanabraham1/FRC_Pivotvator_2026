@@ -115,7 +115,9 @@ TEST(SuperstructureTest, EachLevelButtonScoresOnItsBranch) {
   for (const Case& c :
        {Case{&PressA, &sp::kL1, Goal::PREP_L1, 1}, Case{&PressB, &sp::kL2, Goal::PREP_L2, 2},
         Case{&PressX, &sp::kL3, Goal::PREP_L3, 3}, Case{&PressY, &sp::kL4, Goal::PREP_L4, 4}}) {
-    const auto at = scoring_targets::BranchPose(3, true, c.setpoint->standoffM, false);
+    // (GH's algae rests on its L2 branches, in the way of a coral there: L2 goes on EF, whose
+    // algae is the high one.)
+    const auto at = scoring_targets::BranchPose(c.level == 2 ? 2 : 3, true, c.setpoint->standoffM, false);
     FieldRobot r{BackedOut(at)};
     ASSERT_TRUE(r.ArmThenIn(at, c.button, 2.5)) << "L" << c.level;
     EXPECT_EQ(r.ss().GetGoal(), c.goal) << "L" << c.level;
@@ -127,6 +129,17 @@ TEST(SuperstructureTest, EachLevelButtonScoresOnItsBranch) {
     // Scored: the arm goes home by itself.
     EXPECT_EQ(r.ss().GetGoal(), Goal::STOW) << "L" << c.level;
   }
+}
+
+// A reef algae rests on its face's branches at its level (the low one on L2, the high one on
+// L3): a coral let go there does not go on.
+TEST(SuperstructureTest, ACoralDoesNotGoOnWhereTheAlgaeSits) {
+  const auto at = scoring_targets::BranchPose(3, true, sp::kL2.standoffM, false);  // GH: low algae
+  FieldRobot r{BackedOut(at)};
+  ASSERT_TRUE(r.ArmThenIn(at, &PressB, 2.5));
+  r.Score();
+  EXPECT_EQ(r.metrics().coralScored[1], 0);
+  EXPECT_EQ(r.metrics().coralBlockedByAlgae, 1);
 }
 
 TEST(SuperstructureTest, ScoreDoesNothingUntilTheArmIsThere) {

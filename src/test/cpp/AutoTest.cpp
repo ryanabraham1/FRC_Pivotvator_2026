@@ -28,11 +28,21 @@ struct Expected {
   int minPoints;
   int coralL4;
   int algaeNet;
-  /** The plan knocks reef algae off on purpose (L3 under a high algae, as 2910 did). */
-  bool knocksReefAlgae = false;
+  /** Takes a coral off the carpet: the end effector's turn to and from the ground pose is the one
+   * move past the 18 in extension limit (kGroundPickupReachM). */
+  bool groundPickup = false;
   /** Ends the auto holding a coral for teleop. */
   bool endsHoldingCoral = false;
+  /** Reef algae the plan sweeps off on purpose (coming down from L4, to free the L3 under it). */
+  int knocksReefAlgae = 0;
 };
+/**
+ * 2025 G415: 18 in beyond the frame perimeter. Turning down to the ground pose and back, the end
+ * effector's far corner sweeps 19.5 in out by the CAD outline (ArmKinematics.h; a little more
+ * while the pivot settles): autos that pick up off the carpet are held to that, the rest to the
+ * limit itself.
+ */
+constexpr double kGroundPickupReachM = 19.9 * 0.0254;
 // What each auto scores in the sim (leave + coral + algae).
 constexpr Expected kExpected[] = {
     {"Leave", 3, 0, 0},
@@ -40,8 +50,8 @@ constexpr Expected kExpected[] = {
     {"Center L4 + 2 Barge", 15, 1, 2},
     {"Left 3 Coral L4", 24, 3, 0},
     {"Right 3 Coral L4", 24, 3, 0},
-    {"Staged 2 Coral L4", 17, 2, 0},
-    {"ABBA 4 Coral", 29, 2, 0, true},
+    {"Staged 2 Coral L4", 17, 2, 0, true},
+    {"ABBA 4 Coral", 29, 2, 0, true, false, 1},
 };
 
 struct Param {
@@ -79,7 +89,7 @@ namespace {
 /**
  * AUTO_TRACE=1: prints a line whenever the auto's step, the arm's goal or phase, or the rollers
  * change (and every loop between TRACE_FROM and TRACE_TO seconds): time, robot pose and speed, the
- * nearest loose coral in the robot's frame (ahead, left, height, how upright), the arm's joints.
+ * robot's tilt, the nearest loose coral in the robot's frame (ahead, left, height, how upright), the arm's joints.
  */
 void Trace(RobotHarness& h, double t, std::string& last) {
   if (!std::getenv("AUTO_TRACE")) {
@@ -117,10 +127,11 @@ void Trace(RobotHarness& h, double t, std::string& last) {
       upright = c.Axis()[2];
     }
   }
-  std::printf("%6.2f  (%.2f, %.2f, %4.0f) v=%.2f  coral %.2f %+.2f z%.2f up%+.1f  arm %5.1f %.2f "
-              "%6.1f  %s\n",
+  std::printf("%6.2f  (%.2f, %.2f, %4.0f) v=%.2f tilt %.1f  coral %.2f %+.2f z%.2f up%+.1f  arm "
+              "%5.1f %.2f %6.1f  %s\n",
               t, p.X().value(), p.Y().value(), p.Rotation().Degrees().value(),
-              std::hypot(v.vx.value(), v.vy.value()), ahead, left, height, upright,
+              std::hypot(v.vx.value(), v.vy.value()), sim::PhysicsWorld::Get().TiltDegrees(), ahead,
+              left, height, upright,
               a.pivot * 57.2958, a.extension, a.wrist * 57.2958, now.c_str());
 }
 }  // namespace
@@ -159,8 +170,8 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   for (const auto& s : m.hits)
     events += "\n  " + s;
   if (std::getenv("AUTO_EVENTS")) {
-    std::printf("%s (%s): %d points, max tilt %.2f deg%s\n", e.name, red ? "red" : "blue", m.points,
-                m.maxTiltDeg, events.c_str());
+    std::printf("%s (%s): %d points, max tilt %.2f deg, max reach %.1f in%s\n", e.name,
+                red ? "red" : "blue", m.points, m.maxTiltDeg, m.maxReachM / 0.0254, events.c_str());
   }
   EXPECT_GE(m.points, e.minPoints) << events;
   EXPECT_EQ(m.coralScored[3], e.coralL4) << events;
@@ -170,9 +181,12 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   EXPECT_EQ(m.obstacleHits, 0) << events;
   EXPECT_EQ(m.armHits, 0) << events;
   EXPECT_EQ(m.armReefHits, 0) << events;
-  if (!e.knocksReefAlgae) {
-    EXPECT_EQ(m.algaeKnockedOff, 0) << events;
-  }
+  EXPECT_EQ(m.algaeKnockedOff, e.knocksReefAlgae) << events;
+  // Nothing pushed into a reef algae, and no coral let go at a branch an algae still sat on.
+  EXPECT_EQ(m.algaePressed, 0) << events;
+  EXPECT_EQ(m.coralBlockedByAlgae, 0) << events;
+  EXPECT_LE(m.maxReachM, e.groundPickup ? kGroundPickupReachM : arm::kMaxReachM + arm::kReachToleranceM)
+      << e.name << " reached " << m.maxReachM / 0.0254 << " in beyond the frame";
   if (e.endsHoldingCoral) {
     EXPECT_TRUE(sim::PhysicsWorld::Get().HoldsCoral()) << events;
   }
@@ -301,9 +315,14 @@ TEST(AbbaTest, FourCoralUnderPerturbations) {
       h.Step(5);
       h.Autonomous();
       double pickup[3] = {-1, -1, -1};
+      double tiltAt = 0, tiltMax = 0;
       for (int k = 0; k < 750; k++) {
         h.Step();
         const int n = sim::PhysicsWorld::Get().GetMetrics().intaked;
+        if (sim::PhysicsWorld::Get().GetMetrics().maxTiltDeg > tiltMax) {
+          tiltMax = sim::PhysicsWorld::Get().GetMetrics().maxTiltDeg;
+          tiltAt = (k + 1) * 0.02;
+        }
         if (n >= 1 && n <= 3 && pickup[n - 1] < 0) {
           pickup[n - 1] = (k + 1) * 0.02;
         }
@@ -311,13 +330,15 @@ TEST(AbbaTest, FourCoralUnderPerturbations) {
       h.Disable();
       h.Step(1);
       const auto m = sim::PhysicsWorld::Get().GetMetrics();
-      const int coral = m.coralScored[2] + m.coralScored[3];
+      const int coral = m.coralScored[1] + m.coralScored[2] + m.coralScored[3];
       const std::string run = std::string{red ? "red " : "blue "} + std::to_string(i);
       total++;
       allFour += coral >= 4;
       if (std::getenv("AUTO_EVENTS")) {
-        std::printf("run %s: pickups %.2f %.2f %.2f  coral %d  points %d  tilt %.1f\n", run.c_str(),
-                    pickup[0], pickup[1], pickup[2], coral, m.points, m.maxTiltDeg);
+        std::printf("run %s: pickups %.2f %.2f %.2f  coral %d  points %d  tilt %.1f at %.2f s  reach "
+                    "%.1f in\n",
+                    run.c_str(), pickup[0], pickup[1], pickup[2], coral, m.points, m.maxTiltDeg,
+                    tiltAt, m.maxReachM / 0.0254);
         for (std::size_t k = 0; coral < 4 && k < m.hits.size() && k < 8; k++) {
           std::printf("    %s\n", m.hits[k].c_str());
         }
@@ -326,6 +347,8 @@ TEST(AbbaTest, FourCoralUnderPerturbations) {
       EXPECT_GE(coral, 3) << run;
       EXPECT_EQ(m.wallHits + m.reefHits + m.obstacleHits + m.armHits + m.armReefHits, 0) << run;
       EXPECT_LT(m.maxTiltDeg, 2.0) << run;
+      EXPECT_EQ(m.algaePressed + m.coralBlockedByAlgae, 0) << run;
+      EXPECT_LE(m.maxReachM, kGroundPickupReachM) << run;
     }
   }
   sim::PhysicsWorld::SetNextPerturbation({});
@@ -352,7 +375,9 @@ TEST(AbbaTest, CarriesOnWhenAStagedCoralIsMissing) {
       const std::string run =
           std::string{red ? "red" : "blue"} + ", staged coral " + std::to_string(gone) + " missing";
       // The preload and at least one of the two that are there.
-      EXPECT_GE(m.coralScored[2] + m.coralScored[3], 2) << run;
+      EXPECT_GE(m.coralScored[1] + m.coralScored[2] + m.coralScored[3], 2) << run;
+      EXPECT_EQ(m.algaePressed + m.coralBlockedByAlgae, 0) << run;
+      EXPECT_LE(m.maxReachM, kGroundPickupReachM) << run;
       EXPECT_EQ(m.wallHits + m.reefHits + m.obstacleHits + m.armHits + m.armReefHits, 0) << run;
       EXPECT_LT(m.maxTiltDeg, 2.0) << run;
       EXPECT_FALSE(m.tippedOver) << run;

@@ -183,10 +183,50 @@ TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), false), 0.0) << s.name;
   }
   // Poses that hold an algae: the ball too.
-  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeGround, sp::kAlgaeStaged, sp::kProcessor,
-                        sp::kBarge}) {
+  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeStaged, sp::kProcessor, sp::kBarge}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), true), 0.0) << s.name;
   }
+  // Taking an algae off the carpet: the end effector clear of it, the ball's seat 1.6 cm lower
+  // than a ball on the carpet sits (it is taken that much high, and seats as the arm lifts).
+  EXPECT_GE(arm::EndEffectorClearance(sp::kAlgaeGround.State(), false), 0.0);
+  EXPECT_NEAR(arm::AlgaeCenter(sp::kAlgaeGround.State()).z, arm::kAlgaeRadiusM - 0.016, 0.002);
+}
+
+// 2025 G415 / R105: nothing more than 18 in beyond the frame perimeter. Every pose the arm holds
+// is inside it (the ground poses at it, to what the CAD outline is good for).
+TEST(ArmSetpointTest, EveryPoseIsInsideTheExtensionLimit) {
+  for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
+                        sp::kL2Back, sp::kL3Back, sp::kL4Back, sp::kStation, sp::kGroundCoral,
+                        sp::kMarkPunch, sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround,
+                        sp::kAlgaeStaged, sp::kBarge}) {
+    const double reach = arm::ReachBeyondFrame(s.State());
+    std::printf("%-13s %5.2f in\n", std::string(s.name).c_str(), reach / 0.0254);
+    EXPECT_LE(reach, arm::kMaxReachM + arm::kReachToleranceM) << s.name;
+    EXPECT_GE(arm::MaxLegalExtension(s.State().pivot, s.State().wrist, -arm::kReachToleranceM),
+              s.extensionM) << s.name;
+  }
+  // KNOWN OVER: the processor pose. With the ball level at the opening the end effector is
+  // 19.7 in out, and no pose that does that is inside the limit (the wrist axis is already 6 in
+  // out with the pivot that low). This pins the number, so a change to it shows up here.
+  EXPECT_NEAR(arm::ReachBeyondFrame(sp::kProcessor.State()) / 0.0254, 19.7, 0.1);
+}
+
+// The elevator's limit for a pivot and wrist angle is where the end effector's outline reaches
+// the extension limit, on the side the elevator points to.
+TEST(ArmKinematicsTest, MaxLegalExtensionPutsTheEndEffectorAtTheLimit) {
+  for (double pivotDeg : {0.0, 20.0, 45.0, 70.0, 110.0, 135.0}) {
+    for (double wristDeg : {-120.0, -90.0, -30.0, 0.0, 55.0}) {
+      const double pivot = pivotDeg * arm::kDeg, wrist = wristDeg * arm::kDeg;
+      const double e = arm::MaxLegalExtension(pivot, wrist);
+      if (e <= 0 || e >= arm::kMaxExtensionM) {
+        continue;  // over the limit with the elevator in, or never reaching it
+      }
+      EXPECT_NEAR(arm::ReachBeyondFrame({pivot, e, wrist}), arm::kMaxReachM, 1e-6)
+          << pivotDeg << ", " << wristDeg;
+    }
+  }
+  // The ground pose: at the limit with the elevator all the way in.
+  EXPECT_NEAR(arm::MaxLegalExtension(0, -90 * arm::kDeg), 0.0, arm::kReachToleranceM);
 }
 
 TEST(ArmSetpointTest, StagedAlgaePoseTakesTheAlgaeOverItsCoral) {

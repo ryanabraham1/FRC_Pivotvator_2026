@@ -395,6 +395,52 @@ inline double EndEffectorClearance(const ArmState& a, bool holdingAlgae) {
   return clear;
 }
 
+// ------------------------------------------------------------------------------ extension limit
+/**
+ * The frame perimeter: the drivebase tubes' outer edges, 27 in square (CAD), so +-0.343 m along
+ * the robot's x. The bumpers are outside it and do not count.
+ */
+inline constexpr double kFrameHalfLengthM = 0.343;
+/**
+ * 2025 G415 / R105: no part of the robot more than 1 ft 6 in beyond the vertical projection of
+ * its frame perimeter, at any time in the match. A held coral or algae is not the robot.
+ */
+inline constexpr double kMaxReachM = 18 * 0.0254;
+/** What the CAD outline is good to (m): the ground pose, elevator in and end effector straight
+ * down, comes out 1.3 mm over the limit and is taken as at it. */
+inline constexpr double kReachToleranceM = 0.002;
+/**
+ * How far the end effector reaches beyond the frame perimeter, front or back (m): the furthest
+ * corner of its CAD outline. (The elevator's own tubes end short of the wrist axis.)
+ */
+inline double ReachBeyondFrame(const ArmState& a) {
+  double reach = -1e9;
+  for (const auto& h : kEndEffectorHull) {
+    reach = std::max(reach, std::abs(EndEffectorPoint(a, h[0], h[1]).x) - kFrameHalfLengthM);
+  }
+  return reach;
+}
+/**
+ * The longest the elevator may be (m) with the pivot and wrist at these angles, for the end
+ * effector to stay inside the extension limit less {@code margin}. Extending moves the end
+ * effector cos(pivot) of the way forward (back, past vertical), so only the side the elevator
+ * points to limits it. Below 0: over the limit at these angles even with the elevator all the way
+ * in.
+ */
+inline double MaxLegalExtension(double pivot, double wrist, double margin = 0.0) {
+  double front = -1e9, back = -1e9;
+  for (const auto& h : kEndEffectorHull) {
+    const double x = EndEffectorPoint({pivot, 0.0, wrist}, h[0], h[1]).x;
+    front = std::max(front, x - kFrameHalfLengthM);
+    back = std::max(back, -x - kFrameHalfLengthM);
+  }
+  const double c = std::cos(pivot);
+  if (std::abs(c) < 0.02) {
+    return kMaxExtensionM;
+  }
+  return (kMaxReachM - margin - (c > 0 ? front : back)) / std::abs(c);
+}
+
 /** Highest point of the arm (m above the carpet): robot height for the 3D view and clearances. */
 inline double ArmTopHeight(const ArmState& a) {
   const Point w = Wrist(a);

@@ -20,14 +20,15 @@ The machines are written as a compact spec in `tools/mayhem/machines.json` and a
 | `superstructure.barge`, `superstructure.processor` | action / path event | the arm holds the pose (skipped without an algae) |
 | `superstructure.algaeLow`, `algaeHigh`, `algaeGround` | action / path event | an algae is held |
 | `superstructure.intakeStation`, `intakeGround` | action / path event | a coral is held |
-| `superstructure.punch` | action / path event | the arm holds the staged-coral punch pose |
-| `superstructure.markPickup` | during (on the steps toward and through a staged coral) | never (it runs with the step): keeps the robot off the coral until the punch pose is out, slows it to the punch speed, sends the end effector down once the coral is pushed over, and holds the robot off while it comes down |
+| `superstructure.punch` | action / path event | the arm is cocked for the staged-coral strike (ground pose, end effector still up) |
+| `superstructure.markPickup` | during (on the steps toward and through a staged coral) | never (it runs with the step): keeps the robot back until the arm is cocked, slows it to the strike speed, and swings the end effector down when the coral is the strike distance ahead |
+| `superstructure.knockReefAlgae` | path event | at once: from then on, leaving a back-side L4 the arm sweeps the face's algae off on its way down (the robot holds for it) |
 | `drive.brakeToStop` | during (on a step that stops) | never: the drivetrain brakes onto the step's point within the anti-tip limit, so the step can use a high gain without overshooting |
 | `superstructure.score` | action | the piece has left (or nothing was held) |
 | `superstructure.stow` | action | at once |
 | `superstructure.hasCoral`, `hasAlgae`, `atGoal` | signals | |
 | `superstructure.coralSeen` | signal | the wheels have a coral (seated, or still on its way in) |
-| `superstructure.punchReady` | signal | the arm is on its way to the punch pose |
+| `superstructure.punchReady` | signal | the arm is on its way to the cocked pose |
 | `superstructure.pickupMissed` | signal | the ground pose is down with nothing coming in and the robot past where a staged coral is taken (or stopped): it isn't there |
 
 A prep request (`prepL3Back`, ...) that arrives while a coral is still feeding in is held until the

@@ -491,6 +491,12 @@ void PhysicsWorld::ReleaseCoral(int side) {
   m_metrics.shotsFired++;
 }
 
+bool PhysicsWorld::ReefAlgaePresent(bool red, int face) const {
+  // StartingAlgae(): per alliance, the six reef faces then the three staged ones.
+  const std::size_t i = (red ? 9u : 0u) + static_cast<std::size_t>(face);
+  return i < m_fixedAlgae.size() && m_fixedAlgae[i].present;
+}
+
 bool PhysicsWorld::TryBranch(int piece, const Vec3& c, const Vec3& d, const Vec3& velocity) {
   if (!m_fieldEnabled) {
     return false;
@@ -511,6 +517,7 @@ bool PhysicsWorld::TryBranch(int piece, const Vec3& c, const Vec3& d, const Vec3
             continue;
           }
           const auto& pipe = LevelPipe(level);
+          const bool algaeLevel = level == (fc::reef::kHighAlgae[static_cast<std::size_t>(face)] ? 3 : 2);
           const double sgn = side == 0 ? 1.0 : -1.0;  // 0: the left branch
           const Vec3 base = PipePoint(red, face, sgn, pipe.r0, pipe.z0);
           const Vec3 tip = PipePoint(red, face, sgn, pipe.r1, pipe.z1);
@@ -526,6 +533,20 @@ bool PhysicsWorld::TryBranch(int piece, const Vec3& c, const Vec3& d, const Vec3
           // (t: the tip ahead of the centre along the coral's travel down the pipe; at its
           // leading end, t = L/2, or already inside it.)
           if (t > kLength / 2 + 0.015 || t < -kLength / 2 || vec::Norm(off) > play) {
+            continue;
+          }
+          // The face's algae rests on this level's two branches (the high one on L3, the low
+          // one on L2): while it is there, a coral cannot go on past it.
+          if (algaeLevel && ReefAlgaePresent(red, face)) {
+            if (m_blockedPiece != piece) {
+              m_blockedPiece = piece;
+              m_metrics.coralBlockedByAlgae++;
+              char text[160];
+              std::snprintf(text, sizeof(text),
+                            "coral at %s L%d at t=%.2f s: the algae is still on those branches",
+                            fc::reef::kFaceNames[static_cast<std::size_t>(face)], level, m_time);
+              m_metrics.hits.emplace_back(text);
+            }
             continue;
           }
           // On it goes: the coral now follows the pipe (centre s down from the tip).

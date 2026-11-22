@@ -7,6 +7,7 @@
 
 #include "utils/PhoenixUtil.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,6 +56,24 @@ std::string Attempt(int i, int numTries) {
   return " (attempt " + std::to_string(i + 1) + " of " + std::to_string(numTries) + ")";
 }
 
+/** Retries a Phoenix call until it returns OK or runs out of attempts. */
+bool SpamGetStatusCode(const std::function<ctre::phoenix::StatusCode()>& function,
+                       int numTries = 5) {
+  ctre::phoenix::StatusCode code = function();
+  int tries = 0;
+  while (!code.IsOK() && tries < numTries) {
+    ds_report::Warning(std::string{"Retrying CTRE Device Config "} + code.GetName());
+    code = function();
+    tries++;
+  }
+  if (!code.IsOK()) {
+    ds_report::Error("Failed to execute phoenix pro api call after " + std::to_string(numTries) +
+                     " attempts");
+    return false;
+  }
+  return true;
+}
+
 template <typename Device, typename Config>
 bool ReadAndVerify(Device& device, const Config& config, const char* kind) {
   Config readConfig{};
@@ -97,50 +116,12 @@ bool ApplyAndVerify(Device& device, const Config& config, int numTries, const ch
 }
 }  // namespace
 
-bool SpamGetStatusCode(const std::function<ctre::phoenix::StatusCode()>& function, int numTries) {
-  ctre::phoenix::StatusCode code = function();
-  int tries = 0;
-  while (!code.IsOK() && tries < numTries) {
-    ds_report::Warning(std::string{"Retrying CTRE Device Config "} + code.GetName());
-    code = function();
-    tries++;
-  }
-  if (!code.IsOK()) {
-    ds_report::Error("Failed to execute phoenix pro api call after " + std::to_string(numTries) +
-                     " attempts");
-    return false;
-  }
-  return true;
-}
-
 bool ReadAndVerifyConfiguration(hw::TalonFX& talon, const cfg::TalonFXConfiguration& config) {
   return ReadAndVerify(talon, config, "talon");
 }
-bool ReadAndVerifyConfiguration(hw::CANcoder& cancoder, const cfg::CANcoderConfiguration& config) {
-  return ReadAndVerify(cancoder, config, "CANCoder");
-}
-bool ReadAndVerifyConfiguration(hw::CANdi& candi, const cfg::CANdiConfiguration& config) {
-  return ReadAndVerify(candi, config, "CANdi");
-}
-bool ReadAndVerifyConfiguration(hw::CANrange& canrange, const cfg::CANrangeConfiguration& config) {
-  return ReadAndVerify(canrange, config, "CANrange");
-}
-
 bool ApplyMotorConfigs(hw::TalonFX& motor, const cfg::TalonFXConfiguration& config, int numTries) {
   return ApplyAndVerify(motor, config, numTries, "talon");
 }
-bool ApplyCancoderConfig(hw::CANcoder& cancoder, const cfg::CANcoderConfiguration& config,
-                         int numTries) {
-  return ApplyAndVerify(cancoder, config, numTries, "cancoder");
-}
-bool ApplyCANdiConfigs(hw::CANdi& candi, const cfg::CANdiConfiguration& config, int numTries) {
-  return ApplyAndVerify(candi, config, numTries, "candi");
-}
-bool ApplyCanRangeConfigs(hw::CANrange& canrange, const cfg::CANrangeConfiguration& config,
-                          int numTries) {
-  return ApplyAndVerify(canrange, config, numTries, "canrange");
-}
-
 void RegisterSignals(bool canivore,
                      std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals) {
   auto& dst = canivore ? g_canivoreSignals : g_rioSignals;
@@ -215,8 +196,6 @@ int HotDeviceCount() {
   }
   return n;
 }
-
-size_t WatchedDeviceCount() { return g_devices.size(); }
 
 size_t ConfigFailureCount() { return g_configAlerts.size(); }
 

@@ -99,7 +99,19 @@ class Superstructure {
   /** The arm is well into where the nearest face's algae sits: that algae has been knocked off. */
   bool ReefAlgaeDisplaced() const { return m_algaeDisplaced; }
   /** The free stretch of reef gaps around the robot's for the rest of the arm's move (m). */
-  reef_clearance::Interval ReefFreeGap() const { return m_reefFree; }
+  reef_clearance::Interval ReefFreeGap() const {
+    // Sweeping the algae off (SetKnockReefAlgae): the robot stays where it is until the end
+    // effector has come down through it.
+    return m_knockHold ? reef_clearance::Interval{m_reefFree.lo, std::min(m_reefFree.hi, m_reefGap + 0.01)}
+                       : m_reefFree;
+  }
+  /**
+   * Autos: the reef algae in the arm's way is to be swept off. Leaving a back-side L4, the
+   * algae then does not count as in the way, and the robot stays put while the end effector
+   * comes down the reef's face through it (out from the reef, which is what takes it off its
+   * branches), so the L3 branches under it are free for a coral.
+   */
+  void SetKnockReefAlgae(bool knock) { m_knockReefAlgae = knock; }
   /** Arm poses the rest of the move goes through (robot frame), for the reef check. */
   std::vector<arm::ArmState> RemainingArmPath() const;
   /** Where the pivot stops if it is swinging away from {@code goal} (rad). */
@@ -140,9 +152,6 @@ class Superstructure {
   bool AtGoal() const { return m_armMachine.Is(ArmPhase::HOLDING); }
   /** The pivot is at the goal angle and the elevator and wrist are nearly there. */
   bool NearGoal() const;
-  /** How far ahead of the robot's centre the punch pose's front edge meets a standing coral's
-   * axis (m). */
-  static double PunchReach();
   /** Pieces scored (coral or algae released at a scoring pose) since boot. */
   int ScoredCount() const { return m_scored; }
   /** Measured joint angles. */
@@ -202,6 +211,7 @@ class Superstructure {
   bool m_wristHeld = false;
   double m_wristHeldAt = 0;
   reef_clearance::Interval m_reefFree{-1e9, 1e9};
+  bool m_knockReefAlgae = false, m_knockHold = false;
   double m_reefGap = 1e9;
   std::string_view m_reefClearedFor;
   reef_clearance::Facing m_reefFacing;

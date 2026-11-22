@@ -115,15 +115,6 @@ bool Superstructure::NearGoal() const {
          std::abs(now.wrist - goal.wrist) < 12 * arm::kDeg;
 }
 
-double Superstructure::PunchReach() {
-  const arm::ArmState a = SetpointFor(Goal::MARK_PUNCH).State();
-  double front = 0;
-  for (const auto& p : arm::kEndEffectorHull) {
-    front = std::max(front, arm::EndEffectorPoint(a, p[0], p[1]).x);
-  }
-  return front + 4.5 / 2 * 0.0254;  // the coral's radius
-}
-
 bool Superstructure::CoralSeen() const { return m_endEffector.CoralSeen(); }
 
 bool Superstructure::ReadyToScore() const {
@@ -242,6 +233,15 @@ void Superstructure::UpdateReef() {
   const double gap = m_reefGap;
   const rc::Facing& facing = m_reefFacing;
   m_reefTilt = false;
+  // Sweeping this face's algae off on the way down from a back-side L4: until the elevator is in
+  // past it (or the algae is known gone), the robot holds (ReefFreeGap).
+  {
+    const arm::ArmState at = Measured();
+    m_knockHold = m_knockReefAlgae && facing.algaeHeight > 0 && facing.towardReef < -0.8 &&
+                  gap < 0.5 && at.pivot > sp::kBackExitPivotDeg * arm::kDeg &&
+                  at.extension > sp::kKnockDoneExtensionM &&
+                  CurrentSetpoint().State().pivot < sp::kBackExitPivotDeg * arm::kDeg;
+  }
   if (gap > 1.6) {  // nothing of the arm reaches that far
     m_reefClear = true;
     m_reefClearedFor = CurrentSetpoint().name;
@@ -262,6 +262,9 @@ void Superstructure::UpdateReef() {
   // A goal that is itself into the face's algae (knocking it off on purpose, or taking it): the
   // algae doesn't count.
   rc::Facing f = facing;
+  if (m_knockReefAlgae) {
+    f.algaeHeight = -1;  // to be swept off (SetKnockReefAlgae)
+  }
   if (f.algaeHeight > 0) {
     const auto& sp = CurrentSetpoint();
     rc::Blocked atGoal;
@@ -385,11 +388,7 @@ void Superstructure::UpdateArmMachine(bool enabled) {
   const arm::ArmState target = goal.State();
   const double pivotError = std::abs(m_pivot.Position() - ToRotations(target.pivot)) * 360.0;
   // Hysteresis: near inside 6 deg, far again only beyond 10 deg.
-  // (The punch pose is low and out front: its elevator goes out from further up the swing.)
-  const double within =
-      GetGoal() == Goal::MARK_PUNCH
-          ? std::max(sp::kPunchExtendWithinDeg, m_overlap.extendWithinDeg)
-          : m_overlap.extendWithinDeg;
+  const double within = m_overlap.extendWithinDeg;
   if (pivotError <= within) {
     m_pivotNear = true;
   } else if (pivotError > within + (sp::kPivotFarDeg - sp::kPivotNearDeg)) {
@@ -461,7 +460,7 @@ void Superstructure::ApplyArm() {
   const double elevatorFf = ElevatorFeedforward(now, payload);
   const double wristFf = WristFeedforward(now, payload);
   const double safeExtension = std::min(goal.extension, sp::kSafeExtensionM - 0.04);
-  if (m_reefClear || !m_armMachine.Is(ArmPhase::RETRACTING)) {
+  if ((m_reefClear && !m_knockHold) || !m_armMachine.Is(ArmPhase::RETRACTING)) {
     m_reefHoldValid = false;
   }
   const double swingWrist =
@@ -475,40 +474,119 @@ void Superstructure::ApplyArm() {
   }
   m_wristHeld = holdWrist;
   const double travelWrist = holdWrist ? m_wristHeldAt : swingWrist;
+  // 2025 G415: nothing more than 18 in beyond the frame perimeter. The elevator is the joint
+  // that takes the end effector out there, so it is held to what the pivot and wrist allow: where
+  // they are now, where the pivot will be in a moment, and across the wrist's next stretch toward
+  // its target. The wrist in turn only goes as far as is inside the limit with the elevator and
+  // pivot where they are: it waits for the elevator to come in and for the pivot to swing to
+  // where the turn fits. With the elevator in and the pivot flat, arrived, or on its way to
+  // nowhere the turn fits, there is nothing to wait for, and the wrist goes: turning down to the ground pose and back up from it, the end
+  // effector's far corner sweeps 19.5 in out, by the CAD outline. That is the one move over the
+  // limit, for about a tenth of a second; no order of the joints avoids it (the wrist axis is
+  // 6 in outside the frame with the pivot down, and the corner is 13 in from it).
+  const double pivotAhead =
+      now.pivot + m_pivot.Velocity() * 2 * std::numbers::pi * sp::kReachLookaheadS;
+  const auto command = [&](double pivotTarget, double extension, double wristTarget) {
+    const bool elevatorIn = now.extension <= sp::kReachElevatorInM;
+    const bool pivotArrived = std::abs(now.pivot - pivotTarget) < sp::kReachPivotArrivedDeg * arm::kDeg;
+    double wrist = now.wrist;
+    const double step = (wristTarget > now.wrist ? 2 : -2) * arm::kDeg;
+    bool blocked = false;
+    while (wrist != wristTarget) {
+      const double next = std::abs(wristTarget - wrist) <= std::abs(step) ? wristTarget : wrist + step;
+      const double room = arm::MaxLegalExtension(now.pivot, next, elevatorIn ? 0.0 : sp::kReachMarginM);
+      if (room < (elevatorIn ? -arm::kReachToleranceM : now.extension - 0.01)) {
+        blocked = true;
+        break;
+      }
+      wrist = next;
+    }
+    // Waiting for the pivot only helps if the turn fits somewhere on the pivot's way.
+    bool fitsOnTheWay = false;
+    if (blocked && elevatorIn) {
+      const double stuck = std::abs(wristTarget - wrist) <= std::abs(step) ? wristTarget : wrist + step;
+      for (int k = 1; k <= 6 && !fitsOnTheWay; k++) {
+        fitsOnTheWay = arm::MaxLegalExtension(now.pivot + (pivotTarget - now.pivot) * k / 6.0, stuck) >=
+                       -arm::kReachToleranceM;
+      }
+    }
+    if (blocked && elevatorIn &&
+        (pivotArrived || !fitsOnTheWay || now.pivot < sp::kReachFlatPivotDeg * arm::kDeg)) {
+      wrist = wristTarget;
+    } else if (!blocked && elevatorIn && !pivotArrived &&
+               arm::MaxLegalExtension(pivotAhead, wristTarget) < -arm::kReachToleranceM) {
+      // At its target already, but where the pivot is taking it that is over the limit: the
+      // angle nearby that reaches least, until the pivot is through.
+      double best = arm::ReachBeyondFrame({pivotAhead, 0.0, wristTarget});
+      for (int k = -20; k <= 20; k++) {
+        const double w = std::clamp(wristTarget + k * 2 * arm::kDeg,
+                                    wrist::kMinRotations * 2 * std::numbers::pi,
+                                    wrist::kMaxRotations * 2 * std::numbers::pi);
+        const double reach = arm::ReachBeyondFrame({pivotAhead, 0.0, w});
+        if (reach < best - 0.002 &&
+            arm::EndEffectorClearance({pivotAhead, 0.0, w}, HasAlgae()) >= sp::kSwingClearanceM &&
+            arm::EndEffectorClearance({now.pivot, 0.0, w}, HasAlgae()) >= sp::kSwingClearanceM) {
+          best = reach;
+          wrist = w;
+        }
+      }
+    }
+    double limit = arm::kMaxExtensionM;
+    const double stretch = std::clamp(wristTarget - now.wrist, -sp::kReachWristAheadDeg * arm::kDeg,
+                                      sp::kReachWristAheadDeg * arm::kDeg);
+    for (double pivot : {now.pivot, pivotAhead}) {
+      for (int k = 0; k <= 4; k++) {
+        limit = std::min(limit, arm::MaxLegalExtension(pivot, now.wrist + stretch * k / 4.0,
+                                                       sp::kReachMarginM));
+      }
+    }
+    m_elevator.SetPosition(std::max(0.0, std::min(extension, limit)), elevatorFf);
+    m_wrist.SetPosition(ToRotations(wrist), wristFf);
+  };
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
       // The pivot holds, or (back L4 at the reef) tilts forward out from over it.
-      if (m_reefTilt) {
+      if (m_reefTilt && !m_knockHold) {
         m_retractHoldPivot = ToRotations(sp::kBackExitPivotDeg * arm::kDeg);
       }
       m_pivot.SetPosition(m_retractHoldPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       // Still at the reef: the elevator and wrist hold too (coming in, the end effector slides down the
       // elevator through a high algae under L4).
-      if (m_reefClear) {
-        m_elevator.SetPosition(safeExtension, elevatorFf);
+      if (m_knockHold) {
+        // ...which is the move that sweeps the algae off, when asked for: pivot and wrist as they
+        // scored, elevator straight in, the end effector coming down the reef's face through it.
+        if (!m_reefHoldValid) {
+          m_reefHoldExtension = now.extension;
+          m_reefHoldWrist = now.wrist;
+          m_reefHoldValid = true;
+        }
+        // (Tilted a little off the scoring angle: straight down, the end effector grazes the
+        // branch it just scored on.)
+        const double knockPivot = m_retractHoldPivot - sp::kKnockTiltDeg / 360.0;
+        m_pivot.SetPosition(knockPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
+        command(knockPivot * kTwoPi, safeExtension, m_reefHoldWrist);
+      } else if (m_reefClear) {
+        command(m_retractHoldPivot * kTwoPi, safeExtension, travelWrist);
       } else {
         if (!m_reefHoldValid) {
           m_reefHoldExtension = now.extension;
           m_reefHoldWrist = now.wrist;
           m_reefHoldValid = true;
         }
-        m_elevator.SetPosition(
-            m_reefTilt ? std::min(m_reefHoldExtension, m_reefTiltExtension) : m_reefHoldExtension,
-            elevatorFf);
+        command(m_retractHoldPivot * kTwoPi,
+                m_reefTilt ? std::min(m_reefHoldExtension, m_reefTiltExtension) : m_reefHoldExtension,
+                m_reefHoldWrist);
       }
-      m_wrist.SetPosition(ToRotations(m_reefClear ? travelWrist : m_reefHoldWrist), wristFf);
       break;
     case ArmPhase::SWINGING:
       m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
-      m_elevator.SetPosition(safeExtension, elevatorFf);
-      m_wrist.SetPosition(ToRotations(travelWrist), wristFf);
+      command(goal.pivot, safeExtension, travelWrist);
       break;
     case ArmPhase::EXTENDING:
     case ArmPhase::HOLDING:
     default:
       m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
-      m_elevator.SetPosition(goal.extension, elevatorFf);
-      m_wrist.SetPosition(ToRotations(goal.wrist), wristFf);
+      command(goal.pivot, goal.extension, goal.wrist);
       break;
   }
 }

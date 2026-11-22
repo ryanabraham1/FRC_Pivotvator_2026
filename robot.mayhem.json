@@ -946,8 +946,8 @@
           "name": "Left coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3681,
-            "y": 6.7255,
+            "x": 1.3437,
+            "y": 6.7572,
             "heading": -0.9144,
             "translationTolerance": 0.02,
             "rotationTolerance": 0.06,
@@ -1088,8 +1088,8 @@
           "name": "Left coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3681,
-            "y": 6.7255,
+            "x": 1.3437,
+            "y": 6.7572,
             "heading": -0.9144,
             "translationTolerance": 0.02,
             "rotationTolerance": 0.06,
@@ -1472,8 +1472,8 @@
           "name": "Right coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3681,
-            "y": 1.3265,
+            "x": 1.3437,
+            "y": 1.2948,
             "heading": 0.9144,
             "translationTolerance": 0.02,
             "rotationTolerance": 0.06,
@@ -1614,8 +1614,8 @@
           "name": "Right coral station",
           "kind": "pose",
           "goal": {
-            "x": 1.3681,
-            "y": 1.3265,
+            "x": 1.3437,
+            "y": 1.2948,
             "heading": 0.9144,
             "translationTolerance": 0.02,
             "rotationTolerance": 0.06,
@@ -1967,130 +1967,68 @@
           }
         },
         {
-          "id": "staged3-2-over-line",
-          "name": "In line with the staged coral, square to it",
+          "id": "staged3-2-out",
+          "name": "Toward the staged coral, arm cocked for the strike",
           "kind": "pose",
-          "goal": {
-            "x": 2.2,
-            "y": 5.855,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.02,
-            "velocityTolerance": 0.1,
-            "settleTime": 0.04,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
+          "timeout": 5,
           "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 2.5,
-            "maxAcceleration": 3,
-            "translationKp": 1.6
-          }
-        },
-        {
-          "id": "staged3-2-over-stowed",
-          "name": "Arm stowed (its end effector out front, the knocker)",
-          "kind": "action",
-          "action": "superstructure.waitArm",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "staged3-2-over-knock",
-          "name": "Push the staged coral over with the stowed end effector",
-          "kind": "pose",
+          "during": [
+            "superstructure.markPickup"
+          ],
           "goal": {
-            "x": 1.92,
-            "y": 5.855,
-            "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
-            "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
-            "markers": []
-          },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
-          "constraints": {
-            "maxVelocity": 1.2,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
-          }
-        },
-        {
-          "id": "staged3-2-over-lower",
-          "name": "Back off it, end effector down to the carpet in front of it",
-          "kind": "pose",
-          "goal": {
-            "x": 2.2,
+            "x": 2.9192,
             "y": 5.855,
             "heading": 3.1416,
             "translationTolerance": 0.05,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.5,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.4,
             "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
+            "handoffRadius": 0.12,
+            "stop": false,
             "markers": [
               {
                 "kind": "event",
-                "t": 0,
-                "key": "superstructure.intakeGround"
+                "t": 0.3,
+                "key": "superstructure.punch"
               }
             ]
           },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 0.8,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
+            "maxVelocity": 3.0,
+            "maxAcceleration": 3.5,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
           }
         },
         {
-          "id": "staged3-2-over-down",
-          "name": "End effector down onto it: in, or nothing coming in",
-          "kind": "action",
-          "action": "superstructure.waitIntake",
-          "timeout": 1.5,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
-        },
-        {
-          "id": "staged3-2-over",
-          "name": "Drive onto it: in through the far end",
+          "id": "staged3-2-punch",
+          "name": "Through the staged coral: the end effector swings down, tipping it over, and takes it",
           "kind": "pose",
+          "timeout": 5,
+          "source": "src/main/cpp/commands/MayhemAutos.cpp",
+          "during": [
+            "superstructure.markPickup"
+          ],
           "goal": {
-            "x": 1.78,
+            "x": 1.2692,
             "y": 5.855,
             "heading": 3.1416,
-            "translationTolerance": 0.04,
-            "rotationTolerance": 0.035,
-            "velocityTolerance": 0.3,
+            "translationTolerance": 0.05,
+            "rotationTolerance": 0.06,
+            "velocityTolerance": 0.4,
             "settleTime": 0,
-            "handoffRadius": 0,
-            "stop": true,
+            "handoffRadius": 3.0,
+            "stop": false,
             "markers": []
           },
-          "timeout": 4,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp",
           "constraints": {
-            "maxVelocity": 0.8,
-            "maxAcceleration": 2.5,
-            "translationKp": 3
+            "maxVelocity": 1.4,
+            "maxAcceleration": 3.0,
+            "translationKp": 3,
+            "rotationKp": 6,
+            "crossTrackKp": 6
           }
-        },
-        {
-          "id": "staged3-2-take",
-          "name": "Take staged coral 1",
-          "kind": "action",
-          "action": "superstructure.intakeGround",
-          "timeout": 2,
-          "source": "src/main/cpp/commands/MayhemAutos.cpp"
         },
         {
           "id": "staged3-2-approach",
@@ -2195,82 +2133,6 @@
           }
         },
         {
-          "id": "t4",
-          "from": "staged3-1-backoff",
-          "to": "staged3-2-over-line",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t5",
-          "from": "staged3-2-over-line",
-          "to": "staged3-2-over-stowed",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t6",
-          "from": "staged3-2-over-stowed",
-          "to": "staged3-2-over-knock",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t7",
-          "from": "staged3-2-over-knock",
-          "to": "staged3-2-over-lower",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t8",
-          "from": "staged3-2-over-lower",
-          "to": "staged3-2-over-down",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t9s",
-          "from": "staged3-2-over-down",
-          "to": "staged3-2-approach",
-          "name": "Has it",
-          "condition": {
-            "kind": "signal",
-            "key": "superstructure.hasCoral",
-            "op": "eq",
-            "value": true
-          }
-        },
-        {
-          "id": "t9",
-          "from": "staged3-2-over-down",
-          "to": "staged3-2-over",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t10",
-          "from": "staged3-2-over",
-          "to": "staged3-2-take",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
-          "id": "t11",
-          "from": "staged3-2-take",
-          "to": "staged3-2-approach",
-          "condition": {
-            "kind": "always"
-          }
-        },
-        {
           "id": "t12",
           "from": "staged3-2-approach",
           "to": "staged3-2-drive",
@@ -2301,6 +2163,50 @@
           "condition": {
             "kind": "always"
           }
+        },
+        {
+          "id": "s8",
+          "from": "staged3-1-backoff",
+          "to": "staged3-2-out",
+          "condition": {
+            "kind": "always"
+          }
+        },
+        {
+          "id": "s9",
+          "from": "staged3-2-out",
+          "to": "staged3-2-punch",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.punchReady",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Arm on its way"
+        },
+        {
+          "id": "s10",
+          "from": "staged3-2-punch",
+          "to": "staged3-2-approach",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.coralSeen",
+            "op": "eq",
+            "value": true
+          },
+          "name": "The wheels have it"
+        },
+        {
+          "id": "s11",
+          "from": "staged3-2-punch",
+          "to": "staged3-done",
+          "condition": {
+            "kind": "signal",
+            "key": "superstructure.pickupMissed",
+            "op": "eq",
+            "value": true
+          },
+          "name": "Not there"
         }
       ]
     },
@@ -2378,6 +2284,11 @@
               {
                 "kind": "event",
                 "t": 0.0,
+                "key": "superstructure.knockReefAlgae"
+              },
+              {
+                "kind": "event",
+                "t": 0.0,
                 "key": "superstructure.prepL4Back"
               }
             ]
@@ -2434,7 +2345,7 @@
         },
         {
           "id": "abba-2-out",
-          "name": "Toward the middle staged coral, arm to the punch pose",
+          "name": "Toward the middle staged coral, arm cocked for the strike",
           "kind": "pose",
           "goal": {
             "x": 2.8517,
@@ -2474,7 +2385,7 @@
         },
         {
           "id": "abba-2-punch",
-          "name": "Through the middle staged coral: knock it over, end effector down, onto it",
+          "name": "Through the middle staged coral: the end effector swings down, tipping it over, and takes it",
           "kind": "pose",
           "goal": {
             "x": 1.269,
@@ -2582,7 +2493,7 @@
         },
         {
           "id": "abba-3-out",
-          "name": "Toward the left staged coral, arm to the punch pose",
+          "name": "Toward the left staged coral, arm cocked for the strike",
           "kind": "pose",
           "goal": {
             "x": 2.594,
@@ -2622,7 +2533,7 @@
         },
         {
           "id": "abba-3-punch",
-          "name": "Through the left staged coral: knock it over, end effector down, onto it",
+          "name": "Through the left staged coral: the end effector swings down, tipping it over, and takes it",
           "kind": "pose",
           "goal": {
             "x": 1.2545,
@@ -2730,7 +2641,7 @@
         },
         {
           "id": "abba-4-out",
-          "name": "Toward the right staged coral, arm to the punch pose",
+          "name": "Toward the right staged coral, arm cocked for the strike",
           "kind": "pose",
           "goal": {
             "x": 2.594,
@@ -2770,7 +2681,7 @@
         },
         {
           "id": "abba-4-punch",
-          "name": "Through the right staged coral: knock it over, end effector down, onto it",
+          "name": "Through the right staged coral: the end effector swings down, tipping it over, and takes it",
           "kind": "pose",
           "goal": {
             "x": 1.2545,
