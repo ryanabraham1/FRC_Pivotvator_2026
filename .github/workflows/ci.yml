@@ -5,11 +5,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the repo rules compare against main
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Verify the Mayhem project, generated header and vendored headers
         run: tools/mayhem/export.sh --check
+      - name: Repo rules (tests not disabled or deleted, behavior changes come with tests, ...)
+        run: |
+          python3 tools/check/test_lint.py
+          python3 tools/check/lint.py --base origin/main
       - name: Check C++ formatting (clang-format)
         run: |
           clang-format --version

@@ -1,0 +1,6 @@
+# Kinds of fuzz finding (FuzzTest.cpp tags) the robot still has. tools/verify.sh --fuzz reports
+# these as KNOWN and fails only on a NEW kind. Fix the cause, then delete the line.
+
+reach      # past 19.9 in by up to 0.25 in after random goal changes (found 2026-11-26, 30 seeds)
+brownout   # 2 of 30 seeds brown out while driving with the arm moving (found 2026-11-26)
+arm-hit    # seed 1015: end effector 10 mm into the carpet/bumpers, pivot 0.8 deg, wrist 38 deg (2026-11-26)

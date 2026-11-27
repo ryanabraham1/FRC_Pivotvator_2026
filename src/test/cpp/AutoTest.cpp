@@ -36,13 +36,7 @@ struct Expected {
   /** Reef algae the plan sweeps off on purpose (coming down from L4, to free the L3 under it). */
   int knocksReefAlgae = 0;
 };
-/**
- * 2025 G415: 18 in beyond the frame perimeter. Turning down to the ground pose and back, the end
- * effector's far corner sweeps 19.5 in out by the CAD outline (ArmKinematics.h; a little more
- * while the pivot settles): autos that pick up off the carpet are held to that, the rest to the
- * limit itself.
- */
-constexpr double kGroundPickupReachM = 19.9 * 0.0254;
+using test_util::kGroundPickupReachM;
 // What each auto scores in the sim (leave + coral + algae).
 constexpr Expected kExpected[] = {
     {"Leave", 3, 0, 0},

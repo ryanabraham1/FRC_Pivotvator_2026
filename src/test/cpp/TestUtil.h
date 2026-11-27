@@ -18,6 +18,14 @@
 
 namespace test_util {
 
+/**
+ * 2025 G415: 18 in beyond the frame perimeter. Turning down to the ground pose and back, the end
+ * effector's far corner sweeps 19.5 in out by the CAD outline (ArmKinematics.h; a little more
+ * while the pivot settles): autos that pick up off the carpet are held to that, the rest to the
+ * limit itself.
+ */
+inline constexpr double kGroundPickupReachM = 19.9 * 0.0254;
+
 /** Finds a repository path (tests may run from the repo root or from a build directory). */
 inline std::string RepoPath(const std::string& relative) {
   namespace fs = std::filesystem;
