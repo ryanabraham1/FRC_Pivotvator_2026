@@ -94,7 +94,11 @@ template <typename Device, typename Config>
 bool ApplyAndVerify(Device& device, const Config& config, int numTries, const char* kind) {
   for (int i = 0; i < numTries; i++) {
     if (frc::RobotBase::IsSimulation()) {
-      return device.GetConfigurator().Apply(config).IsOK();
+      // The simulated device can take a moment to come up (a slow CI machine), so retry too.
+      if (device.GetConfigurator().Apply(config).IsOK()) {
+        return true;
+      }
+      continue;
     }
     if (SpamGetStatusCode([&] { return device.GetConfigurator().Apply(config); })) {
       // API says we applied config, lets make sure it's right

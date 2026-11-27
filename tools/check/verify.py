@@ -64,6 +64,11 @@ def build_tests(tree: str) -> Tuple[Optional[str], str]:
                        "frcUserProgramTest")
     if code != 0 or not os.path.exists(exe):
         return None, compile_errors(out)
+    if platform.system() == "Darwin":
+        # A relink in place leaves a stale code signature, and macOS then kills the binary the
+        # moment it starts (exit 137, no output). Re-sign it ad hoc.
+        sh(["codesign", "-f", "-s", "-", os.path.join(os.path.dirname(exe), "lib",
+                                                     "frcUserProgramTest")])
     return exe, ""
 
 
@@ -263,6 +268,15 @@ def main() -> int:
     args = ap.parse_args()
 
     os.makedirs(OUT, exist_ok=True)
+    # One run per checkout at a time: two would relink the test binary under each other (macOS
+    # kills a running binary that changes) and share build/verify/base-tree.
+    import fcntl
+    lock = open(os.path.join(OUT, ".lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("verify: another run in this checkout is going; waiting for it")
+        fcntl.flock(lock, fcntl.LOCK_EX)
     open(LOG, "w").close()
     base = lint.resolve_base(args.base)
     started = time.time()
