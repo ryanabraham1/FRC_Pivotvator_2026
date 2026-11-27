@@ -64,6 +64,24 @@ load it puts on the chassis (tipping).
 
 ## How the code fits together
 
+There is no command scheduler. `RobotContainer::Periodic()` runs the whole loop in a fixed order:
+every mechanism reads its inputs, the drivetrain and vision update the pose estimate, then the
+scoring side, the align target, the anti-tip and reef limits, the driver's buttons
+(`DriverControls`), the auto, the drive (`DriverControls` sticks, `AutoAlign` or the auto) and last
+the superstructure, which commands the arm and rollers.
+
+| Where | What |
+| --- | --- |
+| `RobotContainer`, `DriverControls`, `AutoAlign` | the loop, the driver's controller, the right-bumper align |
+| `subsystems/Superstructure` | the three state machines and every arm and roller command |
+| `subsystems/arm/` | `Joint` (one per joint) on `JointIO` (TalonFX, or the same Talons simulated); each `*Constants.h` has its `Spec()` (CAN IDs, config, travel) |
+| `subsystems/endeffector/` | rollers, the coral CANranges, possession |
+| `subsystems/swerve/` | the Phoenix drivetrain with the anti-tip and reef keep-out limits |
+| `subsystems/vision/` | PhotonVision (or simulated) cameras into the pose estimate |
+| `commands/MayhemAutos` | the autos' actions and signals bound to the robot |
+| `utils/` | Phoenix config and device health alerts, robot alerts, the driver dashboard |
+| `sim/` | the physics world (only in simulation, behind the `*IOSim` classes) |
+
 Three Mayhem state machines (`tools/mayhem/machines.json`, applied to `robot.mayhem.json`, generated
 into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstructure.cpp`:
 

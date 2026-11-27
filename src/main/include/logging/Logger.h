@@ -140,8 +140,7 @@ class LogValue {
   using Tr = detail::Traits<T>;
 
  public:
-  /** @param key full key, e.g. "RealOutputs/Shooter/reqVelocity" or "Shooter/shooterMotorVoltages"
-   */
+  /** @param key full key, e.g. "RealOutputs/Superstructure/Goal" or "Pivot/position" */
   explicit LogValue(std::string_view key) : m_pub{Tr::Publish(Logger::NtKey(key))} {
     if (auto* log = Logger::GetLog()) {
       m_entry.emplace(*log, Logger::LogKey(key));
