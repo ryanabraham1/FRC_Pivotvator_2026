@@ -23,6 +23,7 @@
 
 #include "RobotHarness.h"
 #include "TestUtil.h"
+#include "subsystems/arm/ArmKinematics.h"
 
 namespace {
 
@@ -121,6 +122,11 @@ std::vector<std::string> DriveRandomly(unsigned seed, double seconds, std::strin
       s << "[reach] the end effector reached " << m.maxReachM / 0.0254
         << " in past the frame (limit " << test_util::kGroundPickupReachM / 0.0254
         << " in, the ground sweep)" << at.str();
+      const auto& ss = h.C().GetSuperstructure();
+      const auto a = ss.Measured();
+      s << " (goal " << ss.GoalName() << ", " << ss.ArmPhaseName() << "; pivot "
+        << a.pivot / arm::kDeg << " deg, extension " << a.extension << " m, wrist "
+        << a.wrist / arm::kDeg << " deg)";
       broken.push_back(s.str());
     }
   }
