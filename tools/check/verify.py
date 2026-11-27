@@ -5,6 +5,7 @@
     tools/verify.sh --fast             # lint + format only (seconds)
     tools/verify.sh --filter 'Arm*'    # only matching tests (gtest filter)
     tools/verify.sh --red-green        # also prove every new test fails on the base
+    tools/verify.sh --same-behavior    # also prove the robot behaves exactly as on the base
     tools/verify.sh --fuzz 200         # also fuzz with a random driver; fails on NEW findings
 
 The output is short on purpose: what failed and what to do next. The full log is in
@@ -13,6 +14,10 @@ build/verify/last.log and the machine-readable result in build/verify/last.json.
 --red-green builds the base commit in build/verify/base-tree with this branch's src/test copied
 over it and runs only the tests this branch adds. A new test that already passes on the base does
 not show the change was needed (it does not reproduce the bug), so it fails verification.
+
+--same-behavior is for refactors: it runs BehaviorTrace (every loop of every auto on both alliances
+and of a scripted teleop session) on the base and on this branch, and fails on the first loop
+where the robot does anything differently.
 """
 
 import argparse
@@ -110,12 +115,9 @@ def is_quarantined(name: str, quarantine) -> bool:
     return any(q in name for q in quarantine)
 
 
-def red_green(base: str, head_results: Dict[str, Tuple[bool, str]]) -> List[str]:
-    new = sorted(lint.test_names_at(None) - lint.test_names_at(base))
-    if not new:
-        return ["[red-green] This branch adds no tests, so nothing shows the change was needed. "
-                "Add a test that fails on the base."]
-    # The base tree is kept between runs (its build/ is ignored by git), so rebuilds are incremental.
+def checkout_base(base: str) -> Tuple[Optional[str], str]:
+    """build/verify/base-tree at the base commit, clean. Kept between runs (its build/ is ignored
+    by git), so rebuilds are incremental. Returns (tree, "") or (None, why)."""
     tree = os.path.join(OUT, "base-tree")
     if os.path.exists(os.path.join(tree, ".git")):
         code, out = sh(["git", "checkout", "-q", "-f", "--detach", base], cwd=tree)
@@ -125,8 +127,74 @@ def red_green(base: str, head_results: Dict[str, Tuple[bool, str]]) -> List[str]
         shutil.rmtree(tree, ignore_errors=True)
         sh(["git", "worktree", "prune"])
         code, out = sh(["git", "worktree", "add", "--detach", tree, base])
-    if code != 0:
-        return ["[red-green] Could not check out the base: " + out.strip()]
+    return (tree, "") if code == 0 else (None, out.strip())
+
+
+TRACE_TEST = "src/test/cpp/BehaviorTrace.cpp"
+TRACE_COLUMNS = ["run", "loop", "x", "y", "yaw", "|", "pivot", "extension", "wrist", "|",
+                 "estimate x", "estimate y", "|", "goal", "arm phase", "rollers", "coral", "algae",
+                 "points"]
+
+
+def behavior_trace(exe: str, cwd: str, out_path: str) -> Optional[str]:
+    """Runs BehaviorTrace (every auto, both alliances, and a teleop session) into out_path."""
+    if os.path.exists(out_path):
+        os.remove(out_path)
+    code, out = sh([exe, "--gtest_also_run_disabled_tests", "--gtest_filter=BehaviorTrace.*"],
+                   cwd=cwd, env={"BEHAVIOR_TRACE_OUT": out_path, "ROBOT_LOG_DIR": ""})
+    if code != 0 or not os.path.exists(out_path):
+        return "the trace run failed (see build/verify/last.log)"
+    return None
+
+
+def same_behavior(base: str, head_exe: str) -> List[str]:
+    """Diffs the robot's per-loop behavior trace on the base and on this branch."""
+    tree, err = checkout_base(base)
+    if tree is None:
+        return ["[same-behavior] Could not check out the base: " + err]
+    # The same tracer on both sides (the base may not have it, or have an older one).
+    shutil.copy2(os.path.join(ROOT, TRACE_TEST), os.path.join(tree, TRACE_TEST))
+    base_exe, err = build_tests(tree)
+    if base_exe is None:
+        return ["[same-behavior] The tracer does not compile on the base (it uses an API this "
+                "branch changed). Keep BehaviorTrace.cpp to what both sides have:\n  " + err]
+    head_trace = os.path.join(OUT, "trace-head.txt")
+    base_trace = os.path.join(OUT, "trace-base.txt")
+    for exe, cwd, path in ((head_exe, ROOT, head_trace), (base_exe, tree, base_trace)):
+        why = behavior_trace(exe, cwd, path)
+        if why:
+            return ["[same-behavior] %s: %s" % ("this branch" if cwd == ROOT else "the base", why)]
+    with open(base_trace) as f:
+        before = f.read().splitlines()
+    with open(head_trace) as f:
+        after = f.read().splitlines()
+    for i, (b, a) in enumerate(zip(before, after)):
+        if a != b:
+            bs, as_ = b.split(), a.split()
+            # Run names have spaces; columns are counted from the end.
+            cols = TRACE_COLUMNS[2:]
+            changed = [cols[-1 - k] for k in range(min(len(cols), len(bs), len(as_)))
+                       if bs[-1 - k] != as_[-1 - k]]
+            return ["[same-behavior] The robot behaves differently from %s, first at trace line %d "
+                    "(%s):\n    base: %s\n    here: %s\n  Full traces: %s, %s. If the change is "
+                    "meant to change behavior, it is not a refactor: give it a test or scenario."
+                    % (base[:12], i + 1, ", ".join(reversed(changed)) or "the run", b, a,
+                       os.path.relpath(base_trace, ROOT), os.path.relpath(head_trace, ROOT))]
+    if len(before) != len(after):
+        return ["[same-behavior] The traces have different lengths (base %d lines, here %d)."
+                % (len(before), len(after))]
+    print("same-behavior: identical to %s (%d loops traced)" % (base[:12], len(after)))
+    return []
+
+
+def red_green(base: str, head_results: Dict[str, Tuple[bool, str]]) -> List[str]:
+    new = sorted(lint.test_names_at(None) - lint.test_names_at(base))
+    if not new:
+        return ["[red-green] This branch adds no tests, so nothing shows the change was needed. "
+                "Add a test that fails on the base."]
+    tree, err = checkout_base(base)
+    if tree is None:
+        return ["[red-green] Could not check out the base: " + err]
 
     # Onto the base's own tests, copy only what the new tests need: the files that declare them,
     # files this branch adds, and changed test headers (harness helpers). Other changed test files
@@ -261,6 +329,8 @@ def main() -> int:
     ap.add_argument("--fast", action="store_true", help="lint and format only")
     ap.add_argument("--filter", default="*", help="gtest filter")
     ap.add_argument("--red-green", action="store_true")
+    ap.add_argument("--same-behavior", action="store_true",
+                    help="refactor: the per-loop behavior trace must match the base exactly")
     ap.add_argument("--base", default=None)
     ap.add_argument("--fuzz", type=int, default=0, metavar="SEEDS",
                     help="also run the random-driver fuzz test with this many seeds")
@@ -344,6 +414,8 @@ def main() -> int:
                     notes.append("%s passes now: take it out of %s" % (q, lint.QUARANTINE))
             if args.red_green:
                 problems += red_green(base, results)
+            if args.same_behavior:
+                problems += same_behavior(base, exe)
             if args.fuzz:
                 problems += fuzz(exe, args.fuzz, args.fuzz_seconds)
 

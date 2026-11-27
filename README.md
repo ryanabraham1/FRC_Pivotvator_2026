@@ -64,6 +64,28 @@ load it puts on the chassis (tipping).
 
 ## How the code fits together
 
+There is no command scheduler. `RobotContainer::Periodic()` runs the whole loop in a fixed order:
+every mechanism reads its inputs, the drivetrain and vision update the pose estimate, then the
+scoring side (`ScoringSide`), the align target, the anti-tip and reef limits (`ReefTracker`), the
+driver's buttons (`DriverControls`), the auto, the drive (`DriverControls` sticks, `AutoAlign` or
+the auto) and last the superstructure, which commands the arm and rollers. The scoring side reads
+the buttons sampled the loop before: moving it after the buttons changes the robot's timing
+(`tools/verify.sh --same-behavior` shows it).
+
+| Where | What |
+| --- | --- |
+| `RobotContainer`, `DriverControls`, `AutoAlign` | the loop (wiring only), the driver's controller, the right-bumper align |
+| `Alliance.h` | red or blue, for everything |
+| `subsystems/Superstructure` | the three state machines and every arm and roller command |
+| `subsystems/ScoringSide`, `ReefTracker`, `ScoringTargets` | front or back scoring and staged algae; the reef gap and face, knocked-off algae, the drive's keep-out; where the robot stands for each goal |
+| `subsystems/arm/` | `Joint` (one per joint) on `JointIO` (TalonFX, or the same Talons simulated); each `*Constants.h` has its `Spec()` (every hardware fact: CAN IDs, config, FOC, rates, travel); `ArmReach` keeps the end effector inside the 18 in limit; `ArmKinematics`, `ArmSetpoints` |
+| `subsystems/endeffector/` | rollers, the coral CANranges, possession |
+| `subsystems/swerve/` | the Phoenix drivetrain with the anti-tip and reef keep-out limits |
+| `subsystems/vision/` | PhotonVision (or simulated) cameras into the pose estimate |
+| `commands/MayhemAutos` | the autos' actions and signals bound to the robot |
+| `utils/` | Phoenix config and device health alerts, robot alerts, the driver dashboard |
+| `sim/` | the physics world (only in simulation, behind the `*IOSim` classes) |
+
 Three Mayhem state machines (`tools/mayhem/machines.json`, applied to `robot.mayhem.json`, generated
 into `src/main/include/commands/MayhemProject.h`), run by `subsystems/Superstructure.cpp`:
 
@@ -150,15 +172,15 @@ worst-case moves are 12.5% faster than before with every wheel down.
 **Staged coral pickup on the move** (ABBA 4 Coral and Staged 2 Coral L4; after 2910's "mark
 punch", inside the extension limit): the arm waits cocked on the way out (MARK_PUNCH: the ground
 pose with the end effector still up, 15° nose-down, the elevator in). The robot drives straight
-at the standing coral at 1.4 m/s. With the coral 0.89 m ahead (plus 0.13 s of the closing speed)
+at the standing coral at 1.4 m/s. With the coral 0.84 m ahead (0.79 m on ABBA's closer approaches; plus 0.13 s of the closing speed)
 the end effector swings down to the ground pose: the coral meets its far corner 20-30 cm up,
 part-way through the swing, and tips over away from the robot; the end effector finishes down
 behind it and the robot carries on, onto the lying coral, which goes in through the far end. The
 elevator never goes out, and the robot never stops or backs up. The auto leaves for the reef as
 soon as the wheels have the coral; the arm starts up when it is seated. The timing has about 4 cm
 either way: later and the end effector comes down on the coral, earlier and the end effector,
-already down, only shoves it along (`MayhemAutos.cpp`, the `superstructure.markPickup` action,
-which also keeps the robot back until the arm is cocked and slows it to the strike speed). A
+already down, only shoves it along (`MayhemAutos.cpp`, the `superstructure.markPickupLate` / `markPickupClose` actions,
+which also keep the robot back until the arm is cocked and slows it to the strike speed). A
 staged coral that is not there is noticed 0.2 m short of its spot, and the auto goes on to the
 next one.
 Levels and the algae: the AB face's algae rests on its L3 branches, so a coral cannot go on L3

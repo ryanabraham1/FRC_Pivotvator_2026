@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "sim/PhysicsWorld.h"
 #include "subsystems/arm/JointIOTalonFX.h"
 
 /**
@@ -15,7 +16,7 @@
  */
 class JointIOSim : public JointIOTalonFX {
  public:
-  explicit JointIOSim(JointHardware hardware);
-  void UpdateInputs(JointIOInputs& inputs) override;
+  JointIOSim(JointSpec spec, sim::Mechanism mechanism);
+  void UpdateInputs(JointInputs& inputs) override;
   void ResetPosition(double position) override;
 };

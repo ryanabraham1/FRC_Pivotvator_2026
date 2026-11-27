@@ -22,31 +22,31 @@ namespace vision {
 /** The 2025 REEFSCAPE welded field. Loaded once on first use. */
 const frc::AprilTagFieldLayout& AprilTagLayout();
 
-// Camera names, must match names configured on coprocessor
 /**
  * Cameras. NOT IN THE CAD (00. Main Unconstrained has no camera mounts): these are the front
  * corners of the frame, 8 in up, looking 30 deg outward and 15 deg up so the reef tags are in view
  * while lining up. Set them to the real mounts (PhotonVision camera names and robot-to-camera
  * transforms) before trusting vision on the robot.
  */
-inline constexpr std::string_view kFrontLeftCam = "frontLeft";
-inline constexpr std::string_view kFrontRightCam = "frontRight";
-
+struct Camera {
+  /** The camera's name in PhotonVision. */
+  std::string_view name;
+  frc::Transform3d robotToCamera;
+};
 inline const frc::Transform3d kRobotToFrontLeftCam{11.0_in, 11.0_in, 8.0_in,
                                                    frc::Rotation3d{0_deg, -15_deg, 30_deg}};
 inline const frc::Transform3d kRobotToFrontRightCam{11.0_in, -11.0_in, 8.0_in,
                                                     frc::Rotation3d{0_deg, -15_deg, -30_deg}};
+inline const std::array<Camera, 2> kCameras = {Camera{"frontLeft", kRobotToFrontLeftCam},
+                                               Camera{"frontRight", kRobotToFrontRightCam}};
 
 inline constexpr double kMaxAmbiguity = 0.3;
 inline constexpr double kMaxZError = 0.75;
 
-// Standard deviation baselines, for 1 meter distance and 1 tag
-// (Adjusted automatically based on distance and # of tags)
-inline constexpr double kLinearStdDevBaseline = 0.02;   // Meters
-inline constexpr double kAngularStdDevBaseline = 0.99;  // Radians
-
-// Standard deviation multipliers for each camera
-// (Adjust to trust some cameras more than others)
+/** Pose standard deviations for one tag at 1 m (m, rad); scaled by distance^2 / tag count. */
+inline constexpr double kLinearStdDevBaseline = 0.02;
+inline constexpr double kAngularStdDevBaseline = 0.99;
+/** Per camera, to trust some more than others. */
 inline constexpr std::array<double, 2> kCameraStdDevFactors = {1, 1};
 
 /** Tags that are not on a reef (stations, processors, barge); observations using any of them are

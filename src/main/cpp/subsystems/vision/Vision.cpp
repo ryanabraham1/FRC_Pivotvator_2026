@@ -34,14 +34,15 @@ Vision::Vision(VisionConsumer consumer, std::vector<std::unique_ptr<VisionIO>> i
   }
 }
 
-bool Vision::HasElement(std::span<const short> list1, std::span<const short> list2) {
-  for (short i : list1) {
-    if (std::find(list2.begin(), list2.end(), i) != list2.end()) {
-      return true;
-    }
-  }
-  return false;
+namespace {
+/** The observation used a tag that is not on a reef. */
+bool UsesNonReefTag(const PoseObservation& o) {
+  return std::any_of(o.tagIds.begin(), o.tagIds.end(), [](short id) {
+    return std::find(vision::kNonReef.begin(), vision::kNonReef.end(), id) !=
+           vision::kNonReef.end();
+  });
 }
+}  // namespace
 
 void Vision::Periodic() {
   using namespace vision;
@@ -53,7 +54,6 @@ void Vision::Periodic() {
     Camera& cam = *m_cameras[cameraIndex];
     cam.io->UpdateInputs(cam.inputs);
 
-    // Log inputs
     cam.connectedLog.Set(cam.inputs.connected);
     cam.tagIdsScratch.assign(cam.inputs.tagIds.begin(), cam.inputs.tagIds.end());
     cam.tagIdsLog.Set(std::span<const int64_t>{cam.tagIdsScratch});
@@ -69,23 +69,18 @@ void Vision::Periodic() {
     cam.timestampsLog.Set(std::span<const double>{cam.timestampsScratch});
     cam.ambiguityLog.Set(std::span<const double>{cam.ambiguityScratch});
 
-    // Update disconnected alert
     cam.disconnectedAlert.Set(!cam.inputs.connected);
 
     cam.acceptedScratch.clear();
     cam.rejectedScratch.clear();
-    // Loop over pose observations
     for (const auto& observation : cam.inputs.poseObservations) {
-      // Check whether to reject pose
+      // Rejected: no tags, one ambiguous tag, off the carpet, or off the field.
+      const auto& p = observation.pose;
       const bool rejectPose =
-          observation.tagCount == 0  // Must have at least one tag
-          || (observation.tagCount == 1 &&
-              observation.ambiguity > kMaxAmbiguity)  // Cannot be high ambiguity
-          ||
-          std::abs(observation.pose.Z().value()) > kMaxZError  // Must have realistic Z coordinate
-          // Must be within the field boundaries
-          || observation.pose.X().value() < 0.0 || observation.pose.X().value() > fieldLength ||
-          observation.pose.Y().value() < 0.0 || observation.pose.Y().value() > fieldWidth;
+          observation.tagCount == 0 ||
+          (observation.tagCount == 1 && observation.ambiguity > kMaxAmbiguity) ||
+          std::abs(p.Z().value()) > kMaxZError || p.X().value() < 0.0 ||
+          p.X().value() > fieldLength || p.Y().value() < 0.0 || p.Y().value() > fieldWidth;
 
       if (rejectPose) {
         cam.rejectedScratch.push_back(observation.pose);
@@ -95,10 +90,10 @@ void Vision::Periodic() {
       cam.acceptedScratch.push_back(observation.pose);
       m_acceptedTotal++;
 
-      // Calculate standard deviations
+      // Trust falls with the square of the distance and rises with the tag count.
       double stdDevFactor =
           std::pow(observation.averageTagDistance, 2.0) / static_cast<double>(observation.tagCount);
-      if (HasElement(kNonReef, observation.tagIds)) {
+      if (UsesNonReefTag(observation)) {
         stdDevFactor *= 1.3;
       }
       double linearStdDev = kLinearStdDevBaseline * stdDevFactor;
@@ -108,7 +103,6 @@ void Vision::Periodic() {
         angularStdDev *= kCameraStdDevFactors[cameraIndex];
       }
 
-      // Send vision observation
       m_consumer(observation.pose.ToPose2d(), units::second_t{observation.timestamp},
                  {linearStdDev, linearStdDev, angularStdDev});
     }

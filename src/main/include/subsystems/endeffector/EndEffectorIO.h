@@ -7,7 +7,8 @@
 
 #pragma once
 
-struct EndEffectorIOInputs {
+/** What the rollers and their sensors report each loop. */
+struct EndEffectorInputs {
   /** Roller rot/s; positive pulls a piece in. */
   double coralVelocity = 0.0;
   double coralVoltage = 0.0;
@@ -23,15 +24,16 @@ struct EndEffectorIOInputs {
   double algaeStatorCurrent = 0.0;
 };
 
+/** The roller motors and coral CANranges: real (EndEffectorIOTalonFX) or simulated. */
 class EndEffectorIO {
  public:
   virtual ~EndEffectorIO() = default;
-  virtual void UpdateInputs(EndEffectorIOInputs& inputs) {}
+  virtual void UpdateInputs(EndEffectorInputs& inputs) = 0;
   /**
    * Coral wheels at {@code volts}. The CANrange limits stop a coral coming in at the middle unless
    * {@code ignoreLimits} (scoring and ejecting push it out past them).
    */
-  virtual void SetCoralVoltage(double volts, bool ignoreLimits) {}
-  virtual void SetAlgaeVoltage(double volts) {}
-  virtual void Off() {}
+  virtual void SetCoralVoltage(double volts, bool ignoreLimits) = 0;
+  virtual void SetAlgaeVoltage(double volts) = 0;
+  virtual void Off() = 0;
 };

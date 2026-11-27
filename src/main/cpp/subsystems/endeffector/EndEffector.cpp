@@ -16,8 +16,7 @@
 
 namespace ee = end_effector;
 
-EndEffector::EndEffector(bool enabled, std::unique_ptr<EndEffectorIO> io)
-    : DisableSubsystem(enabled, "EndEffector"), m_io{std::move(io)} {
+EndEffector::EndEffector(std::unique_ptr<EndEffectorIO> io) : m_io{std::move(io)} {
   m_inputsLog.Add("coralVelocity", &m_inputs.coralVelocity);
   m_inputsLog.Add("coralVoltage", &m_inputs.coralVoltage);
   m_inputsLog.Add("coralStatorCurrent", &m_inputs.coralStatorCurrent);
@@ -52,7 +51,6 @@ void EndEffector::Periodic() {
   Update(m_algaeDetector, m_hasAlgae, m_algaeVolts, m_inputs.algaeVelocity, ee::kAlgaeFreeRps);
   m_hasCoralLog.Set(m_hasCoral);
   m_coralSeenLog.Set(m_coralSeen);
-
   m_hasAlgaeLog.Set(m_hasAlgae);
   m_coralVoltsLog.Set(m_coralVolts);
   m_algaeVoltsLog.Set(m_algaeVolts);
@@ -76,17 +74,17 @@ void EndEffector::UpdateCoral() {
 }
 
 void EndEffector::SetVoltages(double coralVolts, double algaeVolts, bool coralIgnoreLimits) {
-  if (Request()) {
-    m_coralVolts = coralVolts;
-    m_algaeVolts = algaeVolts;
-    m_io->SetCoralVoltage(coralVolts, coralIgnoreLimits);
-    m_io->SetAlgaeVoltage(algaeVolts);
-  }
+  m_neutral = false;
+  m_coralVolts = coralVolts;
+  m_algaeVolts = algaeVolts;
+  m_io->SetCoralVoltage(coralVolts, coralIgnoreLimits);
+  m_io->SetAlgaeVoltage(algaeVolts);
 }
 
 void EndEffector::Off() {
   m_coralVolts = m_algaeVolts = 0;
-  if (Request() && GoalChanged()) {
+  if (!m_neutral) {
+    m_neutral = true;
     m_io->Off();
   }
 }

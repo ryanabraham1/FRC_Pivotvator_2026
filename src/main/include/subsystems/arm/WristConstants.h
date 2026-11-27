@@ -15,6 +15,8 @@
 #include <units/time.h>
 #include <ctre/phoenix6/TalonFX.hpp>
 
+#include "subsystems/arm/JointSpec.h"
+
 /**
  * The wrist at the end of the carriage: one Kraken X44 (CAD x -0.036, on the carriage) through a
  * 12t to 36t HTD 5 mm belt (60T belt) into the 15T spline shaft that drives both Thrifty
@@ -32,9 +34,6 @@ inline constexpr double kBeltRatio = 36.0 / 12.0;
  */
 inline constexpr double kCycloidalRatio = 23.0;
 inline constexpr double kGearRatio = kBeltRatio * kCycloidalRatio;
-inline constexpr bool kUseFOC = false;
-inline constexpr int kFlashConfigRetries = 5;
-inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
 /**
  * Software travel limits [rotations]. From the CAD meshes, the end effector hits the carriage and
@@ -79,6 +78,20 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
                                    .WithReverseSoftLimitEnable(true)
                                    .WithReverseSoftLimitThreshold(units::turn_t{kMinRotations}))
       .WithFeedback(configs::FeedbackConfigs{}.WithSensorToMechanismRatio(kGearRatio));
+}
+
+inline JointSpec Spec() {
+  return {.name = "Wrist",
+          .leaderId = kMotorId,
+          .followers = {},
+          .config = MotorConfigs(),
+          .krakenX44 = true,
+          .foc = false,
+          .dynamicProfileFoc = true,  // the rear barge shot's profile
+          .updateFrequency = 100_Hz,
+          .tolerance = kToleranceRotations,
+          .minPosition = kMinRotations,
+          .maxPosition = kMaxRotations};
 }
 
 }  // namespace wrist

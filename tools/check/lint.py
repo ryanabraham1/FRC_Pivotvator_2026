@@ -27,6 +27,8 @@ VENDORED_DIRS = ("src/main/include/mayhem/", "src/main/cpp/mayhem/")
 TEST_DIR = "src/test/"
 BEHAVIOR_PATHS = ("src/main/", "robot.mayhem.json", "src/main/deploy/")
 PROOF_PATHS = (TEST_DIR, "tools/mayhem/scenarios.json")
+# Disabled on purpose: tools that tools/verify.sh runs (--fuzz, --same-behavior), not checks.
+TOOL_SUITES = ("FuzzTest", "BehaviorTrace")
 TEST_DECL = re.compile(r"^\s*(?:TEST|TEST_F|TEST_P)\(\s*(\w+)\s*,\s*(\w+)\s*\)")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:e-?\d+)?")
 HEDGE = re.compile(
@@ -34,6 +36,7 @@ HEDGE = re.compile(
     r"band-?aid|quick fix|larger change|seems to fix)\b", re.I)
 TIMER = re.compile(r"\bfrc::Timer\s+\w+|\.HasElapsed\(|\bfrc::Notifier\b|\bfrc::Wait\(|"
                    r"\bWaitCommand\b|\bsleep_for\b|\bsleep_until\b")
+SIGNAL_RATE = re.compile(r"\bSetUpdateFrequency(ForAll)?\s*\(")
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
 ASSERTION = re.compile(r"\b(?:EXPECT|ASSERT)_(?:NEAR|LT|LE|GT|GE)\s*\(")
 
@@ -215,7 +218,7 @@ def run(base: str) -> Tuple[List[str], List[str]]:
             continue
         for no, line in lines:
             m = TEST_DECL.match(line)
-            disabled = m and m.group(2).startswith("DISABLED_")
+            disabled = m and m.group(2).startswith("DISABLED_") and m.group(1) not in TOOL_SUITES
             if disabled or "GTEST_SKIP" in line:
                 name = "%s.%s" % (m.group(1), m.group(2)) if m else line.strip()
                 if not any(q in name for q in quarantine):
@@ -292,6 +295,15 @@ def run(base: str) -> Tuple[List[str], List[str]]:
                      "sensor, AtPosition(), a piece seen), as the Mayhem machines do. If it really "
                      "is a duration (score for 0.3 s), put it in robot.mayhem.json where the "
                      "review shows it." % (path, no, TIMER.search(line).group(0)))
+            # Q3: a status signal's rate is set where it is registered for the loop's refresh.
+            if robot_code and SIGNAL_RATE.search(line) and not path.endswith(
+                    ("utils/PhoenixUtil.cpp", "utils/PhoenixUtil.h")):
+                flag("signal-rate",
+                     "%s:%d: [signal-rate] Set a status signal's rate with "
+                     "phoenix_util::RegisterSignals(rate, {...}), which also refreshes it each "
+                     "loop. A rate set on its own is easy to forget for one signal, and "
+                     "OptimizeBusUtilization() then turns that signal off on the robot (the sim "
+                     "does not show it)." % (path, no))
             # I1: robot code stays independent of the simulator.
             inc = INCLUDE.match(line)
             if robot_code and inc:
@@ -306,7 +318,11 @@ def run(base: str) -> Tuple[List[str], List[str]]:
         behavior = [f for f in unit_diff.touched(BEHAVIOR_PATHS)
                     if f != GENERATED_HEADER and not f.startswith(VENDORED_DIRS)
                     and not comment_only(unit_diff, f)]
-        if behavior and not unit_diff.touched(PROOF_PATHS) and not excuses:
+        # Proof is a new or renamed TEST, or a scenario: editing a line in an old test is not.
+        proof = any(TEST_DECL.match(l) for path in unit_diff.touched((TEST_DIR,))
+                    for _, l in unit_diff.added.get(path, []))
+        proof = proof or bool(unit_diff.touched(("tools/mayhem/scenarios.json",)))
+        if behavior and not proof and not excuses:
             errors.append(
                 "[no-test] %s changes robot behavior (%s) but no test or scenario. Write a test "
                 "in src/test/cpp that fails without the change, then make it pass "

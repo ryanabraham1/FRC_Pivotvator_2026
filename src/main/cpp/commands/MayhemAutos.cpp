@@ -15,14 +15,14 @@
 #include <frc/DriverStation.h>
 #include <frc/Timer.h>
 
+#include "Alliance.h"
 #include "FieldConstants.h"
 #include "commands/MayhemObserver.h"
 #include "mayhem/alliance.hpp"
 #include "subsystems/Superstructure.h"
 #include "subsystems/swerve/Drivetrain.h"
 
-namespace suite_autos {
-bool IsRed() { return frc::DriverStation::GetAlliance() == frc::DriverStation::Alliance::kRed; }
+namespace autos {
 frc::Pose2d ToWpi(mayhem::Pose p) {
   return {units::meter_t{p.x}, units::meter_t{p.y}, frc::Rotation2d{units::radian_t{p.heading}}};
 }
@@ -85,10 +85,10 @@ class SuiteRoutine final : public AutoRoutine {
                                                                 : mayhem::ActionStatus::Running;
                                           },
                                           [](bool) {}});
-    BindStagedPickup("superstructure.markPickup", kStrikeM);
-    // The Staged 2 Coral approach needs the wrist to swing closer to the coral.
-    BindStagedPickup("superstructure.markPickupLate", 0.84);
-    BindStagedPickup("superstructure.markPickupClose", 0.79);
+    // Two strike distances, tuned per approach: Late on the straight runs at a staged coral,
+    // Close where ABBA comes at it nearer its spot.
+    BindStagedPickup("superstructure.markPickupLate", kStrikeLateM);
+    BindStagedPickup("superstructure.markPickupClose", kStrikeCloseM);
     // From here on the arm sweeps the reef algae in its way off as it comes down from a back-side
     // L4 (Superstructure::SetKnockReefAlgae), until the routine ends.
     runner_.Bind("superstructure.knockReefAlgae",
@@ -158,8 +158,8 @@ class SuiteRoutine final : public AutoRoutine {
               return mayhem::SignalValue{
                   (g == Goal::INTAKE_ALGAE_LOW || g == Goal::INTAKE_ALGAE_HIGH) && ss_.AtGoal()};
             })
-        // The arm is on its way to the punch pose: on toward the staged coral (markPickup keeps
-        // the robot off it until the pose is out).
+        // The arm is on its way to the punch pose: on toward the staged coral (the markPickup
+        // actions keep the robot off it until the pose is out).
         .BindSignal("superstructure.punchReady",
                     [this] { return mayhem::SignalValue{ss_.GetGoal() == Goal::MARK_PUNCH}; })
         // The staged coral isn't there (or got away): the ground pose is down and nothing has
@@ -189,7 +189,7 @@ class SuiteRoutine final : public AutoRoutine {
   std::string Unbound() const { return runner_.UnboundReport(); }
   bool Completed() const override { return runner_.Status() == mayhem::RunStatus::Completed; }
   void Start() override {
-    routine_.Apply(Transform(IsRed()));
+    routine_.Apply(Transform(alliance::IsRed()));
     drive_.ResetPose(ToWpi(routine_.StartPose()));
     failureHandled_ = false;
     ss_.SetKnockReefAlgae(false);
@@ -365,7 +365,7 @@ class SuiteRoutine final : public AutoRoutine {
     mayhem::Pose spot = aim;
     double best = 1e9;
     for (double y : field_constants::staged::kY) {
-      const auto m = Resolve({field_constants::staged::kX, y, 0}, IsRed());
+      const auto m = Resolve({field_constants::staged::kX, y, 0}, alliance::IsRed());
       const double d = std::hypot(m.x - aim.x, m.y - aim.y);
       if (d < best) {
         best = d;
@@ -380,15 +380,15 @@ class SuiteRoutine final : public AutoRoutine {
   static double SpotDistance(const mayhem::Pose& p) {
     double best = 1e9;
     for (double y : field_constants::staged::kY) {
-      const auto m = Resolve({field_constants::staged::kX, y, 0}, IsRed());
+      const auto m = Resolve({field_constants::staged::kX, y, 0}, alliance::IsRed());
       best = std::min(best, std::hypot(m.x - p.x, m.y - p.y));
     }
     return best;
   }
   /**
-   * While the arm is not ready for it (markPickup), the robot comes no closer to the staged coral
-   * than coralKeepOut_: its speed toward the coral is capped to what it can brake from in the
-   * room left.
+   * While the arm is not ready for it (the markPickup actions), the robot comes no closer to the
+   * staged coral than coralKeepOut_: its speed toward the coral is capped to what it can brake from
+   * in the room left.
    */
   mayhem::Velocity LimitForStagedCoral(mayhem::Velocity v) const {
     if (coralKeepOut_ <= 0 && coralContact_ <= 0) {
@@ -446,7 +446,8 @@ class SuiteRoutine final : public AutoRoutine {
    * perturbed runs on both alliances, AbbaTest.FourCoralUnderPerturbations):
    *  - until the strike pose is ready, the robot stays back of where it strikes (+ kPunchClearM);
    *  - it comes to the strike at no more than kPunchSpeed, braking for that at kPunchBrake;
-   *  - the end effector starts down with the coral kStrikeM ahead, plus kStrikeLeadS of the
+   *  - the end effector starts down with the coral the strike distance ahead (kStrikeLateM or
+   *    kStrikeCloseM), plus kStrikeLeadS of the
    *    robot's closing speed (the swing takes that long to reach the coral's top): the coral then
    *    meets the end effector's far corner at 20 to 30 cm up, part-way through the swing, which
    *    tips it away (too late and the end effector comes down on it; too early and the end
@@ -457,7 +458,8 @@ class SuiteRoutine final : public AutoRoutine {
   static constexpr double kPickupMissedM = 0.20;
   static constexpr double kOwnSpotM = 0.5;
   static constexpr double kPunchClearM = 0.05, kPunchSpeed = 1.4, kPunchBrake = 2.5,
-                          kStrikeM = 0.89, kStrikeLeadS = 0.13, kCoralBrake = 3.0;
+                          kStrikeLateM = 0.84, kStrikeCloseM = 0.79, kStrikeLeadS = 0.13,
+                          kCoralBrake = 3.0;
   bool failureHandled_ = false;
   frc::Alert unboundAlert_{"", frc::Alert::AlertType::kError};
   logging::Output<std::string> statusLog_{"Mayhem/Auto/Status"}, nameLog_{"Mayhem/Auto/Name"};
@@ -474,4 +476,4 @@ std::string UnboundReport(const mayhem::RoutineInfo& def, subsystems::Drivetrain
                           Superstructure& ss) {
   return SuiteRoutine{def, drive, ss}.Unbound();
 }
-}  // namespace suite_autos
+}  // namespace autos

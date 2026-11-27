@@ -21,7 +21,7 @@ The machines are written as a compact spec in `tools/mayhem/machines.json` and a
 | `superstructure.algaeLow`, `algaeHigh`, `algaeGround` | action / path event | an algae is held |
 | `superstructure.intakeStation`, `intakeGround` | action / path event | a coral is held |
 | `superstructure.punch` | action / path event | the arm is cocked for the staged-coral strike (ground pose, end effector still up) |
-| `superstructure.markPickup` | during (on the steps toward and through a staged coral) | never (it runs with the step): keeps the robot back until the arm is cocked, slows it to the strike speed, and swings the end effector down when the coral is the strike distance ahead |
+| `superstructure.markPickupLate`, `markPickupClose` | during (on the steps toward and through a staged coral) | never (it runs with the step): keeps the robot back until the arm is cocked, slows it to the strike speed, and swings the end effector down when the coral is the strike distance ahead |
 | `superstructure.knockReefAlgae` | path event | at once: from then on, leaving a back-side L4 the arm sweeps the face's algae off on its way down (the robot holds for it) |
 | `drive.brakeToStop` | during (on a step whose point the robot should be able to stop on) | never: the drivetrain brakes onto the step's point within the anti-tip limit, so the step can use a high gain without overshooting |
 | `superstructure.score` | action | the piece has left (or nothing was held) |

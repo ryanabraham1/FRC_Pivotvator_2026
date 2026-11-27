@@ -62,7 +62,7 @@ std::vector<int> VisionIOSim::VisibleTags(const frc::Pose2d& robotPose) const {
   return m_visible;
 }
 
-void VisionIOSim::UpdateInputs(VisionIOInputs& inputs) {
+void VisionIOSim::UpdateInputs(VisionInputs& inputs) {
   inputs.connected = true;
   inputs.poseObservations.clear();
   inputs.tagIds.clear();
@@ -97,7 +97,6 @@ void VisionIOSim::UpdateInputs(VisionIOInputs& inputs) {
   obs.ambiguity = m_visible.size() >= 2 ? 0.0 : vision::sim::kSingleTagAmbiguity;
   obs.tagCount = static_cast<int>(m_visible.size());
   obs.averageTagDistance = totalDistance / static_cast<double>(m_visible.size());
-  obs.type = PoseObservationType::PHOTONVISION;
   obs.tagIds.assign(m_visible.begin(), m_visible.end());
   inputs.poseObservations.push_back(std::move(obs));
 }

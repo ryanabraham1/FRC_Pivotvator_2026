@@ -12,8 +12,12 @@ The loop for any change to robot behavior:
 2. **Green.** Change the code until it passes. Change the code, not the test.
 3. **Prove it.** `tools/verify.sh --red-green` builds the base with your tests and fails if a new
    test already passed there (it did not reproduce anything).
-4. **Behavior.** Commit, then run Mayhem `verify_change` (base `main`). It runs the behavior diff,
-   the state-machine model check and the sim proof, and says what blocks review.
+   A refactor (nothing should behave differently) has no red test: run
+   `tools/verify.sh --same-behavior` instead, which fails on the first loop where the robot
+   does anything differently from the base (every auto, both alliances, a teleop session).
+4. **Behavior.** Commit, then run Mayhem `verify_change` (base `main`; `refactor: true` for a
+   refactor). It runs the behavior diff, the state-machine model check and the sim proof, and
+   says what blocks review.
 
 To hunt for bugs nobody wrote a test for: `tools/verify.sh --fuzz 200` drives the robot randomly
 and checks its safety promises every loop. Turn a finding into a named test before fixing it.

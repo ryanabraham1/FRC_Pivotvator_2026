@@ -18,6 +18,8 @@
 #include <units/voltage.h>
 #include <ctre/phoenix6/TalonFX.hpp>
 
+#include "subsystems/arm/JointSpec.h"
+
 /**
  * The pivot that tilts the whole elevator: four Kraken X60s (two each side of the gearbox under
  * the elevator), mechanism position in rotations of the elevator (0 = stowed flat).
@@ -36,9 +38,6 @@ inline constexpr std::array<bool, 3> kFollowerOpposed = {false, true, true};
 
 inline constexpr double kGearRatio = (64.0 / 12.0) * (62.0 / 16.0) * (64.0 / 12.0);
 inline constexpr int kMotorCount = 4;
-inline constexpr bool kUseFOC = false;
-inline constexpr int kFlashConfigRetries = 5;
-inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
 /**
  * Travel limits [mechanism rotations]: the stowed hardstop, and over the top to 145 deg for the
@@ -95,6 +94,24 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
                                    .WithReverseSoftLimitEnable(true)
                                    .WithReverseSoftLimitThreshold(units::turn_t{kMinRotations}))
       .WithFeedback(configs::FeedbackConfigs{}.WithSensorToMechanismRatio(kGearRatio));
+}
+
+inline JointSpec Spec() {
+  static_assert(kFollowerMotorIds.size() == 3 && kFollowerOpposed.size() == 3);
+  return {.name = "Pivot",
+          .leaderId = kLeaderMotorId,
+          .followers = {{kFollowerMotorIds[0], kFollowerOpposed[0]},
+                        {kFollowerMotorIds[1], kFollowerOpposed[1]},
+                        {kFollowerMotorIds[2], kFollowerOpposed[2]}},
+          .config = MotorConfigs(),
+          .krakenX44 = false,
+          .foc = false,
+          // The anti-tip acceleration is per request, so the pivot always runs this profile.
+          .dynamicProfileFoc = true,
+          .updateFrequency = 100_Hz,
+          .tolerance = kToleranceRotations,
+          .minPosition = kMinRotations,
+          .maxPosition = kMaxRotations};
 }
 
 }  // namespace pivot

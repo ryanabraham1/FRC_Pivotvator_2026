@@ -7,8 +7,9 @@
 
 #include "subsystems/endeffector/EndEffectorIOTalonFX.h"
 
+#include <utility>
+
 #include <ctre/phoenix6/controls/Follower.hpp>
-#include <ctre/phoenix6/controls/NeutralOut.hpp>
 
 #include "utils/PhoenixUtil.h"
 
@@ -18,41 +19,36 @@ namespace ee = end_effector;
 EndEffectorIOTalonFX::EndEffectorIOTalonFX() {
   // The CANranges stop the coral wheels (remote hardware limits) the moment a coral reaches the
   // middle from either end (CoralLeaderConfigs).
-  phoenix_util::ApplyMotorConfigs(m_coralLeader, ee::CoralLeaderConfigs(), ee::kFlashConfigRetries);
-  phoenix_util::ApplyMotorConfigs(m_coralFollower, ee::CoralMotorConfigs(),
-                                  ee::kFlashConfigRetries);
-  phoenix_util::ApplyMotorConfigs(m_algae, ee::AlgaeMotorConfigs(), ee::kFlashConfigRetries);
-  for (auto* range : {&m_coralOpenRange, &m_coralFarRange}) {
-    for (int i = 0; i < ee::kFlashConfigRetries; i++) {
-      if (range->GetConfigurator().Apply(ee::CoralRangeConfigs()).IsOK()) {
-        break;
-      }
-    }
-  }
-  m_coralRequest = m_coralRequest.WithEnableFOC(ee::kUseFOC);
-  m_algaeRequest = m_algaeRequest.WithEnableFOC(ee::kUseFOC);
-  BaseStatusSignal::SetUpdateFrequencyForAll(
-      ee::kUpdateFrequency, m_coralVelocity, m_coralVoltage, m_coralStator, m_algaeVelocity,
-      m_algaeVoltage, m_algaeStator, m_coralPosition, m_coralOpenDistance, m_coralFarDistance);
+  phoenix_util::Apply(m_coralOpenRange, ee::CoralRangeConfigs(), "Coral CANrange (open end)");
+  phoenix_util::Apply(m_coralFarRange, ee::CoralRangeConfigs(), "Coral CANrange (far end)");
+  phoenix_util::Apply(m_coralLeader, ee::CoralLeaderConfigs(), "Coral roller leader motor");
+  phoenix_util::Apply(m_coralFollower, ee::CoralMotorConfigs(), "Coral roller follower motor");
+  phoenix_util::Apply(m_algae, ee::AlgaeMotorConfigs(), "Algae roller motor");
+  m_coralRequest.WithEnableFOC(ee::kUseFOC);
+  m_algaeRequest.WithEnableFOC(ee::kUseFOC);
   phoenix_util::RegisterSignals(
-      false, {&m_coralVelocity, &m_coralVoltage, &m_coralStator, &m_algaeVelocity, &m_algaeVoltage,
-              &m_algaeStator, &m_coralPosition, &m_coralOpenDistance, &m_coralFarDistance});
-  m_coralLeader.OptimizeBusUtilization();
-  m_coralFollower.OptimizeBusUtilization();
-  m_algae.OptimizeBusUtilization();
+      ee::kUpdateFrequency,
+      {&m_coralVelocity, &m_coralVoltage, &m_coralStator, &m_algaeVelocity, &m_algaeVoltage,
+       &m_algaeStator, &m_coralPosition, &m_coralOpenDistance, &m_coralFarDistance});
+  const std::pair<ctre::phoenix6::hardware::TalonFX*, const char*> motors[] = {
+      {&m_coralLeader, "Coral roller leader motor"},
+      {&m_coralFollower, "Coral roller follower motor"},
+      {&m_algae, "Algae roller motor"}};
+  for (const auto& [motor, name] : motors) {
+    phoenix_util::WatchDevice(*motor, name);
+    phoenix_util::WatchTemperature(motor->GetDeviceTemp(false), name);
+    motor->OptimizeBusUtilization();
+  }
+  phoenix_util::WatchDevice(m_coralOpenRange, "Coral CANrange (open end)");
+  phoenix_util::WatchDevice(m_coralFarRange, "Coral CANrange (far end)");
   m_coralOpenRange.OptimizeBusUtilization();
   m_coralFarRange.OptimizeBusUtilization();
   m_coralFollower.SetControl(controls::Follower{
       ee::kCoralLeaderId, ee::kCoralFollowerOpposed ? signals::MotorAlignmentValue::Opposed
                                                     : signals::MotorAlignmentValue::Aligned});
-  phoenix_util::WatchDevice(m_coralLeader, "Coral roller leader motor");
-  phoenix_util::WatchDevice(m_coralFollower, "Coral roller follower motor");
-  phoenix_util::WatchDevice(m_algae, "Algae roller motor");
-  phoenix_util::WatchDevice(m_coralOpenRange, "Coral CANrange (open end)");
-  phoenix_util::WatchDevice(m_coralFarRange, "Coral CANrange (far end)");
 }
 
-void EndEffectorIOTalonFX::UpdateInputs(EndEffectorIOInputs& inputs) {
+void EndEffectorIOTalonFX::UpdateInputs(EndEffectorInputs& inputs) {
   inputs.coralVelocity = m_coralVelocity.GetValue().value();
   inputs.coralVoltage = m_coralVoltage.GetValue().value();
   inputs.coralStatorCurrent = m_coralStator.GetValue().value();
@@ -76,6 +72,6 @@ void EndEffectorIOTalonFX::SetAlgaeVoltage(double volts) {
 }
 
 void EndEffectorIOTalonFX::Off() {
-  m_coralLeader.SetControl(controls::NeutralOut{});
-  m_algae.SetControl(controls::NeutralOut{});
+  m_coralLeader.SetControl(m_neutral);
+  m_algae.SetControl(m_neutral);
 }

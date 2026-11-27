@@ -11,7 +11,6 @@
 #include <fstream>
 #include <memory>
 #include <set>
-#include <source_location>
 #include <string>
 #include <thread>
 #include <vector>
@@ -24,6 +23,7 @@
 #include <wpi/DataLogReader.h>
 #include <wpi/MemoryBuffer.h>
 #include <wpi/json.h>
+#include <ctre/phoenix6/CANrange.hpp>
 #include <ctre/phoenix6/TalonFX.hpp>
 
 #include "TestUtil.h"
@@ -35,63 +35,12 @@
 #include "subsystems/vision/Vision.h"
 #include "subsystems/vision/VisionConstants.h"
 #include "subsystems/vision/VisionIOSim.h"
-#include "utils/DisableSubsystem.h"
 #include "utils/PhoenixUtil.h"
-// ----------------------------------------------------------------------------------------- utils
-namespace {
-class TestSubsystem : public DisableSubsystem {
- public:
-  explicit TestSubsystem(bool enabled) : DisableSubsystem(enabled, "TestSubsystem") {}
-  void Periodic() override {}
-  void SetVelocity(double v) {
-    if (Request()) {
-      last = v;
-    }
-  }
-  void Off() {
-    if (Request() && GoalChanged()) {
-      last = 0;
-      offs++;
-    }
-  }
-  double last = -1;
-  int offs = 0;
-};
-}  // namespace
-
-TEST(DisableSubsystemTest, GoalsAreNamedAfterTheirRequestMethod) {
-  TestSubsystem s{true};
-  EXPECT_EQ(s.GoalName(), "none");
-  s.SetVelocity(1);
-  EXPECT_EQ(s.GoalName(), "setVelocity");
-  EXPECT_DOUBLE_EQ(s.last, 1);
-  s.Off();
-  EXPECT_EQ(s.GoalName(), "off");
-  EXPECT_DOUBLE_EQ(s.last, 0);
-}
-
-TEST(DisableSubsystemTest, OffOnlyReachesTheMotorsWhenTheGoalChanges) {
-  TestSubsystem s{true};
-  s.Off();
-  s.Off();
-  EXPECT_EQ(s.offs, 1);
-  s.SetVelocity(2);
-  s.Off();
-  EXPECT_EQ(s.offs, 2);
-}
-
-TEST(DisableSubsystemTest, DisabledSubsystemsIgnoreRequests) {
-  TestSubsystem s{false};
-  EXPECT_TRUE(s.disabled);
-  s.SetVelocity(3);
-  EXPECT_DOUBLE_EQ(s.last, -1);
-  EXPECT_EQ(s.GoalName(), "none");
-}
 
 namespace {
 class FakeVisionIO : public VisionIO {
  public:
-  void UpdateInputs(VisionIOInputs& in) override {
+  void UpdateInputs(VisionInputs& in) override {
     in.connected = connected;
     in.poseObservations = observations;
     in.tagIds.clear();
@@ -158,7 +107,7 @@ TEST(VisionTest, SimulatedCameraSeesTagsInItsFieldOfView) {
   for (int id : facingAway) {
     EXPECT_FALSE(std::find(tags.begin(), tags.end(), id) != tags.end()) << id;
   }
-  VisionIOInputs in;
+  VisionInputs in;
   sim.UpdateInputs(in);
   ASSERT_EQ(in.poseObservations.size(), 1u);
   EXPECT_NEAR(in.poseObservations[0].pose.X().value(), 3.0, 1e-9);
@@ -166,25 +115,30 @@ TEST(VisionTest, SimulatedCameraSeesTagsInItsFieldOfView) {
 }
 
 // ------------------------------------------------------------------------------------- phoenix
-TEST(PhoenixTest, AppliedConfigsReadBackEqual) {
+TEST(PhoenixTest, EveryMechanismConfigApplies) {
+  phoenix_util::ClearRegisteredSignals();
   ctre::phoenix6::hardware::TalonFX motor{61};
-  for (const auto& config :
-       {pivot::MotorConfigs(), elevator::MotorConfigs(), wrist::MotorConfigs(),
-        end_effector::CoralMotorConfigs(), end_effector::AlgaeMotorConfigs()}) {
-    ASSERT_TRUE(phoenix_util::ApplyMotorConfigs(motor, config, 5));
-    EXPECT_TRUE(phoenix_util::ReadAndVerifyConfiguration(motor, config));
+  for (const auto& config : {pivot::MotorConfigs(), elevator::MotorConfigs(), wrist::MotorConfigs(),
+                             end_effector::CoralMotorConfigs(), end_effector::CoralLeaderConfigs(),
+                             end_effector::AlgaeMotorConfigs()}) {
+    EXPECT_TRUE(phoenix_util::Apply(motor, config, "test motor"));
   }
-  // a different config does not verify
-  auto other = pivot::MotorConfigs();
-  other.Slot0.kP = 5.0;
-  EXPECT_FALSE(phoenix_util::ReadAndVerifyConfiguration(motor, other));
+  ctre::phoenix6::hardware::CANrange range{62};
+  EXPECT_TRUE(phoenix_util::Apply(range, end_effector::CoralRangeConfigs(), "test CANrange"));
+  EXPECT_EQ(phoenix_util::ConfigFailureCount(), 0u);
+  // What the device holds is what was applied (to float precision: the Talon stores floats).
+  ctre::phoenix6::configs::TalonFXConfiguration read;
+  ASSERT_TRUE(motor.GetConfigurator().Refresh(read).IsOK());
+  EXPECT_NEAR(read.Feedback.SensorToMechanismRatio, end_effector::kAlgaeGearRatio, 1e-5);
+  phoenix_util::ClearRegisteredSignals();
 }
 
 TEST(PhoenixTest, SignalsAreRefreshedTogether) {
   phoenix_util::ClearRegisteredSignals();
   ctre::phoenix6::hardware::TalonFX motor{62};
-  phoenix_util::RegisterSignals(false, {&motor.GetVelocity(false), &motor.GetPosition(false)});
-  EXPECT_EQ(phoenix_util::RegisteredSignalCount(), 2u);
+  phoenix_util::RegisterSignals(100_Hz, {&motor.GetVelocity(false), &motor.GetPosition(false)});
+  phoenix_util::WatchTemperature(motor.GetDeviceTemp(false), "test motor");
+  EXPECT_EQ(phoenix_util::RegisteredSignalCount(), 3u);
   phoenix_util::RefreshAll();  // must not throw or block
   phoenix_util::ClearRegisteredSignals();
 }

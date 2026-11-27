@@ -22,7 +22,7 @@ EndEffectorIOSim::EndEffectorIOSim() {
                     DcMotor::KrakenX60(), DcMotor::KrakenX60Foc());
 }
 
-void EndEffectorIOSim::UpdateInputs(EndEffectorIOInputs& inputs) {
+void EndEffectorIOSim::UpdateInputs(EndEffectorInputs& inputs) {
   const auto& world = sim::PhysicsWorld::Get();
   const auto& coral = world.Motor(CoralLeader());
   const auto& algae = world.Motor(Algae());

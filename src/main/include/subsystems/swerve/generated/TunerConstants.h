@@ -8,7 +8,6 @@
 #pragma once
 
 #include <cmath>
-#include <numbers>
 #include <optional>
 
 #include <ctre/phoenix6/CANcoder.hpp>
@@ -100,7 +99,7 @@ class TunerConstants {
   static inline const ctre::phoenix6::CANBus kCANBus{"main", "./logs/example.hoot"};
 
   // Measured robot speed (m/s) at 12 V applied output;
-  // This is NOT the desired max robot speed - see MaxSpeed in SwerveConstants instead;
+  // This is NOT the desired max robot speed - see kMaxSpeed in SwerveConstants instead;
   // This needs to be tuned to your individual robot
   static constexpr units::meters_per_second_t kSpeedAt12Volts = 5.23_mps;
 
@@ -215,15 +214,6 @@ class TunerConstants {
       kBackRightSteerMotorId, kBackRightDriveMotorId, kBackRightEncoderId, kBackRightEncoderOffset,
       kBackRightXPos, kBackRightYPos, kInvertRightSide, kBackRightSteerMotorInverted,
       kBackRightEncoderInverted);
-
-  /**
-   * hypot(module x, module y) in INCHES: the Java code used Distance.magnitude(), which is in the
-   * unit the constant was declared in. Only used by the wheel radius characterization printout.
-   */
-  static constexpr double kDriveRadius = 10.157 * std::numbers::sqrt2;
-  /** Drive motor rotations per meter of wheel travel. */
-  static constexpr double kDriveRotationsPerMeter =
-      5.902777777777778 / (2 * std::numbers::pi * 0.0508);
 
   /** Creates the drivetrain. This should only be called once in your robot program. */
   static subsystems::Drivetrain CreateDrivetrain();

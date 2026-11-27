@@ -32,7 +32,7 @@ class VisionIOSim : public VisionIO {
  public:
   VisionIOSim(frc::Transform3d robotToCamera, std::function<frc::Pose2d()> poseSupplier,
               double linearNoiseStdDev = 0.0);
-  void UpdateInputs(VisionIOInputs& inputs) override;
+  void UpdateInputs(VisionInputs& inputs) override;
 
   /** Tags the camera would see from {@code robotPose} (for tests). */
   std::vector<int> VisibleTags(const frc::Pose2d& robotPose) const;
