@@ -10,7 +10,7 @@
 // the run can be replayed (FUZZ_SEED=<seed>) and turned into a plain regression test.
 //
 // Opt-in (it finds things the robot does not handle yet): tools/verify.sh --fuzz 200 runs it and
-// sorts the findings into new and known (tools/check/fuzz-known.txt). The nightly CI job runs it.
+// sorts the findings into new and known (tools/check/fuzz-known.txt).
 
 #include <cmath>
 #include <cstdlib>

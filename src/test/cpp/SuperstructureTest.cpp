@@ -372,6 +372,24 @@ TEST(SuperstructureTest, DrivingSlowsDownWithTheArmUp) {
   EXPECT_LT(m.maxTiltDeg, 3.0);
 }
 
+TEST(SuperstructureTest, FullStickReversalKeepsTheBatteryUp) {
+  // The hardest the drivetrain pulls on the battery: full speed one way, then full stick the other
+  // way. The drive motors' supply limit has to keep the bus well clear of a brownout (the
+  // roboRIO's is 6.75 V; the autos are held to 7.5 V, and 0.5 V is left for the arm and rollers).
+  FieldRobot r{frc::Pose2d{2.5_m, 1.5_m, frc::Rotation2d{}}};
+  for (int i = 0; i < 3; i++) {
+    r.h.Driver().SetLeftY(-1.0);
+    r.h.Step(60);
+    r.h.Driver().SetLeftY(1.0);
+    r.h.Step(60);
+  }
+  r.h.Driver().SetLeftY(0.0);
+  r.h.Step(30);
+  EXPECT_EQ(r.metrics().wallHits + r.metrics().reefHits + r.metrics().obstacleHits, 0)
+      << "the robot hit something, so this measured a stall, not the drive";
+  EXPECT_GT(r.metrics().minBatteryVolts, 8.0);
+}
+
 TEST(SuperstructureTest, RightBumperAlignsToTheNearestBranch) {
   // Holding a coral at L4, 1 m off the GH face and 0.3 m to the side.
   const auto target = scoring_targets::BranchPose(3, true, 0, false);

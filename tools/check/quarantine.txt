@@ -2,7 +2,6 @@
 # One gtest name (or substring) per line, then "#" and why, who found it and when.
 # Every entry is debt: fix the cause and delete the line. Adding a line needs review.
 
-ABBA_4_Coral_Blue  # order-dependent: fails in the full run, passes alone (found 2026-11-26 on 5ab331b)
 
 # Opt-in runs, not failures: disabled so ./gradlew build stays fast; run by their own command.
-FuzzTest.DISABLED_RandomDriverNeverBreaksTheRobotsSafetyPromises  # tools/verify.sh --fuzz N; nightly CI
+FuzzTest.DISABLED_RandomDriverNeverBreaksTheRobotsSafetyPromises  # run with tools/verify.sh --fuzz N

@@ -81,7 +81,7 @@ class TunerConstants {
           ctre::phoenix6::configs::CurrentLimitsConfigs{}
               // Default supply current limit is 70 A, but it can be lowered to avoid brownouts.
               // Supply current limits can be larger than the breaker current rating.
-              .WithSupplyCurrentLimit(70_A)
+              .WithSupplyCurrentLimit(42_A)
               .WithSupplyCurrentLimitEnable(true));
   static constexpr TalonFXConfiguration steerInitialConfigs =
       TalonFXConfiguration{}.WithCurrentLimits(
