@@ -219,7 +219,8 @@ class PhysicsWorld {
   // branch slides down the pipe.
   void SetupCoral();
   void UpdateCoralColliders(double dt);
-  /** A loose coral reaching an opening of the coral path, lined up, while the wheels pull that way. */
+  /** A loose coral reaching an opening of the coral path, lined up, while the wheels pull that way.
+   */
   bool TryIntakeCoral(double volts);
   void StepStation(double dt, double volts);
   /** The reef algae that starts on this face is still there. */

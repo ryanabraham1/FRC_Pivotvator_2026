@@ -12,8 +12,9 @@
 EndEffectorIOSim::EndEffectorIOSim() {
   auto& world = sim::PhysicsWorld::Get();
   using mayhem::sim::DcMotor;
-  world.AttachMotor(sim::Mechanism::kCoralRollers, CoralLeader(), end_effector::CoralLeaderConfigs(),
-                    DcMotor::KrakenX44(), DcMotor::KrakenX44Foc());
+  world.AttachMotor(sim::Mechanism::kCoralRollers, CoralLeader(),
+                    end_effector::CoralLeaderConfigs(), DcMotor::KrakenX44(),
+                    DcMotor::KrakenX44Foc());
   world.AttachMotor(sim::Mechanism::kCoralRollers, CoralFollower(),
                     end_effector::CoralMotorConfigs(), DcMotor::KrakenX44(),
                     DcMotor::KrakenX44Foc());

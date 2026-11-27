@@ -218,9 +218,9 @@ ctre::phoenix6::swerve::requests::FieldCentric& RobotContainer::DriveRequest() {
   // Anti-tip (field frame: the operator's frame is flipped for red).
   {
     const double sign = suite_autos::IsRed() ? -1.0 : 1.0;
-    const auto limited = m_drivetrain.LimitForTip(frc::ChassisSpeeds{
-        units::meters_per_second_t{sign * m_lastVx}, units::meters_per_second_t{sign * m_lastVy},
-        0_rad_per_s});
+    const auto limited = m_drivetrain.LimitForTip(
+        frc::ChassisSpeeds{units::meters_per_second_t{sign * m_lastVx},
+                           units::meters_per_second_t{sign * m_lastVy}, 0_rad_per_s});
     m_lastVx = sign * limited.vx.value();
     m_lastVy = sign * limited.vy.value();
   }
@@ -312,8 +312,9 @@ void RobotContainer::UpdateScoringSide() {
   const bool level = goal == Goal::PREP_L2 || goal == Goal::PREP_L3 || goal == Goal::PREP_L4;
   const bool enteringGoal = goal != m_sideChosenFor;
   if (goal == Goal::PREP_BARGE) {
-    const bool aimingOrScoring = m_rightBumper.Get() || m_scoreLatched ||
-                                 m_superstructure.GetRollers() == Superstructure::Rollers::SCORING_ALGAE;
+    const bool aimingOrScoring =
+        m_rightBumper.Get() || m_scoreLatched ||
+        m_superstructure.GetRollers() == Superstructure::Rollers::SCORING_ALGAE;
     if (IsAutoRunning()) {
       m_superstructure.SetBackSide(m_superstructure.AutoBackSide());
     } else if (enteringGoal || !aimingOrScoring) {
@@ -397,8 +398,9 @@ void RobotContainer::UpdateDrive() {
       m_aligned = false;
       m_alignedLog.Set(false);
     } else if (!m_alignCommitted && !armReady &&
-               (highAlgae || (out < armWaitDistance &&
-                             scoring_targets::ReefBumperGap(*m_alignTarget, suite_autos::IsRed()) > 0.5))) {
+               (highAlgae ||
+                (out < armWaitDistance &&
+                 scoring_targets::ReefBumperGap(*m_alignTarget, suite_autos::IsRed()) > 0.5))) {
       // Wait in the lane for the arm to clear the structure. The reef keep-out also limits
       // the approach as the arm passes through individual pipe heights.
       m_drivetrain.DriveToPose(backedOut(armWaitDistance), maxSpeed, align::kMaxOmega);
@@ -479,8 +481,8 @@ void RobotContainer::Periodic() {
     // Near the reef the bumpers stay off it too: scoring poses stand kContactGapM (2 cm) off, and
     // the drive may not come closer than 1.2 cm.
     const bool near = gap < 1.0;
-    m_drivetrain.SetReefKeepOut({near, std::cos(n), std::sin(n), gap,
-                                 near ? std::max(free.lo, 0.012) : free.lo, free.hi});
+    m_drivetrain.SetReefKeepOut(
+        {near, std::cos(n), std::sin(n), gap, near ? std::max(free.lo, 0.012) : free.lo, free.hi});
     m_reefFreeLoLog.Set(std::max(free.lo, -1.0));
     m_reefFreeHiLog.Set(std::min(free.hi, 5.0));
   }

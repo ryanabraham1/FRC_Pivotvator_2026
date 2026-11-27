@@ -16,10 +16,10 @@
 #include <frc/Timer.h>
 
 #include "logging/LoggedTracer.h"
+#include "subsystems/AntiTip.h"
 #include "subsystems/arm/ElevatorConstants.h"
 #include "subsystems/arm/Joint.h"
 #include "subsystems/arm/PivotConstants.h"
-#include "subsystems/AntiTip.h"
 #include "subsystems/arm/WristConstants.h"
 #include "subsystems/endeffector/EndEffector.h"
 #include "subsystems/endeffector/EndEffectorConstants.h"
@@ -174,7 +174,8 @@ std::vector<arm::ArmState> Superstructure::RemainingArmPath() const {
   }
   const double swingExtension =
       std::min(now.extension, std::max(m_overlap.swingStartExtension, goal.extension));
-  const double swingWrist = SwingWristAngle(now, goal, swingExtension, HasAlgae(), PivotStop(now, goal));
+  const double swingWrist =
+      SwingWristAngle(now, goal, swingExtension, HasAlgae(), PivotStop(now, goal));
   // Over the back at the reef the wrist stays as it is until the pivot has swung out from over
   // the branches (HoldWristOverReef), then turns.
   const bool hold = HoldWristOverReef(now, goal);
@@ -449,7 +450,8 @@ void Superstructure::ApplyArm() {
   const arm::ArmState goal = CurrentSetpoint().State();
   const arm::ArmState now = Measured();
   // Gravity feedforward at the measured pose (the CAD mass model, ArmKinematics.h).
-  // The held piece adds to the loads (coral 1.5 lb, algae 1.4 lb at their spots in the end effector).
+  // The held piece adds to the loads (coral 1.5 lb, algae 1.4 lb at their spots in the end
+  // effector).
   const arm::Payload payload = arm::HeldPayload(HasCoral(), HasAlgae());
   const double pivotFf = PivotFeedforward(now, payload);
   // Anti-tip: the pivot's acceleration for this pose (its reaction on the frame may use at most
@@ -469,9 +471,8 @@ void Superstructure::ApplyArm() {
   if ((m_reefClear && !m_knockHold) || !m_armMachine.Is(ArmPhase::RETRACTING)) {
     m_reefHoldValid = false;
   }
-  const double swingWrist =
-      SwingWristAngle(now, goal, std::max(now.extension, safeExtension), HasAlgae(),
-                      PivotStop(now, goal));
+  const double swingWrist = SwingWristAngle(now, goal, std::max(now.extension, safeExtension),
+                                            HasAlgae(), PivotStop(now, goal));
   // Leaving the reef over the back: the wrist stays where it was until the pivot is out from over
   // the branches.
   const bool holdWrist = HoldWristOverReef(now, goal);
@@ -486,10 +487,11 @@ void Superstructure::ApplyArm() {
   // its target. The wrist in turn only goes as far as is inside the limit with the elevator and
   // pivot where they are: it waits for the elevator to come in and for the pivot to swing to
   // where the turn fits. With the elevator in and the pivot flat, arrived, or on its way to
-  // nowhere the turn fits, there is nothing to wait for, and the wrist goes: turning down to the ground pose and back up from it, the end
-  // effector's far corner sweeps 19.5 in out, by the CAD outline. That is the one move over the
-  // limit, for about a tenth of a second; no order of the joints avoids it (the wrist axis is
-  // 6 in outside the frame with the pivot down, and the corner is 13 in from it).
+  // nowhere the turn fits, there is nothing to wait for, and the wrist goes: turning down to the
+  // ground pose and back up from it, the end effector's far corner sweeps 19.5 in out, by the CAD
+  // outline. That is the one move over the limit, for about a tenth of a second; no order of the
+  // joints avoids it (the wrist axis is 6 in outside the frame with the pivot down, and the corner
+  // is 13 in from it).
   const double pivotAhead =
       now.pivot + m_pivot.Velocity() * 2 * std::numbers::pi * sp::kReachLookaheadS;
   const auto command = [&](double pivotTarget, double extension, double wristTarget) {
@@ -498,13 +500,16 @@ void Superstructure::ApplyArm() {
       extension = std::min(extension, sp::kAlgaeHigh.extensionM);
     }
     const bool elevatorIn = now.extension <= sp::kReachElevatorInM;
-    const bool pivotArrived = std::abs(now.pivot - pivotTarget) < sp::kReachPivotArrivedDeg * arm::kDeg;
+    const bool pivotArrived =
+        std::abs(now.pivot - pivotTarget) < sp::kReachPivotArrivedDeg * arm::kDeg;
     double wrist = now.wrist;
     const double step = (wristTarget > now.wrist ? 2 : -2) * arm::kDeg;
     bool blocked = false;
     while (wrist != wristTarget) {
-      const double next = std::abs(wristTarget - wrist) <= std::abs(step) ? wristTarget : wrist + step;
-      const double room = arm::MaxLegalExtension(now.pivot, next, elevatorIn ? 0.0 : sp::kReachMarginM);
+      const double next =
+          std::abs(wristTarget - wrist) <= std::abs(step) ? wristTarget : wrist + step;
+      const double room =
+          arm::MaxLegalExtension(now.pivot, next, elevatorIn ? 0.0 : sp::kReachMarginM);
       if (room < (elevatorIn ? -arm::kReachToleranceM : now.extension - 0.01)) {
         blocked = true;
         break;
@@ -514,10 +519,11 @@ void Superstructure::ApplyArm() {
     // Waiting for the pivot only helps if the turn fits somewhere on the pivot's way.
     bool fitsOnTheWay = false;
     if (blocked && elevatorIn) {
-      const double stuck = std::abs(wristTarget - wrist) <= std::abs(step) ? wristTarget : wrist + step;
+      const double stuck =
+          std::abs(wristTarget - wrist) <= std::abs(step) ? wristTarget : wrist + step;
       for (int k = 1; k <= 6 && !fitsOnTheWay; k++) {
-        fitsOnTheWay = arm::MaxLegalExtension(now.pivot + (pivotTarget - now.pivot) * k / 6.0, stuck) >=
-                       -arm::kReachToleranceM;
+        fitsOnTheWay = arm::MaxLegalExtension(now.pivot + (pivotTarget - now.pivot) * k / 6.0,
+                                              stuck) >= -arm::kReachToleranceM;
       }
     }
     if (blocked && elevatorIn &&
@@ -529,9 +535,9 @@ void Superstructure::ApplyArm() {
       // angle nearby that reaches least, until the pivot is through.
       double best = arm::ReachBeyondFrame({pivotAhead, 0.0, wristTarget});
       for (int k = -20; k <= 20; k++) {
-        const double w = std::clamp(wristTarget + k * 2 * arm::kDeg,
-                                    wrist::kMinRotations * 2 * std::numbers::pi,
-                                    wrist::kMaxRotations * 2 * std::numbers::pi);
+        const double w =
+            std::clamp(wristTarget + k * 2 * arm::kDeg, wrist::kMinRotations * 2 * std::numbers::pi,
+                       wrist::kMaxRotations * 2 * std::numbers::pi);
         const double reach = arm::ReachBeyondFrame({pivotAhead, 0.0, w});
         if (reach < best - 0.002 &&
             arm::EndEffectorClearance({pivotAhead, 0.0, w}, HasAlgae()) >= sp::kSwingClearanceM &&
@@ -546,8 +552,8 @@ void Superstructure::ApplyArm() {
                                       sp::kReachWristAheadDeg * arm::kDeg);
     for (double pivot : {now.pivot, pivotAhead}) {
       for (int k = 0; k <= 4; k++) {
-        limit = std::min(limit, arm::MaxLegalExtension(pivot, now.wrist + stretch * k / 4.0,
-                                                       sp::kReachMarginM));
+        limit = std::min(
+            limit, arm::MaxLegalExtension(pivot, now.wrist + stretch * k / 4.0, sp::kReachMarginM));
       }
     }
     m_elevator.SetPosition(std::max(0.0, std::min(extension, limit)), elevatorFf);
@@ -565,8 +571,8 @@ void Superstructure::ApplyArm() {
         m_retractHoldPivot = ToRotations(sp::kBackExitPivotDeg * arm::kDeg);
       }
       m_pivot.SetPosition(m_retractHoldPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
-      // Still at the reef: the elevator and wrist hold too (coming in, the end effector slides down the
-      // elevator through a high algae under L4).
+      // Still at the reef: the elevator and wrist hold too (coming in, the end effector slides down
+      // the elevator through a high algae under L4).
       if (m_knockHold) {
         // ...which is the move that sweeps the algae off, when asked for: pivot and wrist as they
         // scored, elevator straight in, the end effector coming down the reef's face through it.
@@ -588,9 +594,10 @@ void Superstructure::ApplyArm() {
           m_reefHoldWrist = now.wrist;
           m_reefHoldValid = true;
         }
-        command(m_retractHoldPivot * kTwoPi,
-                m_reefTilt ? std::min(m_reefHoldExtension, m_reefTiltExtension) : m_reefHoldExtension,
-                m_reefHoldWrist);
+        command(
+            m_retractHoldPivot * kTwoPi,
+            m_reefTilt ? std::min(m_reefHoldExtension, m_reefTiltExtension) : m_reefHoldExtension,
+            m_reefHoldWrist);
       }
       break;
     case ArmPhase::SWINGING:
@@ -624,7 +631,8 @@ void Superstructure::ApplyRollers() {
       // toward the other (a coral the end effector came down onto may lie past the middle).
       if (m_endEffector.CoralSeen()) {
         const int side = m_endEffector.CoralSide();
-        coral = side != 0 ? side * ee::kCoralIndexVolts : std::copysign(ee::kCoralIndexVolts, coral);
+        coral =
+            side != 0 ? side * ee::kCoralIndexVolts : std::copysign(ee::kCoralIndexVolts, coral);
       }
       break;
     }

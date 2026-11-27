@@ -182,7 +182,8 @@ void PhysicsWorld::SetupCoral() {
   reefscape::BuildField(unused, m_coralObstacles);
   for (std::size_t i = 0; i < m_coralObstacles.Prisms().size(); i++) {
     const std::string& name = m_coralObstacles.Prisms()[i].name;
-    if (name.rfind(reefscape::kReefPrefix, 0) == 0 || name.rfind(reefscape::kStationPrefix, 0) == 0) {
+    if (name.rfind(reefscape::kReefPrefix, 0) == 0 ||
+        name.rfind(reefscape::kStationPrefix, 0) == 0) {
       m_coralObstacles.SetEnabled(static_cast<int>(i), false);
     }
   }
@@ -214,8 +215,9 @@ void PhysicsWorld::SetupCoral() {
       };
       m_coralObstacles.AddPolygon("trough floor", box(-0.05, fc::reef::kTroughDepth), 0.0,
                                   fc::reef::kTroughHeight);
-      m_coralObstacles.AddPolygon("trough lip", box(fc::reef::kTroughDepth, fc::reef::kTroughDepth + 0.02),
-                                  0.0, fc::reef::kTroughTopHeight);
+      m_coralObstacles.AddPolygon("trough lip",
+                                  box(fc::reef::kTroughDepth, fc::reef::kTroughDepth + 0.02), 0.0,
+                                  fc::reef::kTroughTopHeight);
     }
     // Every branch pipe.
     for (int face = 0; face < 6; face++) {
@@ -261,7 +263,8 @@ void PhysicsWorld::SetupCoral() {
   for (const auto& p : reefscape::StagedCoral()) {
     StagedCoral staged{m_coralPieces->SpawnStanding(p.x, p.y), -1, p.x, p.y};
     for (std::size_t i = 0; i < m_fixedAlgae.size(); i++) {
-      if (m_fixedAlgae[i].z < 0.8 && std::hypot(m_fixedAlgae[i].x - p.x, m_fixedAlgae[i].y - p.y) < 0.05) {
+      if (m_fixedAlgae[i].z < 0.8 &&
+          std::hypot(m_fixedAlgae[i].x - p.x, m_fixedAlgae[i].y - p.y) < 0.05) {
         staged.algae = static_cast<int>(i);
       }
     }
@@ -306,11 +309,12 @@ void PhysicsWorld::UpdateCoralColliders(double dt) {
   const double pivotRate = prev.valid ? (a.pivot - prev.pivot) / dt : 0.0;
   const double eeRate = prev.valid ? (b - prev.eeAngle) / dt : 0.0;
   const Vec3 wristVelocity =
-      prev.valid ? Vec3{(wrist.x - prev.wrist.x) / dt, 0, (wrist.z - prev.wrist.z) / dt} : Vec3{0, 0, 0};
+      prev.valid ? Vec3{(wrist.x - prev.wrist.x) / dt, 0, (wrist.z - prev.wrist.z) / dt}
+                 : Vec3{0, 0, 0};
   // Placed from the robot's frame (x forward, y left, z up from the floor), turning about its y
   // axis by minus the angle above horizontal.
-  const auto place = [&](MechanismCollider& c, const Vec3& position, double angle, const Vec3& velocity,
-                         double rate) {
+  const auto place = [&](MechanismCollider& c, const Vec3& position, double angle,
+                         const Vec3& velocity, double rate) {
     c.SetFromRobotFrame(*m_swerve, position, vec::FromEuler(0, -angle, 0), velocity, {0, -rate, 0});
   };
   {
@@ -320,11 +324,12 @@ void PhysicsWorld::UpdateCoralColliders(double dt) {
     c.outline = {{0, -0.07}, {length, -0.07}, {length, -0.21}, {0, -0.21}};
     place(c, {arm::kPivotX, 0, arm::kPivotZ}, a.pivot, {0, 0, 0}, pivotRate);
   }
-  place(m_coralPieces->Collider(m_coralColliders.eeBody), {wrist.x, 0, wrist.z}, b, wristVelocity, eeRate);
-  place(m_coralPieces->Collider(m_coralColliders.eeLeft), {wrist.x, m_coralColliders.stackY, wrist.z}, b,
-        wristVelocity, eeRate);
-  place(m_coralPieces->Collider(m_coralColliders.eeRight), {wrist.x, -m_coralColliders.stackY, wrist.z}, b,
-        wristVelocity, eeRate);
+  place(m_coralPieces->Collider(m_coralColliders.eeBody), {wrist.x, 0, wrist.z}, b, wristVelocity,
+        eeRate);
+  place(m_coralPieces->Collider(m_coralColliders.eeLeft),
+        {wrist.x, m_coralColliders.stackY, wrist.z}, b, wristVelocity, eeRate);
+  place(m_coralPieces->Collider(m_coralColliders.eeRight),
+        {wrist.x, -m_coralColliders.stackY, wrist.z}, b, wristVelocity, eeRate);
   {
     // The held coral, along the path (end-effector frame: x along, z up): from -s to L - s.
     auto& c = m_coralPieces->Collider(m_coralColliders.held);
@@ -334,7 +339,8 @@ void PhysicsWorld::UpdateCoralColliders(double dt) {
     c.b = {arm::kCoralCenterAlongM, 0, kLength - m_coral.s - kRadius};
   }
   const Vec3 center = HeldCoralCenter();
-  m_heldCoralVelocity = prev.valid ? vec::Scale(vec::Sub(center, prev.heldCenter), 1 / dt) : Vec3{0, 0, 0};
+  m_heldCoralVelocity =
+      prev.valid ? vec::Scale(vec::Sub(center, prev.heldCenter), 1 / dt) : Vec3{0, 0, 0};
   prev = {a.pivot, b, wrist, center, true};
 }
 
@@ -417,7 +423,8 @@ void PhysicsWorld::StepStation(double dt, double volts) {
   // is their reaction and the coral's slide down the chute).
   const auto rv = m_swerve->FieldVelocity();
   const bool still = std::hypot(rv.vx, rv.vy) < 0.20 && std::abs(rv.omega) < 0.3;
-  const bool waiting = at >= 0 && volts > 0 && m_coral.state == Held::kNone && (still || m_stationTimer < 0);
+  const bool waiting =
+      at >= 0 && volts > 0 && m_coral.state == Held::kNone && (still || m_stationTimer < 0);
   m_stationTimer = waiting ? m_stationTimer + dt : 0;
   if (m_stationTimer < sc::coral::kStationLoadSeconds * m_perturbation.stationDelayScale) {
     return;
@@ -425,7 +432,8 @@ void PhysicsWorld::StepStation(double dt, double volts) {
   m_stationTimer = -1e9;  // one coral per visit (reset once the robot leaves or has it)
   // Down the chute: the direction the station pose's coral path takes in (the pose was solved to
   // the chute), from the chute's exit.
-  const frc::Pose2d robot = scoring_targets::StationPose(at == 0, arm_setpoints::kStation.standoffM, red);
+  const frc::Pose2d robot =
+      scoring_targets::StationPose(at == 0, arm_setpoints::kStation.standoffM, red);
   const double e = arm::CoralExitAngle(arm_setpoints::kStation.State());
   const double h = robot.Rotation().Radians().value();
   const Vec3 travel{-std::cos(e) * std::cos(h), -std::cos(e) * std::sin(h), -std::sin(e)};
@@ -440,27 +448,32 @@ void PhysicsWorld::StepStation(double dt, double volts) {
 }
 
 double PhysicsWorld::HeldCoralPostOverlap(const arm::ArmState& state, double offset) const {
-  if (!m_fieldEnabled) return 0.0;
+  if (!m_fieldEnabled)
+    return 0.0;
   const Vec3 center = EeToWorld(state, {arm::kCoralCenterAlongM, arm::kCoralCenterUpM - offset, 0});
   const bool red = center[0] > fc::kFieldLength / 2;
   const auto reef = fc::reef::Center(red);
-  if (std::hypot(center[0] - reef.X().value(), center[1] - reef.Y().value()) > 1.1) return 0.0;
-  const Vec3 end = EeToWorld(state, {arm::kCoralCenterAlongM, arm::kCoralCenterUpM - offset + 1, 0});
+  if (std::hypot(center[0] - reef.X().value(), center[1] - reef.Y().value()) > 1.1)
+    return 0.0;
+  const Vec3 end =
+      EeToWorld(state, {arm::kCoralCenterAlongM, arm::kCoralCenterUpM - offset + 1, 0});
   const Vec3 axis = vec::Sub(end, center);
   const auto& pipe = rc::kBranchPipes[rc::kL4Post];
   double overlap = 0.0;
   for (int face = 0; face < fc::reef::kFaces; ++face) {
     for (double side : {-1.0, 1.0}) {
       const Vec3 lower = PipePoint(red, face, side, pipe.r0, pipe.z0);
-      if (std::hypot(center[0] - lower[0], center[1] - lower[1]) > kLength / 2 + kRadius + rc::kPipeRadiusM) {
+      if (std::hypot(center[0] - lower[0], center[1] - lower[1]) >
+          kLength / 2 + kRadius + rc::kPipeRadiusM) {
         continue;
       }
       // Sample along the post's axis. Distance is to the coral's annular wall, so an aligned
       // post can enter the bore, but a sideways strike or off-center insertion stops it.
       constexpr int kPostSamples = 50;
       for (int i = 0; i <= kPostSamples; ++i) {
-        const Vec3 delta{lower[0] - center[0], lower[1] - center[1],
-                         std::lerp(pipe.z0, pipe.z1, static_cast<double>(i) / kPostSamples) - center[2]};
+        const Vec3 delta{
+            lower[0] - center[0], lower[1] - center[1],
+            std::lerp(pipe.z0, pipe.z1, static_cast<double>(i) / kPostSamples) - center[2]};
         const double along = vec::Dot(delta, axis);
         const double radial = vec::Norm(vec::Sub(delta, vec::Scale(axis, along)));
         const double wall = std::max({0.0, arm::kCoralBoreRadiusM - radial, radial - kRadius});
@@ -488,8 +501,9 @@ void PhysicsWorld::StepCoral(double dt) {
     // inside: it leaves through whichever end the wheels drive it to.
     double ds = -surface * dt;
     const auto state = ArmTrue();
-    const bool blocked = ds != 0 && HeldCoralPostOverlap(state, m_coral.s + ds) >
-                                       std::max(kArmContactSlopM, HeldCoralPostOverlap(state, m_coral.s));
+    const bool blocked =
+        ds != 0 && HeldCoralPostOverlap(state, m_coral.s + ds) >
+                       std::max(kArmContactSlopM, HeldCoralPostOverlap(state, m_coral.s));
     if (blocked) {
       if (!m_coralInPost) {
         ++m_metrics.armReefHits;
@@ -499,7 +513,7 @@ void PhysicsWorld::StepCoral(double dt) {
     }
     m_coralInPost = blocked;
     m_coral.s += ds;
-    m_coral.state = std::abs(ds) < 1e-7          ? Held::kSeated
+    m_coral.state = std::abs(ds) < 1e-7           ? Held::kSeated
                     : (m_coral.s > 0) == (ds > 0) ? Held::kLeaving
                                                   : Held::kEntering;
     const Vec3 out = CoralDirectionWorld();
@@ -562,7 +576,8 @@ bool PhysicsWorld::TryBranch(int piece, const Vec3& c, const Vec3& d, const Vec3
             continue;
           }
           const auto& pipe = LevelPipe(level);
-          const bool algaeLevel = level == (fc::reef::kHighAlgae[static_cast<std::size_t>(face)] ? 3 : 2);
+          const bool algaeLevel =
+              level == (fc::reef::kHighAlgae[static_cast<std::size_t>(face)] ? 3 : 2);
           const double sgn = side == 0 ? 1.0 : -1.0;  // 0: the left branch
           const Vec3 base = PipePoint(red, face, sgn, pipe.r0, pipe.z0);
           const Vec3 tip = PipePoint(red, face, sgn, pipe.r1, pipe.z1);
@@ -633,7 +648,8 @@ void PhysicsWorld::StepCoralOnBranches(double dt) {
     if (!on.resting) {
       // Down the pipe: gravity along it, Coulomb friction on it.
       const double along = kGravity * on.up[2];
-      const double friction = kPipeFriction * kGravity * std::sqrt(std::max(0.0, 1 - on.up[2] * on.up[2]));
+      const double friction =
+          kPipeFriction * kGravity * std::sqrt(std::max(0.0, 1 - on.up[2] * on.up[2]));
       double accel = along;
       if (std::abs(on.v) > 1e-4) {
         accel -= std::copysign(friction, on.v);
@@ -666,7 +682,8 @@ void PhysicsWorld::StepCoralOnBranches(double dt) {
                            : on.level == 3 ? (autonomous ? 6 : 4)
                                            : (autonomous ? 7 : 5);
         AddPoints(points, std::string{"coral "} + fc::reef::kFaceNames[on.face] +
-                              (on.side == 0 ? " left" : " right") + " L" + std::to_string(on.level));
+                              (on.side == 0 ? " left" : " right") + " L" +
+                              std::to_string(on.level));
       }
     }
   }
@@ -691,7 +708,8 @@ void PhysicsWorld::StepLooseCoral(double /*dt*/) {
       continue;
     }
     const auto& p = pieces[static_cast<std::size_t>(s.piece)];
-    const bool tipped = p.Axis()[2] < std::cos(10.0 * kPi / 180) && -p.Axis()[2] < std::cos(10.0 * kPi / 180);
+    const bool tipped =
+        p.Axis()[2] < std::cos(10.0 * kPi / 180) && -p.Axis()[2] < std::cos(10.0 * kPi / 180);
     const bool moved = std::hypot(p.position[0] - s.x, p.position[1] - s.y) > 0.02;
     if (!tipped && !moved) {
       continue;
@@ -728,7 +746,8 @@ void PhysicsWorld::StepLooseCoral(double /*dt*/) {
         const double along = -(p.position[0] - fcen.x) * n.y + (p.position[1] - fcen.y) * n.x;
         // (In the trough: between the lip and the trunks, on the base.)
         if (out > -0.24 && out < fc::reef::kTroughDepth + 0.02 && std::abs(along) < 0.42 &&
-            p.position[2] > fc::reef::kTroughHeight - 0.02 && p.position[2] < fc::reef::kTroughTopHeight + 0.05) {
+            p.position[2] > fc::reef::kTroughHeight - 0.02 &&
+            p.position[2] < fc::reef::kTroughTopHeight + 0.05) {
           trough = true;
           m_trough[red ? 1 : 0]++;
           m_metrics.coralScored[0]++;

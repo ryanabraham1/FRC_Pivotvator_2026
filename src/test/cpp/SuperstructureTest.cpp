@@ -12,8 +12,8 @@
 
 #include <gtest/gtest.h>
 
-#include "RobotHarness.h"
 #include "FieldConstants.h"
+#include "RobotHarness.h"
 #include "subsystems/ScoringTargets.h"
 #include "subsystems/arm/ArmSetpoints.h"
 #include "subsystems/swerve/SwerveConstants.h"
@@ -38,7 +38,8 @@ void PovRight(XSim& c, bool v) { c.SetPOV(v ? 90 : -1); }
 /** A field robot, teleop-enabled at {@code pose}, after the preload check. */
 /** 0.6 m out from a reef pose (behind it facing in, ahead of it backing in). */
 frc::Pose2d BackedOut(const frc::Pose2d& at, bool backIn = false) {
-  return at.TransformBy(frc::Transform2d{units::meter_t{backIn ? 0.6 : -0.6}, 0_m, frc::Rotation2d{}});
+  return at.TransformBy(
+      frc::Transform2d{units::meter_t{backIn ? 0.6 : -0.6}, 0_m, frc::Rotation2d{}});
 }
 
 struct FieldRobot {
@@ -117,7 +118,8 @@ TEST(SuperstructureTest, EachLevelButtonScoresOnItsBranch) {
         Case{&PressX, &sp::kL3, Goal::PREP_L3, 3}, Case{&PressY, &sp::kL4, Goal::PREP_L4, 4}}) {
     // (GH's algae rests on its L2 branches, in the way of a coral there: L2 goes on EF, whose
     // algae is the high one.)
-    const auto at = scoring_targets::BranchPose(c.level == 2 ? 2 : 3, true, c.setpoint->standoffM, false);
+    const auto at =
+        scoring_targets::BranchPose(c.level == 2 ? 2 : 3, true, c.setpoint->standoffM, false);
     FieldRobot r{BackedOut(at)};
     ASSERT_TRUE(r.ArmThenIn(at, c.button, 2.5)) << "L" << c.level;
     EXPECT_EQ(r.ss().GetGoal(), c.goal) << "L" << c.level;

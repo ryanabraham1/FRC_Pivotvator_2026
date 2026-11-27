@@ -73,19 +73,18 @@ class SuiteRoutine final : public AutoRoutine {
     BindCoralIntake("superstructure.intakeStation", "STATION", Goal::INTAKE_STATION);
     BindCoralIntake("superstructure.intakeGround", "GROUND", Goal::INTAKE_GROUND);
     // Staged coral punch pose (knocks it over on the way in): done when the arm holds it.
-    runner_.Bind("superstructure.punch",
-                 {[this] { ss_.Request("PUNCH"); },
-                  [this] {
-                    if (ss_.HasCoral())
-                      return mayhem::ActionStatus::Succeeded;
-                    if (ss_.GetGoal() != Goal::MARK_PUNCH) {
-                      ss_.Request("PUNCH");
-                      return mayhem::ActionStatus::Running;
-                    }
-                    return ss_.AtGoal() ? mayhem::ActionStatus::Succeeded
-                                        : mayhem::ActionStatus::Running;
-                  },
-                  [](bool) {}});
+    runner_.Bind("superstructure.punch", {[this] { ss_.Request("PUNCH"); },
+                                          [this] {
+                                            if (ss_.HasCoral())
+                                              return mayhem::ActionStatus::Succeeded;
+                                            if (ss_.GetGoal() != Goal::MARK_PUNCH) {
+                                              ss_.Request("PUNCH");
+                                              return mayhem::ActionStatus::Running;
+                                            }
+                                            return ss_.AtGoal() ? mayhem::ActionStatus::Succeeded
+                                                                : mayhem::ActionStatus::Running;
+                                          },
+                                          [](bool) {}});
     BindStagedPickup("superstructure.markPickup", kStrikeM);
     // The Staged 2 Coral approach needs the wrist to swing closer to the coral.
     BindStagedPickup("superstructure.markPickupLate", 0.84);
@@ -97,7 +96,8 @@ class SuiteRoutine final : public AutoRoutine {
     // Steps with a braking profile use the lower of the configured deceleration and the
     // anti-tip limit for the arm's current and requested poses.
     runner_.SetStopDeceleration([this](const mayhem::StopQuery& q) {
-      if (q.node->constraints.stopDeceleration <= 0) return 0.0;
+      if (q.node->constraints.stopDeceleration <= 0)
+        return 0.0;
       return drive_.StopBrake({units::meter_t{q.end.x}, units::meter_t{q.end.y}});
     });
     // Score whatever is held at the current pose: done when it has left (or when there is nothing
@@ -137,13 +137,12 @@ class SuiteRoutine final : public AutoRoutine {
                },
                [](bool) {}})
         // Hold still until the arm has reached its goal (before driving in to a reef algae).
-        .Bind("superstructure.waitArm",
-              {[] {},
-               [this] {
-                 return ss_.AtGoal() ? mayhem::ActionStatus::Succeeded
-                                     : mayhem::ActionStatus::Running;
-               },
-               [](bool) {}})
+        .Bind("superstructure.waitArm", {[] {},
+                                         [this] {
+                                           return ss_.AtGoal() ? mayhem::ActionStatus::Succeeded
+                                                               : mayhem::ActionStatus::Running;
+                                         },
+                                         [](bool) {}})
         .BindSignal("superstructure.hasCoral",
                     [this] { return mayhem::SignalValue{ss_.HasCoral()}; })
         // The wheels have a coral (seated, or still on its way in).
@@ -152,31 +151,32 @@ class SuiteRoutine final : public AutoRoutine {
         .BindSignal("superstructure.hasAlgae",
                     [this] { return mayhem::SignalValue{ss_.HasAlgae()}; })
         // The arm holds a reef algae pose (the drive in to the algae can go).
-        .BindSignal("superstructure.algaeReady",
-                    [this] {
-                      const Goal g = ss_.GetGoal();
-                      return mayhem::SignalValue{
-                          (g == Goal::INTAKE_ALGAE_LOW || g == Goal::INTAKE_ALGAE_HIGH) && ss_.AtGoal()};
-                    })
+        .BindSignal(
+            "superstructure.algaeReady",
+            [this] {
+              const Goal g = ss_.GetGoal();
+              return mayhem::SignalValue{
+                  (g == Goal::INTAKE_ALGAE_LOW || g == Goal::INTAKE_ALGAE_HIGH) && ss_.AtGoal()};
+            })
         // The arm is on its way to the punch pose: on toward the staged coral (markPickup keeps
         // the robot off it until the pose is out).
         .BindSignal("superstructure.punchReady",
                     [this] { return mayhem::SignalValue{ss_.GetGoal() == Goal::MARK_PUNCH}; })
         // The staged coral isn't there (or got away): the ground pose is down and nothing has
         // come in, with the robot already past where a coral lying there is taken, or stopped.
-        .BindSignal("superstructure.pickupMissed",
-                    [this] {
-                      const double now = frc::Timer::GetFPGATimestamp().value();
-                      const auto v = drive_.GetFieldRelativeSpeeds();
-                      const bool down = ss_.GetGoal() == Goal::INTAKE_GROUND && ss_.AtGoal() &&
-                                        !ss_.CoralSeen();
-                      if (!down || std::hypot(v.vx.value(), v.vy.value()) >= 0.08) {
-                        missSince_ = now;
-                      }
-                      return mayhem::SignalValue{
-                          down && (now - missSince_ > 0.25 ||
-                                   StagedCoralAhead().first < kPickupMissedM)};
-                    })
+        .BindSignal(
+            "superstructure.pickupMissed",
+            [this] {
+              const double now = frc::Timer::GetFPGATimestamp().value();
+              const auto v = drive_.GetFieldRelativeSpeeds();
+              const bool down =
+                  ss_.GetGoal() == Goal::INTAKE_GROUND && ss_.AtGoal() && !ss_.CoralSeen();
+              if (!down || std::hypot(v.vx.value(), v.vy.value()) >= 0.08) {
+                missSince_ = now;
+              }
+              return mayhem::SignalValue{
+                  down && (now - missSince_ > 0.25 || StagedCoralAhead().first < kPickupMissedM)};
+            })
         .BindSignal("superstructure.atGoal", [this] { return mayhem::SignalValue{ss_.AtGoal()}; });
     // Built while disabled, when the routine is selected: an ID in the project that nothing here
     // handles is an error before the match, not a failed step during it.
@@ -239,9 +239,9 @@ class SuiteRoutine final : public AutoRoutine {
  private:
   void BindStagedPickup(const char* id, double strikeDistanceM) {
     // Staged coral pickup on the move (a `during` action of the drive through it): the arm waits
-    // cocked (the strike pose); when the coral is strikeDistanceM ahead (further, the faster the robot
-    // closes) the end effector swings down to the ground pose, its far corner tipping the coral
-    // over away from the robot on the way, and the drive carries on, onto the lying coral.
+    // cocked (the strike pose); when the coral is strikeDistanceM ahead (further, the faster the
+    // robot closes) the end effector swings down to the ground pose, its far corner tipping the
+    // coral over away from the robot on the way, and the drive carries on, onto the lying coral.
     runner_.Bind(id,
                  {[this] { coralKeepOut_ = coralContact_ = -1; },
                   [this, strikeDistanceM] {
@@ -406,8 +406,8 @@ class SuiteRoutine final : public AutoRoutine {
       const auto measured = drive_.GetFieldRelativeSpeeds();
       const double closingNow = measured.vx.value() * toward[0] + measured.vy.value() * toward[1];
       const double room = distance - coralContact_ - std::max(0.0, closingNow) * 0.08;
-      limit = std::min(limit, std::sqrt(kPunchSpeed * kPunchSpeed +
-                                        2 * kPunchBrake * std::max(0.0, room)));
+      limit = std::min(
+          limit, std::sqrt(kPunchSpeed * kPunchSpeed + 2 * kPunchBrake * std::max(0.0, room)));
     }
     if (closing > limit) {
       v.vx -= (closing - limit) * toward[0];
@@ -456,8 +456,8 @@ class SuiteRoutine final : public AutoRoutine {
    */
   static constexpr double kPickupMissedM = 0.20;
   static constexpr double kOwnSpotM = 0.5;
-  static constexpr double kPunchClearM = 0.05, kPunchSpeed = 1.4, kPunchBrake = 2.5, kStrikeM = 0.89,
-                          kStrikeLeadS = 0.13, kCoralBrake = 3.0;
+  static constexpr double kPunchClearM = 0.05, kPunchSpeed = 1.4, kPunchBrake = 2.5,
+                          kStrikeM = 0.89, kStrikeLeadS = 0.13, kCoralBrake = 3.0;
   bool failureHandled_ = false;
   frc::Alert unboundAlert_{"", frc::Alert::AlertType::kError};
   logging::Output<std::string> statusLog_{"Mayhem/Auto/Status"}, nameLog_{"Mayhem/Auto/Name"};

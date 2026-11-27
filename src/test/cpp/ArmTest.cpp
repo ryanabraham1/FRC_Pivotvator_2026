@@ -83,10 +83,10 @@ TEST(ArmKinematicsTest, GravityPullsTheArmDownAndTheFeedforwardsHoldIt) {
 }
 
 TEST(ArmSetpointTest, EverySetpointIsInsideTheJointLimits) {
-  for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
-                        sp::kL2Back, sp::kL3Back, sp::kL4Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch,
-                        sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround, sp::kAlgaeStaged,
-                        sp::kProcessor, sp::kBarge, sp::kBargeBack}) {
+  for (const auto& s :
+       {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kL2Back, sp::kL3Back,
+        sp::kL4Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch, sp::kAlgaeLow, sp::kAlgaeHigh,
+        sp::kAlgaeGround, sp::kAlgaeStaged, sp::kProcessor, sp::kBarge, sp::kBargeBack}) {
     EXPECT_GE(s.pivotDeg / 360.0, pivot::kMinRotations) << s.name;
     EXPECT_LE(s.pivotDeg / 360.0, pivot::kMaxRotations) << s.name;
     EXPECT_GE(s.extensionM, elevator::kMinMeters) << s.name;
@@ -106,8 +106,8 @@ TEST(ArmSetpointTest, BranchPosesPutTheCoralOnEveryBranch) {
             const auto robot = scoring_targets::BranchPose(face, left, s.standoffM, red);
             const auto tip = ToField(robot, arm::CoralTip(s.State()));
             const auto branch = reefscape::BranchTip(red, face, left, level);
-            EXPECT_LT(Distance(tip, branch), 0.06) << "face " << face << " left " << left << " L"
-                                                   << level << " red " << red;
+            EXPECT_LT(Distance(tip, branch), 0.06)
+                << "face " << face << " left " << left << " L" << level << " red " << red;
           }
         }
       }
@@ -125,8 +125,8 @@ TEST(ArmSetpointTest, BackPosesPutTheCoralsFarEndAtEveryBranch) {
           const auto robot = scoring_targets::BranchPose(face, left, s.standoffM, red, true);
           const auto end = ToField(robot, arm::CoralFarEnd(s.State()));
           const auto branch = reefscape::BranchTip(red, face, left, level);
-          EXPECT_LT(Distance(end, branch), 0.10) << "face " << face << " left " << left << " L"
-                                                 << level << " red " << red;
+          EXPECT_LT(Distance(end, branch), 0.10)
+              << "face " << face << " left " << left << " L" << level << " red " << red;
         }
       }
     }
@@ -143,7 +143,8 @@ TEST(ArmSetpointTest, AlgaePosesReachTheReefAlgae) {
     const reefscape::Point3 algae{
         field_constants::reef::kCenterX + n.x * field_constants::reef::kAlgaeRadialPosition,
         field_constants::reef::kCenterY + n.y * field_constants::reef::kAlgaeRadialPosition,
-        field_constants::reef::kHighAlgae[face] ? field_constants::reef::kHighAlgaeHeight : field_constants::reef::kLowAlgaeHeight};
+        field_constants::reef::kHighAlgae[face] ? field_constants::reef::kHighAlgaeHeight
+                                                : field_constants::reef::kLowAlgaeHeight};
     EXPECT_LT(Distance(seat, algae), 0.12) << field_constants::reef::kFaceNames[face];
   }
 }
@@ -165,8 +166,9 @@ TEST(ArmSetpointTest, StowedArmFitsInsideTheFramePerimeter) {
 TEST(ArmSetpointTest, AlgaeSeatsAgainstBothWheelRows) {
   // The seat is where the ball touches both rows of flex wheels, squished by kAlgaeSquishM, on
   // the mouth side.
-  for (const auto& [along, up] : {std::pair{arm::kAlgaeBottomRollerAlongM, arm::kAlgaeBottomRollerUpM},
-                                  std::pair{arm::kAlgaeTopRollerAlongM, arm::kAlgaeTopRollerUpM}}) {
+  for (const auto& [along, up] :
+       {std::pair{arm::kAlgaeBottomRollerAlongM, arm::kAlgaeBottomRollerUpM},
+        std::pair{arm::kAlgaeTopRollerAlongM, arm::kAlgaeTopRollerUpM}}) {
     const double d = std::hypot(arm::kAlgaeCenterAlongM - along, arm::kAlgaeCenterUpM - up);
     EXPECT_NEAR(d, arm::kAlgaeRadiusM + arm::kAlgaeWheelRadiusM - arm::kAlgaeSquishM, 0.001);
   }
@@ -177,14 +179,14 @@ TEST(ArmSetpointTest, AlgaeSeatsAgainstBothWheelRows) {
 }
 
 TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
-  for (const auto& s : {sp::kStow, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
-                        sp::kL2Back, sp::kL3Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch,
-                        sp::kAlgaeLow, sp::kAlgaeHigh}) {
+  for (const auto& s :
+       {sp::kStow, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kL2Back, sp::kL3Back, sp::kStation,
+        sp::kGroundCoral, sp::kMarkPunch, sp::kAlgaeLow, sp::kAlgaeHigh}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), false), 0.0) << s.name;
   }
   // Poses that hold an algae: the ball too.
-  for (const auto& s : {sp::kStowAlgae, sp::kAlgaeStaged, sp::kProcessor, sp::kBarge,
-                        sp::kBargeBack}) {
+  for (const auto& s :
+       {sp::kStowAlgae, sp::kAlgaeStaged, sp::kProcessor, sp::kBarge, sp::kBargeBack}) {
     EXPECT_GE(arm::EndEffectorClearance(s.State(), true), 0.0) << s.name;
   }
   // Taking an algae off the carpet: the end effector clear of it, the ball's seat 1.6 cm lower
@@ -196,15 +198,16 @@ TEST(ArmSetpointTest, EveryPoseKeepsTheEndEffectorOffTheCarpetAndBumpers) {
 // 2025 G415 / R105: nothing more than 18 in beyond the frame perimeter. Every pose the arm holds
 // is inside it (the ground poses at it, to what the CAD outline is good for).
 TEST(ArmSetpointTest, EveryPoseIsInsideTheExtensionLimit) {
-  for (const auto& s : {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4,
-                        sp::kL2Back, sp::kL3Back, sp::kL4Back, sp::kStation, sp::kGroundCoral,
-                        sp::kMarkPunch, sp::kAlgaeLow, sp::kAlgaeHigh, sp::kAlgaeGround,
-                        sp::kAlgaeStaged, sp::kBarge, sp::kBargeBack}) {
+  for (const auto& s :
+       {sp::kStow, sp::kStowAlgae, sp::kL1, sp::kL2, sp::kL3, sp::kL4, sp::kL2Back, sp::kL3Back,
+        sp::kL4Back, sp::kStation, sp::kGroundCoral, sp::kMarkPunch, sp::kAlgaeLow, sp::kAlgaeHigh,
+        sp::kAlgaeGround, sp::kAlgaeStaged, sp::kBarge, sp::kBargeBack}) {
     const double reach = arm::ReachBeyondFrame(s.State());
     std::printf("%-13s %5.2f in\n", std::string(s.name).c_str(), reach / 0.0254);
     EXPECT_LE(reach, arm::kMaxReachM + arm::kReachToleranceM) << s.name;
     EXPECT_GE(arm::MaxLegalExtension(s.State().pivot, s.State().wrist, -arm::kReachToleranceM),
-              s.extensionM) << s.name;
+              s.extensionM)
+        << s.name;
   }
   // KNOWN OVER: the processor pose. With the ball level at the opening the end effector is
   // 19.7 in out, and no pose that does that is inside the limit (the wrist axis is already 6 in
@@ -236,10 +239,10 @@ TEST(ArmSetpointTest, StagedAlgaePoseTakesTheAlgaeOverItsCoral) {
   // The ball seated at the staged algae from the line-up pose, for every mark and alliance.
   for (bool red : {false, true}) {
     for (double y : fc::staged::kY) {
-      const frc::Pose2d mark = red ? fc::FlipRotational(frc::Pose2d{units::meter_t{fc::staged::kX},
-                                                                     units::meter_t{y}, {}})
-                                   : frc::Pose2d{units::meter_t{fc::staged::kX},
-                                                 units::meter_t{y}, {}};
+      const frc::Pose2d mark =
+          red ? fc::FlipRotational(
+                    frc::Pose2d{units::meter_t{fc::staged::kX}, units::meter_t{y}, {}})
+              : frc::Pose2d{units::meter_t{fc::staged::kX}, units::meter_t{y}, {}};
       const auto pose = scoring_targets::StagedAlgaePose(mark, red);
       ASSERT_TRUE(pose.has_value());
       const auto seat = ToField(*pose, arm::AlgaeCenter(a));

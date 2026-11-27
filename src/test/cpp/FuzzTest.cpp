@@ -66,9 +66,9 @@ std::vector<std::string> DriveRandomly(unsigned seed, double seconds, std::strin
   std::uniform_real_distribution<double> stick{-1.0, 1.0};
 
   RobotHarness h{(seed % 2) == 1, true};
-  h.C().GetDrivetrain().ResetPose(
-      frc::Pose2d{units::meter_t{2.5 + 2.0 * unit(rng)}, units::meter_t{1.5 + 5.0 * unit(rng)},
-                  frc::Rotation2d{units::degree_t{360.0 * unit(rng)}}});
+  h.C().GetDrivetrain().ResetPose(frc::Pose2d{units::meter_t{2.5 + 2.0 * unit(rng)},
+                                              units::meter_t{1.5 + 5.0 * unit(rng)},
+                                              frc::Rotation2d{units::degree_t{360.0 * unit(rng)}}});
   h.Teleop();
   h.Step(10);
 
@@ -93,8 +93,8 @@ std::vector<std::string> DriveRandomly(unsigned seed, double seconds, std::strin
       h.Driver().SetRightX(rx);
       held->set(h.Driver(), true);
       holdUntil = i + hold;
-      log << "  t=" << i * 0.02 << " s: hold " << held->name << " " << hold * 0.02
-          << " s, sticks (" << lx << ", " << ly << ", " << rx << ")\n";
+      log << "  t=" << i * 0.02 << " s: hold " << held->name << " " << hold * 0.02 << " s, sticks ("
+          << lx << ", " << ly << ", " << rx << ")\n";
     }
     h.Step();
 
@@ -118,8 +118,9 @@ std::vector<std::string> DriveRandomly(unsigned seed, double seconds, std::strin
     // Any goal may come after a ground pickup, so the bound is the ground sweep's (TestUtil.h).
     if (m.maxReachM > test_util::kGroundPickupReachM) {
       std::ostringstream s;
-      s << "[reach] the end effector reached " << m.maxReachM / 0.0254 << " in past the frame (limit "
-        << test_util::kGroundPickupReachM / 0.0254 << " in, the ground sweep)" << at.str();
+      s << "[reach] the end effector reached " << m.maxReachM / 0.0254
+        << " in past the frame (limit " << test_util::kGroundPickupReachM / 0.0254
+        << " in, the ground sweep)" << at.str();
       broken.push_back(s.str());
     }
   }
@@ -138,11 +139,12 @@ TEST(FuzzTest, DISABLED_RandomDriverNeverBreaksTheRobotsSafetyPromises) {
     std::string inputs;
     const auto broken = DriveRandomly(seed, seconds, &inputs);
     if (!broken.empty()) {
-      ADD_FAILURE() << "Seed " << seed << ": " << broken.front()
-                    << "\nReplay: FUZZ_SEED=" << seed << " FUZZ_SECONDS=" << seconds
-                    << " frcUserProgramTest --gtest_also_run_disabled_tests --gtest_filter='FuzzTest.*'"
-                    << "\nThen copy the inputs that matter into a named test.\nInputs:\n"
-                    << inputs;
+      ADD_FAILURE()
+          << "Seed " << seed << ": " << broken.front() << "\nReplay: FUZZ_SEED=" << seed
+          << " FUZZ_SECONDS=" << seconds
+          << " frcUserProgramTest --gtest_also_run_disabled_tests --gtest_filter='FuzzTest.*'"
+          << "\nThen copy the inputs that matter into a named test.\nInputs:\n"
+          << inputs;
     }
     if (only >= 0) {
       break;

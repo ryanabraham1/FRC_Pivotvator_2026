@@ -102,8 +102,9 @@ class Superstructure {
   reef_clearance::Interval ReefFreeGap() const {
     // Sweeping the algae off (SetKnockReefAlgae): the robot stays where it is until the end
     // effector has come down through it.
-    return m_knockHold ? reef_clearance::Interval{m_reefFree.lo, std::min(m_reefFree.hi, m_reefGap + 0.01)}
-                       : m_reefFree;
+    return m_knockHold
+               ? reef_clearance::Interval{m_reefFree.lo, std::min(m_reefFree.hi, m_reefGap + 0.01)}
+               : m_reefFree;
   }
   /**
    * Autos: the reef algae in the arm's way is to be swept off. Leaving a back-side L4, the
@@ -176,8 +177,7 @@ class Superstructure {
    * elevator (the CAD stow angle), turning once the pivot has arrived.
    */
   static double SwingWristAngle(const arm::ArmState& now, const arm::ArmState& goal,
-                                double extension, bool holdingAlgae,
-                                double pivotStop);
+                                double extension, bool holdingAlgae, double pivotStop);
 
  private:
   void UpdateGoalMachine(bool enabled);

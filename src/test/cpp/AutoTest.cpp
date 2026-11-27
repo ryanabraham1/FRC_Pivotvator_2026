@@ -64,7 +64,8 @@ std::vector<Param> AllAutos() {
 }  // namespace
 
 namespace {
-/** Run i of the robustness tests: start pose, mass and carpet friction a little off (0: nominal). */
+/** Run i of the robustness tests: start pose, mass and carpet friction a little off (0: nominal).
+ */
 sim::Perturbation Perturbed(int i) {
   sim::Perturbation p;
   if (i > 0) {
@@ -83,7 +84,8 @@ namespace {
 /**
  * AUTO_TRACE=1: prints a line whenever the auto's step, the arm's goal or phase, or the rollers
  * change (and every loop between TRACE_FROM and TRACE_TO seconds): time, robot pose and speed, the
- * robot's tilt, the nearest loose coral in the robot's frame (ahead, left, height, how upright), the arm's joints.
+ * robot's tilt, the nearest loose coral in the robot's frame (ahead, left, height, how upright),
+ * the arm's joints.
  */
 void Trace(RobotHarness& h, double t, std::string& last) {
   if (!std::getenv("AUTO_TRACE")) {
@@ -121,12 +123,12 @@ void Trace(RobotHarness& h, double t, std::string& last) {
       upright = c.Axis()[2];
     }
   }
-  std::printf("%6.2f  (%.2f, %.2f, %4.0f) v=%.2f tilt %.1f  coral %.2f %+.2f z%.2f up%+.1f  arm "
-              "%5.1f %.2f %6.1f  %s\n",
-              t, p.X().value(), p.Y().value(), p.Rotation().Degrees().value(),
-              std::hypot(v.vx.value(), v.vy.value()), sim::PhysicsWorld::Get().TiltDegrees(), ahead,
-              left, height, upright,
-              a.pivot * 57.2958, a.extension, a.wrist * 57.2958, now.c_str());
+  std::printf(
+      "%6.2f  (%.2f, %.2f, %4.0f) v=%.2f tilt %.1f  coral %.2f %+.2f z%.2f up%+.1f  arm "
+      "%5.1f %.2f %6.1f  %s\n",
+      t, p.X().value(), p.Y().value(), p.Rotation().Degrees().value(),
+      std::hypot(v.vx.value(), v.vy.value()), sim::PhysicsWorld::Get().TiltDegrees(), ahead, left,
+      height, upright, a.pivot * 57.2958, a.extension, a.wrist * 57.2958, now.c_str());
 }
 }  // namespace
 
@@ -179,7 +181,8 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   // Nothing pushed into a reef algae, and no coral let go at a branch an algae still sat on.
   EXPECT_EQ(m.algaePressed, 0) << events;
   EXPECT_EQ(m.coralBlockedByAlgae, 0) << events;
-  EXPECT_LE(m.maxReachM, e.groundPickup ? kGroundPickupReachM : arm::kMaxReachM + arm::kReachToleranceM)
+  EXPECT_LE(m.maxReachM,
+            e.groundPickup ? kGroundPickupReachM : arm::kMaxReachM + arm::kReachToleranceM)
       << e.name << " reached " << m.maxReachM / 0.0254 << " in beyond the frame";
   if (e.endsHoldingCoral) {
     EXPECT_TRUE(sim::PhysicsWorld::Get().HoldsCoral()) << events;
@@ -341,10 +344,11 @@ TEST(AbbaTest, FourCoralUnderPerturbations) {
       total++;
       allFour += coral >= 4;
       if (std::getenv("AUTO_EVENTS")) {
-        std::printf("run %s: pickups %.2f %.2f %.2f  coral %d  points %d  tilt %.1f at %.2f s  reach "
-                    "%.1f in\n",
-                    run.c_str(), pickup[0], pickup[1], pickup[2], coral, m.points, m.maxTiltDeg,
-                    tiltAt, m.maxReachM / 0.0254);
+        std::printf(
+            "run %s: pickups %.2f %.2f %.2f  coral %d  points %d  tilt %.1f at %.2f s  reach "
+            "%.1f in\n",
+            run.c_str(), pickup[0], pickup[1], pickup[2], coral, m.points, m.maxTiltDeg, tiltAt,
+            m.maxReachM / 0.0254);
         for (std::size_t k = 0; coral < 4 && k < m.hits.size() && k < 8; k++) {
           std::printf("    %s\n", m.hits[k].c_str());
         }

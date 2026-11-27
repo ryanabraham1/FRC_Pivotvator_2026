@@ -44,9 +44,9 @@ inline constexpr double kWristAlongM = 0.738;
 inline constexpr double kWristBelowM = 0.1455;
 /**
  * Elevator travel: 18 in per stage, from the CAD's configurations (stage 1 and carriage "Offset Z"
- * -18 in at L4). NOTE: the hardstop parts as placed in the CAD would stop stage 1 at 0.442 m and the
- * carriage at 0.371 m; check the real stops allow the full 18 in. Continuous (belt-in-tube) rigging
- * moves the carriage first.
+ * -18 in at L4). NOTE: the hardstop parts as placed in the CAD would stop stage 1 at 0.442 m and
+ * the carriage at 0.371 m; check the real stops allow the full 18 in. Continuous (belt-in-tube)
+ * rigging moves the carriage first.
  */
 inline constexpr double kStage1TravelM = 18 * 0.0254;
 inline constexpr double kCarriageTravelM = 18 * 0.0254;
@@ -314,7 +314,8 @@ struct WristLoadResult {
 };
 inline WristLoadResult WristLoad(const Payload& payload = {}) {
   const double m = kEndEffectorMassKg + payload.mass;
-  const double along = (kEndEffectorMassKg * kEndEffectorComAlongM + payload.mass * payload.along) / m;
+  const double along =
+      (kEndEffectorMassKg * kEndEffectorComAlongM + payload.mass * payload.along) / m;
   const double up = (kEndEffectorMassKg * kEndEffectorComUpM + payload.mass * payload.up) / m;
   return {m, std::hypot(along, up), std::atan2(up, along),
           kEndEffectorMassKg * (kEndEffectorComAlongM * kEndEffectorComAlongM +
@@ -333,15 +334,15 @@ inline double WristInertia() {
  * part in the CAD, wheels and plates included (a held coral stays inside it).
  */
 inline constexpr std::array<std::array<double, 2>, 10> kEndEffectorHull = {{{-0.1439, 0.0906},
-                                                                             {-0.0408, -0.0380},
-                                                                             {0.0678, -0.0380},
-                                                                             {0.0896, -0.0306},
-                                                                             {0.1874, 0.0928},
-                                                                             {0.1902, 0.1355},
-                                                                             {0.1902, 0.1525},
-                                                                             {0.1874, 0.1946},
-                                                                             {0.1517, 0.3015},
-                                                                             {-0.1439, 0.3015}}};
+                                                                            {-0.0408, -0.0380},
+                                                                            {0.0678, -0.0380},
+                                                                            {0.0896, -0.0306},
+                                                                            {0.1874, 0.0928},
+                                                                            {0.1902, 0.1355},
+                                                                            {0.1902, 0.1525},
+                                                                            {0.1874, 0.1946},
+                                                                            {0.1517, 0.3015},
+                                                                            {-0.1439, 0.3015}}};
 /**
  * Distance from an end-effector-frame point (along, up) to the hull's outline: negative inside.
  */
@@ -352,8 +353,8 @@ inline double EndEffectorHullDistance(double along, double up) {
     const auto& p = kEndEffectorHull[i];
     const auto& q = kEndEffectorHull[(i + 1) % kEndEffectorHull.size()];
     const double ex = q[0] - p[0], ez = q[1] - p[1];
-    const double t = std::clamp(((along - p[0]) * ex + (up - p[1]) * ez) / (ex * ex + ez * ez), 0.0,
-                                1.0);
+    const double t =
+        std::clamp(((along - p[0]) * ex + (up - p[1]) * ez) / (ex * ex + ez * ez), 0.0, 1.0);
     best = std::min(best, std::hypot(along - p[0] - t * ex, up - p[1] - t * ez));
     // Counter-clockwise hull: inside is left of every edge.
     inside &= ex * (up - p[1]) - ez * (along - p[0]) >= 0;

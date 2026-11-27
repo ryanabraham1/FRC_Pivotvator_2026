@@ -11,8 +11,8 @@
 #include <vector>
 
 #include <ctre/phoenix6/TalonFX.hpp>
-#include <ctre/phoenix6/controls/Follower.hpp>
 #include <ctre/phoenix6/controls/DynamicMotionMagicVoltage.hpp>
+#include <ctre/phoenix6/controls/Follower.hpp>
 #include <ctre/phoenix6/controls/MotionMagicVoltage.hpp>
 #include <ctre/phoenix6/controls/NeutralOut.hpp>
 #include <ctre/phoenix6/controls/VoltageOut.hpp>

@@ -117,8 +117,9 @@ frc::ChassisSpeeds Drivetrain::LimitForReef(const frc::ChassisSpeeds& field) {
   const auto brakeToward = [&](double sign) {  // braking along sign * outward normal
     const double ux = sign * (k.nx * std::cos(yaw) + k.ny * std::sin(yaw));
     const double uy = sign * (-k.nx * std::sin(yaw) + k.ny * std::cos(yaw));
-    return std::min(kReefKeepOutMaxBrake, 0.7 * anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging,
-                                                       m_tip.pivotAccel));
+    return std::min(
+        kReefKeepOutMaxBrake,
+        0.7 * anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging, m_tip.pivotAccel));
   };
   const double brakeIn = brakeToward(1.0), brakeOut = brakeToward(-1.0);
   const double vx = field.vx.value(), vy = field.vy.value();
@@ -149,9 +150,8 @@ frc::ChassisSpeeds Drivetrain::LimitForTip(const frc::ChassisSpeeds& requested) 
   // A slew on the command itself (from the last limited command), so the wheels' velocity loops
   // follow a ramp; re-synced to the measured velocity if they drift apart (a bump, a new mode).
   const auto measured = GetFieldRelativeSpeeds();
-  if (!m_tipCommandValid ||
-      std::hypot(m_tipCommand[0] - measured.vx.value(), m_tipCommand[1] - measured.vy.value()) >
-          0.5) {
+  if (!m_tipCommandValid || std::hypot(m_tipCommand[0] - measured.vx.value(),
+                                       m_tipCommand[1] - measured.vy.value()) > 0.5) {
     m_tipCommand = {measured.vx.value(), measured.vy.value()};
   }
   m_tipCommandValid = true;
@@ -197,10 +197,10 @@ double Drivetrain::StopBrake(const frc::Translation2d& stopAt) {
   const double yaw = pose.Rotation().Radians().value();
   const double ux = -(ex * std::cos(yaw) + ey * std::sin(yaw)) / distance;
   const double uy = -(-ex * std::sin(yaw) + ey * std::cos(yaw)) / distance;
-  return kStopBrakeShare *
-         std::min({kStopBrakeMax,
-                   anti_tip::MaxDriveAccel(m_tip.mass, ux, uy, m_tip.pivotSwinging, m_tip.pivotAccel),
-                   anti_tip::MaxDriveAccel(m_tip.goalMass, ux, uy, false, 0)});
+  return kStopBrakeShare * std::min({kStopBrakeMax,
+                                     anti_tip::MaxDriveAccel(m_tip.mass, ux, uy,
+                                                             m_tip.pivotSwinging, m_tip.pivotAccel),
+                                     anti_tip::MaxDriveAccel(m_tip.goalMass, ux, uy, false, 0)});
 }
 
 void Drivetrain::ResetPose(frc::Pose2d const& pose) {
@@ -283,9 +283,9 @@ bool Drivetrain::DriveToPose(const frc::Pose2d& target, double maxSpeed, double 
   const double omega =
       std::clamp(swerve_constants::align::kRotationKP * headingError, -maxOmega, maxOmega);
   m_autoAlignErrorLog.Set(distance);
-  SetControl(m_pathApplyFieldSpeeds.WithSpeeds(LimitForTip(
-      frc::ChassisSpeeds{units::meters_per_second_t{vx}, units::meters_per_second_t{vy},
-                         units::radians_per_second_t{omega}})));
+  SetControl(m_pathApplyFieldSpeeds.WithSpeeds(
+      LimitForTip(frc::ChassisSpeeds{units::meters_per_second_t{vx}, units::meters_per_second_t{vy},
+                                     units::radians_per_second_t{omega}})));
   return distance <= toleranceMeters && std::abs(headingError) <= toleranceRadians;
 }
 

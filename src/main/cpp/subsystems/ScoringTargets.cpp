@@ -116,7 +116,8 @@ frc::Pose2d BargePose(const frc::Pose2d& robot, bool red, bool back) {
   const double y = std::clamp(asBlue.Y().value(), fc::barge::kBlueNetMinY + 0.45,
                               fc::barge::kBlueNetMaxY - 0.45);
   return ForAlliance(Make(fc::barge::kNetX - (back ? kRearStandoff : kFrontStandoff), y,
-                          back ? std::numbers::pi : 0.0), red);
+                          back ? std::numbers::pi : 0.0),
+                     red);
 }
 
 std::optional<frc::Pose2d> StagedAlgaePose(const frc::Pose2d& robot, bool red) {

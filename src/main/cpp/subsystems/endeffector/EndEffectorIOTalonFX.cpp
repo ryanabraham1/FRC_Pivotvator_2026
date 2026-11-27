@@ -31,14 +31,12 @@ EndEffectorIOTalonFX::EndEffectorIOTalonFX() {
   }
   m_coralRequest = m_coralRequest.WithEnableFOC(ee::kUseFOC);
   m_algaeRequest = m_algaeRequest.WithEnableFOC(ee::kUseFOC);
-  BaseStatusSignal::SetUpdateFrequencyForAll(ee::kUpdateFrequency, m_coralVelocity, m_coralVoltage,
-                                             m_coralStator, m_algaeVelocity, m_algaeVoltage,
-                                             m_algaeStator, m_coralPosition, m_coralOpenDistance,
-                                             m_coralFarDistance);
-  phoenix_util::RegisterSignals(false, {&m_coralVelocity, &m_coralVoltage, &m_coralStator,
-                                        &m_algaeVelocity, &m_algaeVoltage, &m_algaeStator,
-                                        &m_coralPosition, &m_coralOpenDistance,
-                                        &m_coralFarDistance});
+  BaseStatusSignal::SetUpdateFrequencyForAll(
+      ee::kUpdateFrequency, m_coralVelocity, m_coralVoltage, m_coralStator, m_algaeVelocity,
+      m_algaeVoltage, m_algaeStator, m_coralPosition, m_coralOpenDistance, m_coralFarDistance);
+  phoenix_util::RegisterSignals(
+      false, {&m_coralVelocity, &m_coralVoltage, &m_coralStator, &m_algaeVelocity, &m_algaeVoltage,
+              &m_algaeStator, &m_coralPosition, &m_coralOpenDistance, &m_coralFarDistance});
   m_coralLeader.OptimizeBusUtilization();
   m_coralFollower.OptimizeBusUtilization();
   m_algae.OptimizeBusUtilization();

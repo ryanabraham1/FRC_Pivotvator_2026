@@ -51,12 +51,11 @@ inline constexpr Setpoint kL3{"L3", 60.44, 0.263, -5.44, 0.0};
 inline constexpr Setpoint kL4{"L4", 71.93, 0.800, -31.93, 0.0};
 
 /**
- * L2-L4 over the back (the robot's back to the reef): the coral pushed out of the end effector's FAR
- * end, which reaches back over the branch. Solved against the real branch pipes (2025 field model)
- * with the elevator and end effector clear.
- * L4: the far end of the held coral sits above and just outside the post. The rollers feed
- * the coral onto the post after the chassis has stopped.
- * L3 drops the coral straight onto the pipe; L2, 16 cm off the reef, meets it 26 deg off its axis.
+ * L2-L4 over the back (the robot's back to the reef): the coral pushed out of the end effector's
+ * FAR end, which reaches back over the branch. Solved against the real branch pipes (2025 field
+ * model) with the elevator and end effector clear. L4: the far end of the held coral sits above and
+ * just outside the post. The rollers feed the coral onto the post after the chassis has stopped. L3
+ * drops the coral straight onto the pipe; L2, 16 cm off the reef, meets it 26 deg off its axis.
  */
 inline constexpr Setpoint kL2Back{"L2_BACK", 109.0, 0.0, 42.0, 0.16, true};
 inline constexpr Setpoint kL3Back{"L3_BACK", 93.0, 0.192, 32.0, 0.03, true};
@@ -91,8 +90,8 @@ inline constexpr Setpoint kMarkPunch{"MARK_PUNCH", 0.0, 0.0, -15.0, 0.0};
 
 // Algae: the ball's centre on the seat between the two flex-wheel rows (arm::AlgaeCenter), the
 // mouth (arm::AlgaeMouthAngle) pointing at it, so the robot drives the wheels onto the ball and
-// they pull it in. Solved with the CAD end effector's outline clear of the carpet and the ball clear
-// of the elevator tubes.
+// they pull it in. Solved with the CAD end effector's outline clear of the carpet and the ball
+// clear of the elevator tubes.
 /** Low reef algae: mouth level, ball 0.32 m beyond the bumper. */
 inline constexpr Setpoint kAlgaeLow{"ALGAE_LOW", 55.05, 0.002, -133.37, 0.32};
 /** High reef algae: mouth level, bumpers 8 cm off the reef (room to press the wheels in). */

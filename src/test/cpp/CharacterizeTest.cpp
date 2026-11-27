@@ -32,11 +32,11 @@ struct Profile {
   double swingStartExtension = 0.25, extendWithinDeg = 15.0;
 };
 struct Result {
-  double seconds = 0;          // all moves
-  double worstMove = 0;        // slowest single move
-  double overshootDeg = 0;     // pivot / wrist past the goal (deg)
-  double overshootM = 0;       // elevator past the goal (m)
-  double saturated = 0;        // fraction of the time any joint is at its current limit
+  double seconds = 0;       // all moves
+  double worstMove = 0;     // slowest single move
+  double overshootDeg = 0;  // pivot / wrist past the goal (deg)
+  double overshootM = 0;    // elevator past the goal (m)
+  double saturated = 0;     // fraction of the time any joint is at its current limit
   double minVolts = 99, maxTilt = 0, minMargin = 1;
   int armHits = 0;
   double minClear = 1;
@@ -122,7 +122,8 @@ Result RunProfile(const Profile& p) {
 void Print(const char* label, const Profile& p, const Result& r) {
   std::printf(
       "CHAR %-9s piv %.2f/%.1f elev %.1f/%.0f wrist %.2f/%.0f | total %.2fs worst %.2fs | "
-      "over %.2fdeg %.3fm | sat %.0f%% | V %.1f | tilt %.2fdeg margin %.3f | swing<%.2f ext<%.0fdeg "
+      "over %.2fdeg %.3fm | sat %.0f%% | V %.1f | tilt %.2fdeg margin %.3f | swing<%.2f "
+      "ext<%.0fdeg "
       "clear %.3f hits %d %s\n",
       label, p.pivotCruise, p.pivotAccel, p.elevatorCruise, p.elevatorAccel, p.wristCruise,
       p.wristAccel, r.seconds, r.worstMove, r.overshootDeg, r.overshootM, r.saturated * 100,
@@ -202,12 +203,12 @@ TEST(Characterize, DISABLED_TipMargins) {
                         sp::kAlgaeHigh, sp::kAlgaeGround, sp::kProcessor, sp::kBarge}) {
     for (bool coral : {false, true}) {
       const auto m = anti_tip::Compute(s.State(), arm::HeldPayload(coral, false));
-      std::printf("TIP %-12s coral %d  M %.1f kg  com x %+.3f z %.3f  I %.2f  room fwd %.3f back %.3f"
-                  "  pivot max %.2f rot/s^2  drive max fwd %.1f back %.1f m/s^2\n",
-                  std::string{s.name}.c_str(), coral, m.massKg, m.comX, m.comZ, m.pivotInertia,
-                  anti_tip::RoomForward(m), anti_tip::RoomBack(m),
-                  anti_tip::MaxPivotAccel(m) / (2 * M_PI),
-                  anti_tip::MaxDriveAccel(m, 1, 0, false, 0), anti_tip::MaxDriveAccel(m, -1, 0, false, 0));
+      std::printf(
+          "TIP %-12s coral %d  M %.1f kg  com x %+.3f z %.3f  I %.2f  room fwd %.3f back %.3f"
+          "  pivot max %.2f rot/s^2  drive max fwd %.1f back %.1f m/s^2\n",
+          std::string{s.name}.c_str(), coral, m.massKg, m.comX, m.comZ, m.pivotInertia,
+          anti_tip::RoomForward(m), anti_tip::RoomBack(m), anti_tip::MaxPivotAccel(m) / (2 * M_PI),
+          anti_tip::MaxDriveAccel(m, 1, 0, false, 0), anti_tip::MaxDriveAccel(m, -1, 0, false, 0));
     }
   }
 }
