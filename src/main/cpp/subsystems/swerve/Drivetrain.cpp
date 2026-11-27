@@ -9,45 +9,85 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <numbers>
 #include <string>
 
 #include <frc/DriverStation.h>
 #include <frc/MathUtil.h>
-#include <frc/RobotController.h>
-#include <frc/geometry/Translation2d.h>
+#include <frc/RobotBase.h>
 #include <frc/smartdashboard/SmartDashboard.h>
+#include <wpi/sendable/Sendable.h>
+#include <wpi/sendable/SendableBuilder.h>
 #include <ctre/phoenix6/Utils.hpp>
 
 #include "logging/LoggedTracer.h"
 #include "sim/DrivetrainSim.h"
 #include "subsystems/swerve/SwerveConstants.h"
-#include "utils/DSReport.h"
 #include "utils/PhoenixUtil.h"
 
 namespace subsystems {
 
 using namespace ctre::phoenix6;
 
+namespace {
+constexpr std::array<const char*, 4> kModuleNames = {"Front Left", "Front Right", "Back Left",
+                                                     "Back Right"};
+
+/**
+ * Elastic's "SwerveDrive" widget: each module's angle and speed, and the robot's heading.
+ * SmartDashboard keeps the widget for the life of the program, so there is one, reading the
+ * drivetrain that exists now (tests make one robot after another).
+ */
+class SwerveWidget : public wpi::Sendable {
+ public:
+  static SwerveWidget& Get() {
+    static SwerveWidget* widget = [] {
+      auto* w = new SwerveWidget;
+      frc::SmartDashboard::PutData("Swerve", w);
+      return w;
+    }();
+    return *widget;
+  }
+  Drivetrain* drive = nullptr;
+
+  void InitSendable(wpi::SendableBuilder& builder) override {
+    builder.SetSmartDashboardType("SwerveDrive");
+    for (std::size_t i = 0; i < kModuleNames.size(); i++) {
+      const std::string name = kModuleNames[i];
+      builder.AddDoubleProperty(
+          name + " Angle", [this, i] { return Module(i).angle.Radians().value(); }, nullptr);
+      builder.AddDoubleProperty(
+          name + " Velocity", [this, i] { return Module(i).speed.value(); }, nullptr);
+    }
+    builder.AddDoubleProperty(
+        "Robot Angle",
+        [this] { return drive ? drive->State().Pose.Rotation().Radians().value() : 0.0; }, nullptr);
+  }
+
+ private:
+  frc::SwerveModuleState Module(std::size_t i) const {
+    if (drive == nullptr || i >= drive->State().ModuleStates.size()) {
+      return {};
+    }
+    return drive->State().ModuleStates[i];
+  }
+};
+}  // namespace
+
 void Drivetrain::Init() {
-  m_headingController.EnableContinuousInput(-std::numbers::pi, std::numbers::pi);
-  using namespace ctre::phoenix6::swerve;
-  m_suiteRequest.WithDriveRequestType(DriveRequestType::Velocity)
-      .WithForwardPerspective(requests::ForwardPerspectiveValue::BlueAlliance)
+  m_mayhemRequest.WithDriveRequestType(swerve::DriveRequestType::Velocity)
+      .WithForwardPerspective(swerve::requests::ForwardPerspectiveValue::BlueAlliance)
       .WithDesaturateWheelSpeeds(true);
-  m_suiteRequest.WheelForceFeedforwardsX.assign(4, 0_N);
-  m_suiteRequest.WheelForceFeedforwardsY.assign(4, 0_N);
-  // Dashboard alerts for any swerve device that drops off the CANivore.
-  static constexpr std::array<const char*, 4> kModuleNames = {"front left", "front right",
-                                                              "back left", "back right"};
-  for (size_t i = 0; i < GetModules().size() && i < kModuleNames.size(); i++) {
+  m_mayhemRequest.WheelForceFeedforwardsX.assign(4, 0_N);
+  m_mayhemRequest.WheelForceFeedforwardsY.assign(4, 0_N);
+  for (std::size_t i = 0; i < GetModules().size() && i < kModuleNames.size(); i++) {
     const std::string module = std::string{"Swerve "} + kModuleNames[i];
     phoenix_util::WatchDevice(GetModule(i).GetDriveMotor(), module + " drive motor");
     phoenix_util::WatchDevice(GetModule(i).GetSteerMotor(), module + " steer motor");
     phoenix_util::WatchDevice(GetModule(i).GetEncoder(), module + " CANcoder");
   }
   phoenix_util::WatchDevice(GetPigeon2(), "Pigeon 2");
+  SwerveWidget::Get().drive = this;
   if (frc::RobotBase::IsSimulation()) {
     // The physics engine drives the simulated drivetrain on simulated time; Phoenix's odometry
     // thread and device simulation would run on the wall clock (see sim/DrivetrainSim.h).
@@ -64,8 +104,8 @@ void Drivetrain::Shutdown() {
     return;
   }
   m_shutDown = true;
-  if (m_simNotifier) {
-    m_simNotifier->Stop();
+  if (SwerveWidget::Get().drive == this) {
+    SwerveWidget::Get().drive = nullptr;
   }
   GetOdometryThread().Stop();
   SetControl(m_idleRequest);
@@ -82,14 +122,6 @@ const Drivetrain::SwerveDriveState& Drivetrain::State() {
 
 void Drivetrain::SimSetControl(const swerve::requests::SwerveRequest& request) {
   m_sim->SetControl(request);
-}
-
-void Drivetrain::RegisterTelemetry(std::function<void(SwerveDriveState const&)> telemetryFunction) {
-  if (m_sim) {
-    m_simTelemetry = std::move(telemetryFunction);
-  } else {
-    TunerSwerveDrivetrain::RegisterTelemetry(std::move(telemetryFunction));
-  }
 }
 
 frc::ChassisSpeeds Drivetrain::GetFieldRelativeSpeeds() {
@@ -181,8 +213,8 @@ frc::ChassisSpeeds Drivetrain::LimitForTip(const frc::ChassisSpeeds& requested) 
 }
 
 void Drivetrain::ApplyMayhemSpeeds(frc::ChassisSpeeds speeds) {
-  m_suiteRequest.Speeds = LimitForTip(speeds);
-  SetControl(m_suiteRequest);
+  m_mayhemRequest.Speeds = LimitForTip(speeds);
+  SetControl(m_mayhemRequest);
 }
 
 double Drivetrain::StopBrake(const frc::Translation2d& stopAt) {
@@ -221,16 +253,6 @@ void Drivetrain::SeedFieldCentric(frc::Rotation2d const& rotation) {
   InvalidateStateCache();
 }
 
-void Drivetrain::AddVisionMeasurement(frc::Pose2d visionRobotPose, units::second_t timestamp) {
-  if (m_sim) {
-    m_sim->AddVisionMeasurement(visionRobotPose, timestamp.value(), std::nullopt);
-  } else {
-    TunerSwerveDrivetrain::AddVisionMeasurement(std::move(visionRobotPose),
-                                                utils::FPGAToCurrentTime(timestamp));
-  }
-  InvalidateStateCache();
-}
-
 void Drivetrain::AddVisionMeasurement(frc::Pose2d visionRobotPose, units::second_t timestamp,
                                       std::array<double, 3> visionMeasurementStdDevs) {
   if (m_sim) {
@@ -242,20 +264,9 @@ void Drivetrain::AddVisionMeasurement(frc::Pose2d visionRobotPose, units::second
   InvalidateStateCache();
 }
 
-void Drivetrain::PidToPose(const frc::Pose2d& target) {
-  m_autoAlignTargetLog.Set(target);
-  m_aligning = true;
-  const auto& pose = State().Pose;
-  SetControl(m_pathApplyFieldSpeeds.WithSpeeds(frc::ChassisSpeeds{
-      units::meters_per_second_t{m_xController.Calculate(pose.X().value(), target.X().value())},
-      units::meters_per_second_t{m_yController.Calculate(pose.Y().value(), target.Y().value())},
-      units::radians_per_second_t{m_headingController.Calculate(
-          pose.Rotation().Radians().value(), target.Rotation().Radians().value())}}));
-}
-
 bool Drivetrain::DriveToPose(const frc::Pose2d& target, double maxSpeed, double maxOmega,
                              double toleranceMeters, double toleranceRadians) {
-  m_autoAlignTargetLog.Set(target);
+  m_alignTargetLog.Set(target);
   m_aligning = true;
   const auto& pose = State().Pose;
   const double ex = target.X().value() - pose.X().value();
@@ -282,122 +293,38 @@ bool Drivetrain::DriveToPose(const frc::Pose2d& target, double maxSpeed, double 
       frc::AngleModulus(target.Rotation().Radians() - pose.Rotation().Radians()).value();
   const double omega =
       std::clamp(swerve_constants::align::kRotationKP * headingError, -maxOmega, maxOmega);
-  m_autoAlignErrorLog.Set(distance);
-  SetControl(m_pathApplyFieldSpeeds.WithSpeeds(
+  m_alignErrorLog.Set(distance);
+  SetControl(m_alignRequest.WithSpeeds(
       LimitForTip(frc::ChassisSpeeds{units::meters_per_second_t{vx}, units::meters_per_second_t{vy},
                                      units::radians_per_second_t{omega}})));
   return distance <= toleranceMeters && std::abs(headingError) <= toleranceRadians;
 }
 
 void Drivetrain::Periodic() {
-  /*
-   * Periodically try to apply the operator perspective. If we haven't applied it before, apply it
-   * regardless of DS state (corrects the perspective if the robot code restarts mid-match).
-   * Otherwise only while disabled, so driving behavior doesn't change until an explicit disable.
-   */
-  if (!m_hasAppliedOperatorPerspective || frc::DriverStation::IsDisabled()) {
-    if (auto allianceColor = frc::DriverStation::GetAlliance()) {
-      SetOperatorPerspectiveForward(*allianceColor == frc::DriverStation::Alliance::kRed
-                                        ? kRedAlliancePerspectiveRotation
-                                        : kBlueAlliancePerspectiveRotation);
-      m_hasAppliedOperatorPerspective = true;
+  // The operator perspective follows the alliance: set once as soon as it is known (also after a
+  // code restart mid-match), then only while disabled, so it never flips under the driver.
+  if (!m_perspectiveSet || frc::DriverStation::IsDisabled()) {
+    if (const auto alliance = frc::DriverStation::GetAlliance()) {
+      SetOperatorPerspectiveForward(*alliance == frc::DriverStation::Alliance::kRed
+                                        ? frc::Rotation2d{180_deg}
+                                        : frc::Rotation2d{0_deg});
+      m_perspectiveSet = true;
     }
   }
-
-  // A drive method that ran last loop and not since has been replaced by another control.
-  m_autoAlignRunningLog.Set(m_aligning);
+  // An aiming drive method that ran last loop and not since has been replaced by another control.
+  m_alignRunningLog.Set(m_aligning);
   m_aligning = false;
-  if (m_characterizing && !m_characterizedLastLoop) {
-    EndWheelRadiusCharacterization();
-  }
-  m_characterizedLastLoop = false;
-
-  const auto& st = State();
-  if (m_simTelemetry) {
-    m_simTelemetry(st);
-  }
-  m_previousSpeeds = frc::ChassisSpeeds::FromRobotRelativeSpeeds(st.Speeds, st.RawHeading);
-  m_previousTime = st.Timestamp;
-
-  m_lastGyroYawLog.Set(m_lastGyroYawRads);
-  m_accumGyroYawLog.Set(m_accumGyroYawRads);
-  m_averageWheelPositionLog.Set(m_averageWheelPosition);
-  m_startWheelPositionsLog.Set(std::span<const double>{m_startWheelPositions});
-  m_effectiveWheelRadiusLog.Set(m_currentEffectiveWheelRadius);
-
+  LogState(State());
   logging::LoggedTracer::Record("Drivetrain");
 }
 
-void Drivetrain::StepSimulation(units::second_t dt) {
-  /* use the measured time delta, get battery voltage from WPILib */
-  UpdateSimState(dt, frc::RobotController::GetBatteryVoltage());
-}
-
-void Drivetrain::StartSimThread() {
-  m_lastSimTime = utils::GetCurrentTime();
-  /* Run simulation at a faster rate so PID gains behave more reasonably */
-  m_simNotifier = std::make_unique<frc::Notifier>([this] {
-    const units::second_t currentTime = utils::GetCurrentTime();
-    const auto deltaTime = currentTime - m_lastSimTime;
-    m_lastSimTime = currentTime;
-    StepSimulation(deltaTime);
-  });
-  m_simNotifier->StartPeriodic(kSimLoopPeriod);
-}
-
-double Drivetrain::GyroYawRads() {
-  return GetPigeon2().GetYaw().GetValueAsDouble() * std::numbers::pi / 180.0;
-}
-
-double Drivetrain::ModulePosition(size_t i) {
-  return GetModule(i).GetPosition(true).distance.value() * TunerConstants::kDriveRotationsPerMeter;
-}
-
-void Drivetrain::WheelRadiusCharacterization(double omegaDirection) {
-  /* wheel radius characterization schtuffs */
-  constexpr double kCharacterizationSpeed = 1.5;
-  m_characterizedLastLoop = true;
-  if (!m_characterizing) {
-    m_characterizing = true;
-    m_lastGyroYawRads = GyroYawRads();
-    m_accumGyroYawRads = 0;
-    m_currentEffectiveWheelRadius = 0;
-    m_averageWheelPosition = 0;
-    for (size_t i = 0; i < GetModules().size(); i++) {
-      m_startWheelPositions[i] = ModulePosition(i);
-    }
-    m_omegaLimiter.Reset(0);
-    return;
-  }
-  SetControl(m_characterizationRequest.WithRotationalRate(units::radians_per_second_t{
-      m_omegaLimiter.Calculate(kCharacterizationSpeed * omegaDirection)}));
-  m_accumGyroYawRads +=
-      frc::AngleModulus(units::radian_t{GyroYawRads() - m_lastGyroYawRads}).value();
-  m_lastGyroYawRads = GyroYawRads();
-  m_averageWheelPosition = 0;
-  for (size_t i = 0; i < GetModules().size(); i++) {
-    m_averageWheelPosition += std::abs(ModulePosition(i) - m_startWheelPositions[i]);
-  }
-  m_averageWheelPosition = m_averageWheelPosition / 4.0;
-  m_currentEffectiveWheelRadius =
-      (m_accumGyroYawRads * TunerConstants::kDriveRadius) / m_averageWheelPosition;
-  std::printf("Average Wheel Position: %f\n", m_averageWheelPosition);
-}
-
-void Drivetrain::EndWheelRadiusCharacterization() {
-  if (!m_characterizing) {
-    return;
-  }
-  m_characterizing = false;
-  SetControl(m_characterizationRequest.WithRotationalRate(0_rad_per_s));
-  if (std::abs(m_accumGyroYawRads) <= std::numbers::pi * 2.0) {
-    std::printf("not enough data for characterization %f\navgWheelPos: %fradians\n",
-                m_accumGyroYawRads, m_averageWheelPosition);
-  } else {
-    std::printf(
-        "effective wheel radius: %f inches\naccumGryoYawRads: %fradians\navgWheelPos: "
-        "%fradians\n",
-        m_currentEffectiveWheelRadius, m_accumGyroYawRads, m_averageWheelPosition);
+void Drivetrain::LogState(const SwerveDriveState& state) {
+  m_poseLog.Set(state.Pose);
+  m_speedsLog.Set(state.Speeds);
+  m_moduleStatesLog.Set(std::span<const frc::SwerveModuleState>{state.ModuleStates});
+  m_moduleTargetsLog.Set(std::span<const frc::SwerveModuleState>{state.ModuleTargets});
+  if (state.OdometryPeriod > 0_s) {
+    m_odometryHzLog.Set(1.0 / state.OdometryPeriod.value());
   }
 }
 

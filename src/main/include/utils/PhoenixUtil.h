@@ -7,65 +7,76 @@
 
 #pragma once
 
+#include <cstddef>
 #include <initializer_list>
+#include <string>
 #include <string_view>
 
+#include <ctre/phoenix/StatusCodes.h>
 #include <units/temperature.h>
 #include <ctre/phoenix6/StatusSignal.hpp>
-#include <ctre/phoenix6/TalonFX.hpp>
+#include <ctre/phoenix6/hardware/ParentDevice.hpp>
 
+/**
+ * The robot's Phoenix 6 devices: configuring them, refreshing their signals once per loop, and
+ * dashboard alerts for devices that drop off the bus or run hot. Alerts are information only:
+ * nothing about the robot's behaviour depends on them.
+ */
 namespace phoenix_util {
 
-namespace hw = ctre::phoenix6::hardware;
-namespace cfg = ctre::phoenix6::configs;
+/** Attempts at applying a configuration before it counts as failed. */
+inline constexpr int kConfigAttempts = 5;
 
-bool ReadAndVerifyConfiguration(hw::TalonFX& talon, const cfg::TalonFXConfiguration& config);
+/** Reports a configuration that could not be applied (alert + Driver Station error). */
+void ReportConfigFailure(ctre::phoenix6::hardware::ParentDevice& device, std::string_view name,
+                         ctre::phoenix::StatusCode code);
 
-/** Applies a config, reads it back and verifies it, retrying up to {@code numTries} times. */
-bool ApplyMotorConfigs(hw::TalonFX& motor, const cfg::TalonFXConfiguration& config, int numTries);
 /**
- * Registers signals to be refreshed together once per loop by RefreshAll(), which is cheaper than
- * refreshing each signal on its own (one synchronized batch per CAN bus).
+ * Applies {@code config} to {@code device}, retrying until the device acknowledges it (Apply()
+ * waits for the device's response, so OK means it took). A failure raises a dashboard alert.
  */
-void RegisterSignals(bool canivore,
-                     std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals);
+template <typename Device, typename Config>
+bool Apply(Device& device, const Config& config, std::string_view name) {
+  ctre::phoenix::StatusCode code = ctre::phoenix::StatusCode::OK;
+  for (int i = 0; i < kConfigAttempts; i++) {
+    code = device.GetConfigurator().Apply(config);
+    if (code.IsOK()) {
+      return true;
+    }
+  }
+  ReportConfigFailure(device, name, code);
+  return false;
+}
 
+/**
+ * Signals refreshed together once per loop by RefreshAll(): one synchronized CAN read for all of
+ * them instead of one per signal. (The swerve devices are refreshed by Phoenix's odometry thread.)
+ */
+void RegisterSignals(std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals);
 /** Refreshes every registered signal. Call once at the start of each robot loop. */
 void RefreshAll();
-
-/** Number of registered signals (diagnostics/tests). */
-size_t RegisteredSignalCount();
-
-/** Forgets every registered signal, watched device and config alert (tests). */
+std::size_t RegisteredSignalCount();
+/** Forgets every registered signal, watched device and alert (between test robots). */
 void ClearRegisteredSignals();
 
-// ------------------------------------------------------------------ hardware health (dashboard)
-
-/** A watched device counts as hot above this temperature, and cools down again below kCoolC. */
+/** A watched device counts as hot above this temperature, and cool again below kCoolC. */
 inline constexpr double kHotC = 70.0;
 inline constexpr double kCoolC = 65.0;
 
+/** Alerts while {@code device} has not been heard from on its CAN bus (Phoenix's IsConnected). */
+void WatchDevice(ctre::phoenix6::hardware::ParentDevice& device, std::string name);
 /**
- * Shows a dashboard alert ("Alerts" on SmartDashboard / Elastic) while {@code device} has not been
- * heard from on its CAN bus for 0.5 s (Phoenix's IsConnected()). Only for information: nothing
- * about the robot's behaviour changes.
+ * Alerts while {@code temperature} reads above kHotC. The signal is registered here (at 4 Hz), so
+ * RefreshAll() keeps it current.
  */
-void WatchDevice(ctre::phoenix6::hardware::ParentDevice& device, std::string_view name);
-
-/**
- * Shows a warning while {@code temperature} (a signal registered with RegisterSignals, so it is
- * refreshed every loop) reads above kHotC.
- */
-void WatchTemperature(const ctre::phoenix6::StatusSignal<units::celsius_t>& temperature,
-                      std::string_view name);
-
+void WatchTemperature(ctre::phoenix6::StatusSignal<units::celsius_t>& temperature,
+                      std::string name);
 /** Checks the watched devices. Call once per loop; the checks run at 5 Hz. */
 void UpdateDeviceAlerts();
 
-/** Watched devices that are currently reported disconnected / hot (diagnostics and tests). */
 int DisconnectedDeviceCount();
 int HotDeviceCount();
-/** Devices whose configuration could not be applied and verified since boot. */
-size_t ConfigFailureCount();
+/** Devices whose configuration could not be applied since boot. */
+std::size_t ConfigFailureCount();
 
 }  // namespace phoenix_util

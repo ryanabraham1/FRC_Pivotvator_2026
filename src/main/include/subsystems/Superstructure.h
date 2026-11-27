@@ -184,6 +184,13 @@ class Superstructure {
   void UpdateArmMachine(bool enabled);
   void UpdateRollerMachine(bool enabled);
   void ApplyArm();
+  /**
+   * One loop of the elevator toward {@code extension} and the wrist toward {@code wristTarget},
+   * both held inside the extension limit, with the pivot on its way to {@code pivotTarget}.
+   */
+  void CommandElevatorAndWrist(const arm::ArmState& now, const arm::ArmState& goal,
+                               double pivotTarget, double extension, double wristTarget,
+                               double elevatorFf, double wristFf, bool rearBarge);
   void ApplyRollers();
   bool IsCoralScorePose() const;
   bool IsAlgaeScorePose() const;

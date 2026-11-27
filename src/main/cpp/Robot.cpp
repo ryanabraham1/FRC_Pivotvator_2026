@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -20,7 +21,6 @@
 #include <frc/RobotController.h>
 #include <ctre/phoenix6/SignalLogger.hpp>
 
-#include "Constants.h"
 #include "logging/LoggedTracer.h"
 #include "sim/PhysicsWorld.h"
 #include "utils/PhoenixUtil.h"
@@ -44,23 +44,15 @@ const char* MatchTypeName(frc::DriverStation::MatchType type) {
 }  // namespace
 
 void Robot::ConfigureLogging() {
-  if (!constants::feature_flags::kLoggingEnabled) {
-    return;
-  }
-  namespace lc = constants::logging_config;
   std::string dir;
   if (frc::RobotBase::IsReal()) {
-    // A FAT32 formatted USB stick must be plugged into the roboRIO for /U to exist.
+    // The USB stick (FAT32) if one is plugged in, else the roboRIO's own storage.
     std::error_code ec;
-    if (lc::kLogToUSB && std::filesystem::exists("/U", ec)) {
-      dir = lc::kUsbLogDir;
-    } else {
-      dir = lc::kRioLogDir;  // created if missing
-    }
+    dir = std::filesystem::exists("/U", ec) ? "/U/wpilogs" : "/home/lvuser/wpilogs";
   } else if (const char* env = std::getenv("ROBOT_LOG_DIR")) {
     dir = env;  // empty string: NetworkTables only (unit tests)
   } else {
-    dir = lc::kSimLogDir;
+    dir = "logs";
   }
   logging::Logger::Start(dir);
 }
@@ -69,14 +61,8 @@ Robot::Robot() {
   SignalLogger::EnableAutoLogging(false);
   frc::RobotController::SetBrownoutVoltage(4.75_V);
   ConfigureLogging();
-  m_loopTimeLog = std::make_unique<logging::Output<double>>("LoopTimeMS");
-  m_loopPeriodLog = std::make_unique<logging::Output<double>>("LoopPeriodMS");
-  m_batteryLog = std::make_unique<logging::Output<double>>("SystemStats/BatteryVoltage");
-  m_brownoutLog = std::make_unique<logging::Output<bool>>("SystemStats/BrownedOut");
-  m_canUtilLog = std::make_unique<logging::Output<double>>("SystemStats/CANBus/Utilization");
-  m_buildLog = std::make_unique<logging::Output<std::string>>("Mayhem/Build");
-  // Instantiate our RobotContainer. This builds every mechanism and puts the autonomous chooser on
-  // the dashboard.
+  // Log entries are created after logging starts, so they reach the file too.
+  m_logs = std::make_unique<Logs>();
   m_container = std::make_unique<RobotContainer>();
 }
 
@@ -85,7 +71,7 @@ Robot::~Robot() = default;
 void Robot::RobotPeriodic() {
   const int64_t startUs = static_cast<int64_t>(frc::RobotController::GetFPGATime());
   if (m_lastLoopStartUs != 0) {
-    m_loopPeriodLog->Set(static_cast<double>(startUs - m_lastLoopStartUs) / 1000.0);
+    m_logs->loopPeriod.Set(static_cast<double>(startUs - m_lastLoopStartUs) / 1000.0);
   }
   m_lastLoopStartUs = startUs;
 
@@ -96,7 +82,7 @@ void Robot::RobotPeriodic() {
     std::ifstream stamp{frc::filesystem::GetDeployDirectory() + "/mayhem-build.json"};
     std::stringstream text;
     text << stamp.rdbuf();
-    m_buildLog->Set(stamp ? text.str() : std::string{"{}"});
+    m_logs->build.Set(stamp ? text.str() : std::string{"{}"});
   }
   logging::LoggedTracer::Reset();
   m_container->BeginLoop();
@@ -109,17 +95,16 @@ void Robot::RobotPeriodic() {
   RobotAlerts::Inputs alertInputs;
   alertInputs.batteryVolts = frc::RobotController::GetBatteryVoltage().value();
   alertInputs.brownedOut = frc::RobotController::IsBrownedOut();
-  m_batteryLog->Set(alertInputs.batteryVolts);
-  m_brownoutLog->Set(alertInputs.brownedOut);
+  m_logs->battery.Set(alertInputs.batteryVolts);
+  m_logs->brownout.Set(alertInputs.brownedOut);
   if (++m_canStatusCounter >= 10) {  // CAN status is a HAL call; 5 Hz is plenty
     m_canStatusCounter = 0;
     alertInputs.canUtilization = frc::RobotController::GetCANStatus().percentBusUtilization;
-    m_canUtilLog->Set(*alertInputs.canUtilization);
+    m_logs->canUtilization.Set(*alertInputs.canUtilization);
   }
   alertInputs.disabled = frc::DriverStation::IsDisabled();
   alertInputs.loopTimeMs = m_lastLoopTimeMs;
-  alertInputs.driverControllerConnected =
-      frc::DriverStation::IsJoystickConnected(constants::controller::kDriverControllerPort);
+  alertInputs.driverControllerConnected = m_container->DriverConnected();
   alertInputs.autoSelected = m_container->GetAutoChooser().Selected() != AutoChooser::kNoneName;
   m_alerts.Update(alertInputs);
 
@@ -144,11 +129,8 @@ void Robot::RobotPeriodic() {
   m_dashboard.Update(dash);
 
   m_lastLoopTimeMs = static_cast<double>(frc::RobotController::GetFPGATime() - startUs) / 1000.0;
-  m_loopTimeLog->Set(m_lastLoopTimeMs);
+  m_logs->loopTime.Set(m_lastLoopTimeMs);
 }
-
-void Robot::DisabledInit() {}
-void Robot::DisabledPeriodic() {}
 
 void Robot::DriverStationConnected() {
   if (frc::DriverStation::IsFMSAttached()) {
@@ -166,24 +148,16 @@ void Robot::AutonomousInit() {
   SignalLogger::WriteString("MatchStatus", "Auto");
 }
 
-void Robot::AutonomousPeriodic() {}
-
 void Robot::AutonomousExit() { SignalLogger::WriteString("MatchStatus", "AutoEnded"); }
 
 void Robot::TeleopInit() { SignalLogger::WriteString("MatchStatus", "Teleop"); }
 
 void Robot::TeleopExit() { SignalLogger::WriteString("MatchStatus", "TeleopEnded"); }
 
-void Robot::TeleopPeriodic() {}
-
 void Robot::TestInit() {
   // Start test mode from a clean slate: no request carried over.
   m_container->GetSuperstructure().StopAll();
 }
-
-void Robot::TestPeriodic() {}
-
-void Robot::SimulationInit() {}
 
 void Robot::SimulationPeriodic() {
   // 20 ms of physics (drivetrain, arm, rollers, battery, field, coral and algae) on simulated

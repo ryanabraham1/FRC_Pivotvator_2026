@@ -47,13 +47,11 @@ void Logger::Start(std::string_view dir) {
   std::filesystem::create_directories(std::string{dir}, ec);
   frc::DataLogManager::Start(dir);
   // Our values are written straight to the log; only mirror the NetworkTables data that does not
-  // come from this logger (dashboard toggles, choosers, Phoenix swerve telemetry, Mayhem
-  // telemetry).
+  // come from this logger (dashboard toggles, choosers, Mayhem telemetry).
   frc::DataLogManager::LogNetworkTables(false);
   g_log = &frc::DataLogManager::GetLog();
   auto inst = nt::NetworkTableInstance::GetDefault();
   g_ntLoggers.push_back(inst.StartEntryDataLog(*g_log, "/SmartDashboard/", "NT:/SmartDashboard/"));
-  g_ntLoggers.push_back(inst.StartEntryDataLog(*g_log, "/DriveState/", "NT:/DriveState/"));
   g_ntLoggers.push_back(inst.StartEntryDataLog(*g_log, "/Mayhem/", "NT:/Mayhem/"));
   g_ntConnectionLogger = inst.StartConnectionDataLog(*g_log, "NTConnection");
   std::atexit(DetachNetworkTablesLoggers);

@@ -14,9 +14,10 @@
 #include <units/angular_acceleration.h>
 #include <units/angular_velocity.h>
 #include <units/current.h>
-#include <units/frequency.h>
 #include <units/time.h>
 #include <ctre/phoenix6/TalonFX.hpp>
+
+#include "subsystems/arm/JointIO.h"
 
 #include "subsystems/arm/ArmKinematics.h"
 
@@ -43,9 +44,6 @@ inline constexpr double kGearRatio = 50.0 / 12.0;
 inline constexpr double kRotationsPerMeter = kGearRatio / kPulleyCircumferenceM;
 inline constexpr double kPulleyRadiusM = kPulleyCircumferenceM / (2 * std::numbers::pi);
 inline constexpr int kMotorCount = 2;
-inline constexpr bool kUseFOC = false;
-inline constexpr int kFlashConfigRetries = 5;
-inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
 inline constexpr double kMinMeters = 0.0;
 inline constexpr double kMaxMeters = arm::kMaxExtensionM - 0.005;
@@ -88,6 +86,16 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
                                    .WithReverseSoftLimitEnable(true)
                                    .WithReverseSoftLimitThreshold(units::turn_t{kMinMeters}))
       .WithFeedback(configs::FeedbackConfigs{}.WithSensorToMechanismRatio(kRotationsPerMeter));
+}
+
+inline JointSpec Spec() {
+  return {.name = "Elevator",
+          .leaderId = kLeaderMotorId,
+          .followers = {{kFollowerMotorId, kFollowerOpposed}},
+          .config = MotorConfigs(),
+          .tolerance = kToleranceMeters,
+          .minPosition = kMinMeters,
+          .maxPosition = kMaxMeters};
 }
 
 }  // namespace elevator

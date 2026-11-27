@@ -360,7 +360,7 @@ TEST(SuperstructureTest, DrivingSlowsDownWithTheArmUp) {
   r.h.Tap(&PressY);
   r.StepUntilAtGoal(3);
   const double up = r.h.C().ArmLimitedMaxSpeed();
-  EXPECT_NEAR(down, swerve_constants::MaxSpeed, 1e-9);
+  EXPECT_NEAR(down, swerve_constants::kMaxSpeed, 1e-9);
   EXPECT_LT(up, 0.45 * down);
   // Full stick forward with the arm at L4: the robot stays under the limit and stays upright.
   r.h.Driver().SetLeftY(-1.0);

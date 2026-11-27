@@ -13,5 +13,5 @@
 class EndEffectorIOSim : public EndEffectorIOTalonFX {
  public:
   EndEffectorIOSim();
-  void UpdateInputs(EndEffectorIOInputs& inputs) override;
+  void UpdateInputs(EndEffectorInputs& inputs) override;
 };

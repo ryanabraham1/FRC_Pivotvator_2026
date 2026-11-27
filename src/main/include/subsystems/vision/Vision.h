@@ -11,7 +11,6 @@
 #include <array>
 #include <functional>
 #include <memory>
-#include <span>
 #include <vector>
 
 #include <frc/Alert.h>
@@ -33,21 +32,19 @@ class Vision {
   /** Call once per loop, before anything reads the pose. */
   void Periodic();
 
-  static bool HasElement(std::span<const short> list1, std::span<const short> list2);
-
   int AcceptedCount() const { return m_acceptedTotal; }
   int RejectedCount() const { return m_rejectedTotal; }
   bool AllCamerasConnected() const {
     return std::all_of(m_cameras.begin(), m_cameras.end(),
                        [](const auto& cam) { return cam->inputs.connected; });
   }
-  const VisionIOInputs& Inputs(size_t camera) const { return m_cameras[camera]->inputs; }
+  const VisionInputs& Inputs(size_t camera) const { return m_cameras[camera]->inputs; }
 
  private:
   struct Camera {
     explicit Camera(size_t index, std::unique_ptr<VisionIO> io);
     std::unique_ptr<VisionIO> io;
-    VisionIOInputs inputs;
+    VisionInputs inputs;
     frc::Alert disconnectedAlert;
     logging::LogValue<bool> connectedLog;
     logging::LogValue<std::vector<int64_t>> tagIdsLog;

@@ -12,17 +12,16 @@
 
 #include "logging/LoggedTracer.h"
 
-Joint::Joint(bool enabled, std::string name, std::unique_ptr<JointIO> io, double tolerance,
-             double minPosition, double maxPosition)
-    : DisableSubsystem(enabled, name),
+Joint::Joint(const JointSpec& spec, std::unique_ptr<JointIO> io)
+    : m_name{spec.name},
       m_io{std::move(io)},
-      m_tolerance{tolerance},
-      m_min{minPosition},
-      m_max{maxPosition},
-      m_inputsLog{name},
-      m_requestedLog{name + "/reqPosition"},
-      m_feedforwardLog{name + "/feedforwardVolts"},
-      m_atPositionLog{name + "/atPosition"} {
+      m_tolerance{spec.tolerance},
+      m_min{spec.minPosition},
+      m_max{spec.maxPosition},
+      m_inputsLog{spec.name},
+      m_requestedLog{spec.name + "/reqPosition"},
+      m_feedforwardLog{spec.name + "/feedforwardVolts"},
+      m_atPositionLog{spec.name + "/atPosition"} {
   m_inputsLog.Add("position", &m_inputs.position);
   m_inputsLog.Add("velocity", &m_inputs.velocity);
   m_inputsLog.Add("profilePosition", &m_inputs.profilePosition);
@@ -37,34 +36,24 @@ void Joint::Periodic() {
   m_requestedLog.Set(m_requested);
   m_feedforwardLog.Set(m_feedforward);
   m_atPositionLog.Set(AtPosition());
-  logging::LoggedTracer::Record(GetName().c_str());
+  logging::LoggedTracer::Record(m_name.c_str());
 }
 
 void Joint::SetPosition(double position, double feedforwardVolts, double cruise,
                         double acceleration) {
-  if (Request()) {
-    m_requested = std::clamp(position, m_min, m_max);
-    m_feedforward = feedforwardVolts;
-    m_io->SetPosition(m_requested, feedforwardVolts, cruise, acceleration);
-  }
-}
-
-void Joint::SetVoltage(double volts) {
-  if (Request()) {
-    m_io->SetVoltage(volts);
-  }
+  m_neutral = false;
+  m_requested = std::clamp(position, m_min, m_max);
+  m_feedforward = feedforwardVolts;
+  m_io->SetPosition(m_requested, feedforwardVolts, cruise, acceleration);
 }
 
 void Joint::Off() {
-  if (Request() && GoalChanged()) {
+  if (!m_neutral) {
+    m_neutral = true;
     m_feedforward = 0;
     m_io->Off();
   }
 }
-
-void Joint::ResetPosition(double position) { m_io->ResetPosition(position); }
-
-bool Joint::AtPosition() const { return AtPosition(m_requested); }
 
 bool Joint::AtPosition(double position) const {
   return std::abs(m_inputs.position - position) <= m_tolerance &&

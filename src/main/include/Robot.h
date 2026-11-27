@@ -21,19 +21,21 @@ class Robot : public frc::TimedRobot {
   Robot();
   ~Robot() override;
 
+  /** The whole loop (RobotContainer::Periodic), then the dashboard and alerts. */
   void RobotPeriodic() override;
-  void DisabledInit() override;
-  void DisabledPeriodic() override;
   void DriverStationConnected() override;
   void AutonomousInit() override;
-  void AutonomousPeriodic() override;
   void AutonomousExit() override;
   void TeleopInit() override;
-  void TeleopPeriodic() override;
   void TeleopExit() override;
   void TestInit() override;
-  void TestPeriodic() override;
-  void SimulationInit() override;
+  // Empty: the loop runs from RobotPeriodic(). (Overridden so WPILib does not print "Override
+  // me!".)
+  void DisabledPeriodic() override {}
+  void AutonomousPeriodic() override {}
+  void TeleopPeriodic() override {}
+  void TestPeriodic() override {}
+  /** 20 ms of physics on simulated time, from what the robot code just told its motors. */
   void SimulationPeriodic() override;
 
   RobotContainer& Container() { return *m_container; }
@@ -44,14 +46,17 @@ class Robot : public frc::TimedRobot {
   static void ConfigureLogging();
 
  private:
+  struct Logs {
+    logging::Output<double> loopTime{"LoopTimeMS"};
+    logging::Output<double> loopPeriod{"LoopPeriodMS"};
+    logging::Output<double> battery{"SystemStats/BatteryVoltage"};
+    logging::Output<bool> brownout{"SystemStats/BrownedOut"};
+    logging::Output<double> canUtilization{"SystemStats/CANBus/Utilization"};
+    /** What was deployed (deploy/mayhem-build.json, written by the build), logged once per run. */
+    logging::Output<std::string> build{"Mayhem/Build"};
+  };
+  std::unique_ptr<Logs> m_logs;
   std::unique_ptr<RobotContainer> m_container;
-  std::unique_ptr<logging::Output<double>> m_loopTimeLog;
-  std::unique_ptr<logging::Output<double>> m_loopPeriodLog;
-  std::unique_ptr<logging::Output<double>> m_batteryLog;
-  std::unique_ptr<logging::Output<bool>> m_brownoutLog;
-  std::unique_ptr<logging::Output<double>> m_canUtilLog;
-  /** What was deployed (deploy/mayhem-build.json, written by the build), logged once per run. */
-  std::unique_ptr<logging::Output<std::string>> m_buildLog;
   bool m_buildLogged = false;
   RobotAlerts m_alerts;
   DriverDashboard m_dashboard;

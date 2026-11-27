@@ -7,20 +7,24 @@
 
 #pragma once
 
+#include <ctre/phoenix6/CANrange.hpp>
 #include <ctre/phoenix6/TalonFX.hpp>
+#include <ctre/phoenix6/controls/NeutralOut.hpp>
 #include <ctre/phoenix6/controls/VoltageOut.hpp>
 
 #include "subsystems/endeffector/EndEffectorConstants.h"
 #include "subsystems/endeffector/EndEffectorIO.h"
 
+/** The rollers on real TalonFXs, the coral CANranges as the coral leader's remote limits. */
 class EndEffectorIOTalonFX : public EndEffectorIO {
  public:
   EndEffectorIOTalonFX();
-  void UpdateInputs(EndEffectorIOInputs& inputs) override;
+  void UpdateInputs(EndEffectorInputs& inputs) override;
   void SetCoralVoltage(double volts, bool ignoreLimits) override;
   void SetAlgaeVoltage(double volts) override;
   void Off() override;
 
+ protected:
   ctre::phoenix6::hardware::TalonFX& CoralLeader() { return m_coralLeader; }
   ctre::phoenix6::hardware::TalonFX& CoralFollower() { return m_coralFollower; }
   ctre::phoenix6::hardware::TalonFX& Algae() { return m_algae; }
@@ -38,6 +42,7 @@ class EndEffectorIOTalonFX : public EndEffectorIO {
       m_coralFarRange.GetDistance(false);
   ctre::phoenix6::controls::VoltageOut m_coralRequest{0_V};
   ctre::phoenix6::controls::VoltageOut m_algaeRequest{0_V};
+  ctre::phoenix6::controls::NeutralOut m_neutral;
   ctre::phoenix6::StatusSignal<units::turns_per_second_t>& m_coralVelocity =
       m_coralLeader.GetVelocity(false);
   ctre::phoenix6::StatusSignal<units::volt_t>& m_coralVoltage =

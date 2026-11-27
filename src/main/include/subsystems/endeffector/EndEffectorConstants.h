@@ -64,7 +64,6 @@ inline constexpr double kCoralFreeRps = 7758.0 / 60.0 / kCoralGearRatio;
 inline constexpr double kAlgaeFreeRps = 6000.0 / 60.0 / kAlgaeGearRatio;
 
 inline constexpr bool kUseFOC = false;
-inline constexpr int kFlashConfigRetries = 5;
 inline constexpr units::hertz_t kUpdateFrequency = 100_Hz;
 
 // Roller voltages [V].

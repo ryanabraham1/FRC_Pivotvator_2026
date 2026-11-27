@@ -10,10 +10,9 @@
 #include <atomic>
 
 #include <frc/DriverStation.h>
+#include <frc/Errors.h>
 #include <wpi/sendable/SendableBuilder.h>
 #include <wpi/sendable/SendableRegistry.h>
-
-#include "utils/DSReport.h"
 
 namespace {
 std::atomic<int> g_instances{0};
@@ -36,7 +35,7 @@ AutoChooser& AutoChooser::AddRoutine(const std::string& name,
 
 void AutoChooser::Select(const std::string& name) {
   if (!m_generators.contains(name)) {
-    ds_report::Warning("AutoChooser has no option named '" + name + "'");
+    FRC_ReportWarning("AutoChooser has no option named '{}'", name);
     return;
   }
   m_selected = name;

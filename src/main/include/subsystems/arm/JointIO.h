@@ -8,17 +8,13 @@
 #pragma once
 
 #include <string>
-#include <utility>
 #include <vector>
 
+#include <units/frequency.h>
 #include <ctre/phoenix6/TalonFX.hpp>
 
-namespace sim {
-enum class Mechanism;
-}
-
 /** What a position-controlled joint (pivot, elevator, wrist) reports each loop. */
-struct JointIOInputs {
+struct JointInputs {
   /** Mechanism units (rotations, or metres for the elevator). */
   double position = 0.0;
   double velocity = 0.0;
@@ -30,19 +26,24 @@ struct JointIOInputs {
   double supplyCurrent = 0.0;
 };
 
-/** The motors of one joint: a leader and its followers, on one configuration. */
-struct JointHardware {
+/** One joint: its motors (a leader and followers on one configuration) and its travel. */
+struct JointSpec {
   std::string name;
   int leaderId = 0;
-  /** CAN ID, and whether that follower turns opposite to the leader. */
-  std::vector<std::pair<int, bool>> followers;
+  struct Follower {
+    int id;
+    /** Turns opposite to the leader. */
+    bool opposed;
+  };
+  std::vector<Follower> followers;
   ctre::phoenix6::configs::TalonFXConfiguration config;
-  bool useFoc = false;
-  int configRetries = 5;
-  units::hertz_t updateFrequency = 100_Hz;
-  /** Simulation only: which plant the motors drive, and the motor model. */
-  sim::Mechanism mechanism;
   bool krakenX44 = false;
+  bool useFoc = false;
+  units::hertz_t updateFrequency = 100_Hz;
+  /** Mechanism units: in position within {@code tolerance}, requests clamped to [min, max]. */
+  double tolerance = 0.0;
+  double minPosition = 0.0;
+  double maxPosition = 0.0;
 
   /**
    * Followers get the same configuration without the soft limits: an opposed follower's own
@@ -57,18 +58,19 @@ struct JointHardware {
   }
 };
 
+/** The motors of a joint: real Talons (JointIOTalonFX) or the same Talons simulated (JointIOSim).
+ */
 class JointIO {
  public:
   virtual ~JointIO() = default;
-  virtual void UpdateInputs(JointIOInputs& inputs) {}
-  /** Motion Magic to {@code position} with {@code feedforwardVolts} added (gravity). */
+  virtual void UpdateInputs(JointInputs& inputs) = 0;
   /**
-   * Motion Magic to {@code position}. With {@code acceleration} > 0 (mechanism units / s^2), this
-   * request's own cruise and acceleration (Dynamic Motion Magic) instead of the configured ones.
+   * Motion Magic to {@code position} with {@code feedforwardVolts} added (gravity). With
+   * {@code cruise} and {@code acceleration} > 0 (mechanism units / s, / s^2), this request's own
+   * profile (Dynamic Motion Magic) instead of the configured one.
    */
-  virtual void SetPosition(double position, double feedforwardVolts, double cruise = 0,
-                           double acceleration = 0) {}
-  virtual void SetVoltage(double volts) {}
-  virtual void Off() {}
-  virtual void ResetPosition(double position) {}
+  virtual void SetPosition(double position, double feedforwardVolts, double cruise,
+                           double acceleration) = 0;
+  virtual void Off() = 0;
+  virtual void ResetPosition(double position) = 0;
 };

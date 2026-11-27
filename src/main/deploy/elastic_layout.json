@@ -222,7 +222,7 @@
             }
           },
           {
-            "title": "READY TO SHOOT",
+            "title": "READY TO SCORE",
             "x": 0.0,
             "y": 128.0,
             "width": 512.0,
@@ -294,51 +294,17 @@
         "layouts": [],
         "containers": [
           {
-            "title": "Module 0",
+            "title": "Swerve",
             "x": 0.0,
             "y": 0.0,
-            "width": 384.0,
-            "height": 384.0,
-            "type": "Mechanism2d",
+            "width": 768.0,
+            "height": 768.0,
+            "type": "SwerveDrive",
             "properties": {
-              "topic": "/SmartDashboard/Module 0",
-              "period": 0.06
-            }
-          },
-          {
-            "title": "Module 1",
-            "x": 384.0,
-            "y": 0.0,
-            "width": 384.0,
-            "height": 384.0,
-            "type": "Mechanism2d",
-            "properties": {
-              "topic": "/SmartDashboard/Module 1",
-              "period": 0.06
-            }
-          },
-          {
-            "title": "Module 2",
-            "x": 0.0,
-            "y": 384.0,
-            "width": 384.0,
-            "height": 384.0,
-            "type": "Mechanism2d",
-            "properties": {
-              "topic": "/SmartDashboard/Module 2",
-              "period": 0.06
-            }
-          },
-          {
-            "title": "Module 3",
-            "x": 384.0,
-            "y": 384.0,
-            "width": 384.0,
-            "height": 384.0,
-            "type": "Mechanism2d",
-            "properties": {
-              "topic": "/SmartDashboard/Module 3",
-              "period": 0.06
+              "topic": "/SmartDashboard/Swerve",
+              "period": 0.06,
+              "show_robot_rotation": true,
+              "rotation_unit": "Radians"
             }
           }
         ]

@@ -22,7 +22,7 @@ class VisionIOPhotonVision : public VisionIO {
    * @param robotToCamera The 3D position of the camera relative to the robot.
    */
   VisionIOPhotonVision(std::string_view name, frc::Transform3d robotToCamera);
-  void UpdateInputs(VisionIOInputs& inputs) override;
+  void UpdateInputs(VisionInputs& inputs) override;
 
  protected:
   photon::PhotonCamera m_camera;

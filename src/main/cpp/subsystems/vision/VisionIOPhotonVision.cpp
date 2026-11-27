@@ -14,7 +14,7 @@
 VisionIOPhotonVision::VisionIOPhotonVision(std::string_view name, frc::Transform3d robotToCamera)
     : m_camera{name}, m_robotToCamera{robotToCamera} {}
 
-void VisionIOPhotonVision::UpdateInputs(VisionIOInputs& inputs) {
+void VisionIOPhotonVision::UpdateInputs(VisionInputs& inputs) {
   inputs.connected = m_camera.IsConnected();
   inputs.poseObservations.clear();
   inputs.tagIds.clear();
@@ -50,7 +50,6 @@ void VisionIOPhotonVision::UpdateInputs(VisionIOInputs& inputs) {
       obs.ambiguity = multitagResult.estimatedPose.ambiguity;
       obs.tagCount = static_cast<int>(multitagResult.fiducialIDsUsed.size());
       obs.averageTagDistance = totalTagDistance / static_cast<double>(targets.size());
-      obs.type = PoseObservationType::PHOTONVISION;
       obs.tagIds.assign(multitagResult.fiducialIDsUsed.begin(),
                         multitagResult.fiducialIDsUsed.end());
       inputs.poseObservations.push_back(std::move(obs));
@@ -75,7 +74,6 @@ void VisionIOPhotonVision::UpdateInputs(VisionIOInputs& inputs) {
         obs.ambiguity = target.GetPoseAmbiguity();
         obs.tagCount = 1;
         obs.averageTagDistance = cameraToTarget.Translation().Norm().value();
-        obs.type = PoseObservationType::PHOTONVISION;
         obs.tagIds = {id};
         inputs.poseObservations.push_back(std::move(obs));
       }
