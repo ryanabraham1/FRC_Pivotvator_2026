@@ -22,6 +22,9 @@
 #include <frc/simulation/XboxControllerSim.h>
 #include <hal/DriverStationTypes.h>
 
+#include <networktables/NetworkTableInstance.h>
+#include <ntcore_cpp.h>
+
 #include "Robot.h"
 #include "TestUtil.h"
 #include "sim/PhysicsWorld.h"
@@ -54,15 +57,12 @@ class RobotHarness {
     sim::PhysicsWorld::SetNextFieldEnabled(field);
     m_stepped = std::getenv("ROBOT_SIM_REALTIME") == nullptr;
     if (m_stepped) {
-      // The first robot in the process starts the clock at exactly 0 (bit-for-bit repeatable runs);
-      // later robots continue from where the last one stopped, because NetworkTables stamps values
-      // with this clock and ignores a value older than the one it holds.
-      static bool clockStarted = false;
+      // Every robot starts from the same state: the clock at exactly 0 and NetworkTables empty
+      // (it stamps values with this clock and would ignore values older than the ones it holds).
+      // Carrying either over from the previous test made results depend on the test order.
       frc::sim::PauseTiming();
-      if (!clockStarted) {
-        frc::sim::RestartTiming();
-        clockStarted = true;
-      }
+      nt::ResetInstance(nt::GetDefaultInstance());
+      frc::sim::RestartTiming();
     }
     frc::sim::DriverStationSim::ResetData();
     frc::sim::DriverStationSim::SetDsAttached(true);

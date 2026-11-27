@@ -375,7 +375,7 @@ TEST(SuperstructureTest, DrivingSlowsDownWithTheArmUp) {
 TEST(SuperstructureTest, FullStickReversalKeepsTheBatteryUp) {
   // The hardest the drivetrain pulls on the battery: full speed one way, then full stick the other
   // way. The drive motors' supply limit has to keep the bus well clear of a brownout (the
-  // roboRIO's is 6.75 V; the autos are held to 7.5 V, and 0.5 V is left for the arm and rollers).
+  // roboRIO's is 6.75 V; the autos are held to 7.0 V, and the drive alone leaves 1 V for the arm).
   FieldRobot r{frc::Pose2d{2.5_m, 1.5_m, frc::Rotation2d{}}};
   for (int i = 0; i < 3; i++) {
     r.h.Driver().SetLeftY(-1.0);

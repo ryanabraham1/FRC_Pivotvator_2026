@@ -1,7 +1,7 @@
 {
   "format": "mayhem-suite",
   "version": 1,
-  "revision": 42,
+  "revision": 43,
   "id": "pivotvator-2025",
   "name": "Pivotvator (2025 REEFSCAPE)",
   "field": {
@@ -2438,7 +2438,7 @@
             "heading": 3.1416,
             "translationTolerance": 0.03,
             "rotationTolerance": 0.035,
-            "velocityTolerance": 0.17,
+            "velocityTolerance": 0.12,
             "settleTime": 0.02,
             "handoffRadius": 0,
             "stop": true,
