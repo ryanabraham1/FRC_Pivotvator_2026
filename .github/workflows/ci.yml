@@ -15,7 +15,13 @@ jobs:
       - name: Repo rules (tests not disabled or deleted, behavior changes come with tests, ...)
         run: |
           python3 tools/check/test_lint.py
-          python3 tools/check/lint.py --base origin/main
+          # Check what this push adds: since the previous push (on main, the merge base is HEAD
+          # itself), or since main for a new branch.
+          before="${{ github.event.before }}"
+          if [[ -z "$before" || "$before" =~ ^0+$ ]] || ! git cat-file -e "$before" 2>/dev/null; then
+            before=origin/main
+          fi
+          python3 tools/check/lint.py --base "$before"
       - name: Check C++ formatting (clang-format)
         run: |
           clang-format --version

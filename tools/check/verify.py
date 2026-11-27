@@ -166,6 +166,22 @@ def red_green(base: str, head_results: Dict[str, Tuple[bool, str]]) -> List[str]
     return problems
 
 
+CLANG_FORMAT_VERSION = "18.1.3"  # what CI's ubuntu-24.04 runs; other versions format differently
+
+
+def clang_format() -> Optional[str]:
+    """clang-format at CI's version: $CLANG_FORMAT, else a pip install under build/tools."""
+    if os.environ.get("CLANG_FORMAT"):
+        return os.environ["CLANG_FORMAT"]
+    venv = os.path.join(ROOT, "build", "tools", "clang-format")
+    exe = os.path.join(venv, "bin", "clang-format")
+    if not os.path.exists(exe):
+        sh([sys.executable, "-m", "venv", venv])
+        sh([os.path.join(venv, "bin", "pip"), "install", "-q",
+            "clang-format==" + CLANG_FORMAT_VERSION])
+    return exe if os.path.exists(exe) else None
+
+
 def model_check(notes: List[str]) -> List[str]:
     """Mayhem's model check of the state machines; only problems this branch adds fail."""
     mayhem_dir = os.environ.get("MAYHEM_DIR", os.path.join(ROOT, "build", "mayhem-tools"))
@@ -258,18 +274,21 @@ def main() -> int:
     notes += warnings
 
     diff = lint.Diff(base)
-    cpp = [f for f in diff.files if f.endswith((".cpp", ".h")) and f.startswith("src/")
-           and f != lint.GENERATED_HEADER and os.path.exists(os.path.join(ROOT, f))]
-    if cpp:
-        if shutil.which("clang-format"):
-            code, out = sh(["clang-format", "--dry-run", "--Werror", *sorted(cpp)])
-            if code != 0:
-                bad = sorted({l.split(":")[0] for l in out.splitlines() if ": error:" in l})
-                problems.append("[format] Not clang-formatted: %s. Run: clang-format -i %s"
-                                % (", ".join(bad), " ".join(bad)))
-        else:
-            notes.append("clang-format is not installed, so formatting was not checked here "
-                         "(CI checks it). Install it: brew install clang-format")
+    # Every C++ file, as CI checks them, with the clang-format version CI runs.
+    cpp = sorted(os.path.relpath(os.path.join(d, f), ROOT)
+                 for d, _, files in os.walk(os.path.join(ROOT, "src")) for f in files
+                 if f.endswith((".cpp", ".h")))
+    cpp = [f for f in cpp if f != lint.GENERATED_HEADER]
+    cf = clang_format()
+    if cf is None:
+        notes.append("formatting not checked: could not install clang-format %s (pip). CI "
+                     "checks it." % CLANG_FORMAT_VERSION)
+    else:
+        code, out = sh([cf, "--dry-run", "--Werror", *cpp])
+        if code != 0:
+            bad = sorted({l.split(":")[0] for l in out.splitlines() if ": error:" in l})
+            problems.append("[format] Not clang-formatted: %s. Run: %s -i %s"
+                            % (", ".join(bad), os.path.relpath(cf, ROOT), " ".join(bad)))
 
     mayhem_inputs = {"robot.mayhem.json", lint.GENERATED_HEADER, "docs/mayhem/vendor-snapshot.json"}
     if not args.fast and (diff.files & mayhem_inputs or diff.touched(lint.VENDORED_DIRS)):
