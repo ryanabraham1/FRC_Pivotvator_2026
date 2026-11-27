@@ -14,6 +14,7 @@
 
 #include <frc/geometry/Pose2d.h>
 #include <frc/kinematics/ChassisSpeeds.h>
+#include <frc/kinematics/SwerveModulePosition.h>
 #include <frc/kinematics/SwerveModuleState.h>
 
 #include "logging/Logger.h"
@@ -165,6 +166,8 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   logging::Output<std::vector<frc::SwerveModuleState>> m_moduleStatesLog{"DriveState/ModuleStates"};
   logging::Output<std::vector<frc::SwerveModuleState>> m_moduleTargetsLog{
       "DriveState/ModuleTargets"};
+  logging::Output<std::vector<frc::SwerveModulePosition>> m_modulePositionsLog{
+      "DriveState/ModulePositions"};
   logging::Output<double> m_odometryHzLog{"DriveState/OdometryFrequency"};
   logging::Output<frc::Pose2d> m_alignTargetLog{"AutoAlign/Target"};
   logging::Output<bool> m_alignRunningLog{"AutoAlign/Running"};

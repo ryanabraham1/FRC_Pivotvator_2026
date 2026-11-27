@@ -13,11 +13,12 @@
 #include <units/angular_acceleration.h>
 #include <units/angular_velocity.h>
 #include <units/current.h>
+#include <units/frequency.h>
 #include <units/time.h>
 #include <units/voltage.h>
 #include <ctre/phoenix6/TalonFX.hpp>
 
-#include "subsystems/arm/JointIO.h"
+#include "subsystems/arm/JointSpec.h"
 
 /**
  * The pivot that tilts the whole elevator: four Kraken X60s (two each side of the gearbox under
@@ -96,14 +97,21 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
 }
 
 inline JointSpec Spec() {
-  JointSpec s{.name = "Pivot", .leaderId = kLeaderMotorId, .config = MotorConfigs()};
-  for (std::size_t i = 0; i < kFollowerMotorIds.size(); i++) {
-    s.followers.push_back({kFollowerMotorIds[i], kFollowerOpposed[i]});
-  }
-  s.tolerance = kToleranceRotations;
-  s.minPosition = kMinRotations;
-  s.maxPosition = kMaxRotations;
-  return s;
+  static_assert(kFollowerMotorIds.size() == 3 && kFollowerOpposed.size() == 3);
+  return {.name = "Pivot",
+          .leaderId = kLeaderMotorId,
+          .followers = {{kFollowerMotorIds[0], kFollowerOpposed[0]},
+                        {kFollowerMotorIds[1], kFollowerOpposed[1]},
+                        {kFollowerMotorIds[2], kFollowerOpposed[2]}},
+          .config = MotorConfigs(),
+          .krakenX44 = false,
+          .foc = false,
+          // The anti-tip acceleration is per request, so the pivot always runs this profile.
+          .dynamicProfileFoc = true,
+          .updateFrequency = 100_Hz,
+          .tolerance = kToleranceRotations,
+          .minPosition = kMinRotations,
+          .maxPosition = kMaxRotations};
 }
 
 }  // namespace pivot

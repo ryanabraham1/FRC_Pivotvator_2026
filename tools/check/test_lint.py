@@ -70,6 +70,30 @@ class LintTest(unittest.TestCase):
         self.write("src/test/cpp/ArmTest.cpp", ARM_TEST + "TEST(ArmTest, ReturnsTwo) {}\n")
         self.assertEqual(self.rules()[0], [])
 
+    def test_editing_an_old_test_is_not_proof(self):
+        self.write("src/main/cpp/Arm.cpp", "int Arm() { return 2; }\n")
+        self.write("src/test/cpp/ArmTest.cpp", ARM_TEST.replace("1.0", "2.0"))
+        self.assertIn("no-test", self.rules()[0])
+
+    def test_a_scenario_is_proof(self):
+        self.write("src/main/cpp/Arm.cpp", "int Arm() { return 2; }\n")
+        self.write("tools/mayhem/scenarios.json", "[]\n")
+        self.assertEqual(self.rules()[0], [])
+
+    def test_signal_rates_go_through_register_signals(self):
+        os.environ["NO_TEST_REASON"] = "signal setup"
+        self.write("src/main/cpp/Arm.cpp", "void Arm() { BaseStatusSignal::SetUpdateFrequencyForAll(100_Hz, a); }\n")
+        self.assertEqual(self.rules()[0], ["signal-rate"])
+        self.write("src/main/cpp/Arm.cpp", "void Arm() { phoenix_util::RegisterSignals(100_Hz, {&a}); }\n")
+        self.assertEqual(self.rules()[0], [])
+        del os.environ["NO_TEST_REASON"]
+
+    def test_tool_suites_may_be_disabled(self):
+        self.write("src/test/cpp/BehaviorTrace.cpp", "TEST(BehaviorTrace, DISABLED_EveryAuto) {}\n")
+        self.assertEqual(self.rules()[0], [])
+        self.write("src/test/cpp/ArmTest.cpp", ARM_TEST + "TEST(ArmTest, DISABLED_Off) {}\n")
+        self.assertEqual(self.rules()[0], ["test-disabled"])
+
     def test_no_test_trailer_or_env_excuses_it(self):
         self.write("src/main/cpp/Arm.cpp", "int Arm() { return 2; }\n")
         os.environ["NO_TEST_REASON"] = "log wording"

@@ -168,15 +168,15 @@ worst-case moves are 12.5% faster than before with every wheel down.
 **Staged coral pickup on the move** (ABBA 4 Coral and Staged 2 Coral L4; after 2910's "mark
 punch", inside the extension limit): the arm waits cocked on the way out (MARK_PUNCH: the ground
 pose with the end effector still up, 15° nose-down, the elevator in). The robot drives straight
-at the standing coral at 1.4 m/s. With the coral 0.89 m ahead (plus 0.13 s of the closing speed)
+at the standing coral at 1.4 m/s. With the coral 0.84 m ahead (0.79 m on ABBA's closer approaches; plus 0.13 s of the closing speed)
 the end effector swings down to the ground pose: the coral meets its far corner 20-30 cm up,
 part-way through the swing, and tips over away from the robot; the end effector finishes down
 behind it and the robot carries on, onto the lying coral, which goes in through the far end. The
 elevator never goes out, and the robot never stops or backs up. The auto leaves for the reef as
 soon as the wheels have the coral; the arm starts up when it is seated. The timing has about 4 cm
 either way: later and the end effector comes down on the coral, earlier and the end effector,
-already down, only shoves it along (`MayhemAutos.cpp`, the `superstructure.markPickup` action,
-which also keeps the robot back until the arm is cocked and slows it to the strike speed). A
+already down, only shoves it along (`MayhemAutos.cpp`, the `superstructure.markPickupLate` / `markPickupClose` actions,
+which also keep the robot back until the arm is cocked and slows it to the strike speed). A
 staged coral that is not there is noticed 0.2 m short of its spot, and the auto goes on to the
 next one.
 Levels and the algae: the AB face's algae rests on its L3 branches, so a coral cannot go on L3

@@ -41,7 +41,7 @@ This writes `Robot_Pivotvator2025` (≈27 MB) and a preview PNG. In AdvantageSco
 
 - **Robot**: `RealOutputs/Sim/RobotPose`, model "Pivotvator 2025", components `RealOutputs/Sim/Components`
   (on the real robot: `RealOutputs/Superstructure/Components`, from the encoders).
-- **Ghost**: `NT:/DriveState/Pose` (the pose estimate).
+- **Ghost**: `RealOutputs/DriveState/Pose` (the pose estimate).
 - **Game pieces**: `RealOutputs/Sim/Coral` (poses) as "Coral", `RealOutputs/Sim/Algae` as "Algae".
 
 The Mayhem app's Changes → Sim proof 3D replay uses the same asset.

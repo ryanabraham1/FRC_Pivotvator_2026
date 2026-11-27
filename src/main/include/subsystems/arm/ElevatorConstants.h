@@ -14,10 +14,11 @@
 #include <units/angular_acceleration.h>
 #include <units/angular_velocity.h>
 #include <units/current.h>
+#include <units/frequency.h>
 #include <units/time.h>
 #include <ctre/phoenix6/TalonFX.hpp>
 
-#include "subsystems/arm/JointIO.h"
+#include "subsystems/arm/JointSpec.h"
 
 #include "subsystems/arm/ArmKinematics.h"
 
@@ -93,6 +94,10 @@ inline JointSpec Spec() {
           .leaderId = kLeaderMotorId,
           .followers = {{kFollowerMotorId, kFollowerOpposed}},
           .config = MotorConfigs(),
+          .krakenX44 = false,
+          .foc = false,
+          .dynamicProfileFoc = true,  // unused: the elevator runs the configured profile
+          .updateFrequency = 100_Hz,
           .tolerance = kToleranceMeters,
           .minPosition = kMinMeters,
           .maxPosition = kMaxMeters};

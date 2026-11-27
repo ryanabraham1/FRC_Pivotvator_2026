@@ -11,10 +11,11 @@
 #include <units/angular_acceleration.h>
 #include <units/angular_velocity.h>
 #include <units/current.h>
+#include <units/frequency.h>
 #include <units/time.h>
 #include <ctre/phoenix6/TalonFX.hpp>
 
-#include "subsystems/arm/JointIO.h"
+#include "subsystems/arm/JointSpec.h"
 
 /**
  * The wrist at the end of the carriage: one Kraken X44 (CAD x -0.036, on the carriage) through a
@@ -82,8 +83,12 @@ inline ctre::phoenix6::configs::TalonFXConfiguration MotorConfigs() {
 inline JointSpec Spec() {
   return {.name = "Wrist",
           .leaderId = kMotorId,
+          .followers = {},
           .config = MotorConfigs(),
           .krakenX44 = true,
+          .foc = false,
+          .dynamicProfileFoc = true,  // the rear barge shot's profile
+          .updateFrequency = 100_Hz,
           .tolerance = kToleranceRotations,
           .minPosition = kMinRotations,
           .maxPosition = kMaxRotations};

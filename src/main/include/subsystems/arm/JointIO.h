@@ -7,11 +7,7 @@
 
 #pragma once
 
-#include <string>
-#include <vector>
-
-#include <units/frequency.h>
-#include <ctre/phoenix6/TalonFX.hpp>
+#include "subsystems/arm/JointSpec.h"
 
 /** What a position-controlled joint (pivot, elevator, wrist) reports each loop. */
 struct JointInputs {
@@ -24,38 +20,6 @@ struct JointInputs {
   /** Summed over every motor of the joint. */
   double statorCurrent = 0.0;
   double supplyCurrent = 0.0;
-};
-
-/** One joint: its motors (a leader and followers on one configuration) and its travel. */
-struct JointSpec {
-  std::string name;
-  int leaderId = 0;
-  struct Follower {
-    int id;
-    /** Turns opposite to the leader. */
-    bool opposed;
-  };
-  std::vector<Follower> followers;
-  ctre::phoenix6::configs::TalonFXConfiguration config;
-  bool krakenX44 = false;
-  bool useFoc = false;
-  units::hertz_t updateFrequency = 100_Hz;
-  /** Mechanism units: in position within {@code tolerance}, requests clamped to [min, max]. */
-  double tolerance = 0.0;
-  double minPosition = 0.0;
-  double maxPosition = 0.0;
-
-  /**
-   * Followers get the same configuration without the soft limits: an opposed follower's own
-   * position counts the other way, so the leader's limits would block it (and it would brake
-   * against the leader). The leader enforces the limits for the whole joint.
-   */
-  ctre::phoenix6::configs::TalonFXConfiguration FollowerConfig() const {
-    auto c = config;
-    c.SoftwareLimitSwitch.ForwardSoftLimitEnable = false;
-    c.SoftwareLimitSwitch.ReverseSoftLimitEnable = false;
-    return c;
-  }
 };
 
 /** The motors of a joint: real Talons (JointIOTalonFX) or the same Talons simulated (JointIOSim).

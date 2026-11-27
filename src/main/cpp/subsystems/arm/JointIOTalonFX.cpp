@@ -20,30 +20,33 @@ JointIOTalonFX::JointIOTalonFX(JointSpec spec) : m_spec{std::move(spec)} {
   for (const auto& follower : m_spec.followers) {
     m_motors.push_back(std::make_unique<hardware::TalonFX>(follower.id));
   }
-  m_motionMagic.WithSlot(0).WithEnableFOC(m_spec.useFoc);
-  // The dynamic profile (the pivot's anti-tip acceleration, the rear barge wrist) keeps Phoenix's
-  // default, FOC on: the arm was tuned that way. FOC needs Phoenix Pro on the real motors.
+  m_motionMagic.WithSlot(0).WithEnableFOC(m_spec.foc);
+  m_dynamicMotionMagic.WithEnableFOC(m_spec.dynamicProfileFoc);
+  // In this order: Apply() waits for each Talon to answer, so the rates set after it reach a
+  // device that is up, and OptimizeBusUtilization() then turns off only the signals nothing set.
+  std::vector<std::string> names;
+  for (std::size_t i = 0; i < m_motors.size(); i++) {
+    names.push_back(m_spec.name +
+                    (i == 0 ? " leader motor" : " follower motor " + std::to_string(i)));
+    phoenix_util::Apply(*m_motors[i], i == 0 ? m_spec.config : m_spec.FollowerConfig(), names[i]);
+  }
   auto& leader = Leader();
   m_position = &leader.GetPosition(false);
   m_velocity = &leader.GetVelocity(false);
   m_reference = &leader.GetClosedLoopReference(false);
   m_voltage = &leader.GetMotorVoltage(false);
-  BaseStatusSignal::SetUpdateFrequencyForAll(m_spec.updateFrequency, *m_position, *m_velocity,
-                                             *m_reference, *m_voltage);
-  phoenix_util::RegisterSignals({m_position, m_velocity, m_reference, m_voltage});
+  phoenix_util::RegisterSignals(m_spec.updateFrequency,
+                                {m_position, m_velocity, m_reference, m_voltage});
   for (std::size_t i = 0; i < m_motors.size(); i++) {
     auto& motor = *m_motors[i];
-    const std::string name =
-        m_spec.name + (i == 0 ? " leader motor" : " follower motor " + std::to_string(i));
-    phoenix_util::Apply(motor, i == 0 ? m_spec.config : m_spec.FollowerConfig(), name);
     m_stator.push_back(&motor.GetStatorCurrent(false));
     m_supply.push_back(&motor.GetSupplyCurrent(false));
-    BaseStatusSignal::SetUpdateFrequencyForAll(m_spec.updateFrequency, *m_stator.back(),
-                                               *m_supply.back());
-    phoenix_util::RegisterSignals({m_stator.back(), m_supply.back()});
-    phoenix_util::WatchDevice(motor, name);
-    phoenix_util::WatchTemperature(motor.GetDeviceTemp(false), name);
-    motor.OptimizeBusUtilization();
+    phoenix_util::RegisterSignals(m_spec.updateFrequency, {m_stator.back(), m_supply.back()});
+    phoenix_util::WatchDevice(motor, names[i]);
+    phoenix_util::WatchTemperature(motor.GetDeviceTemp(false), names[i]);
+  }
+  for (auto& motor : m_motors) {
+    motor->OptimizeBusUtilization();
   }
   for (std::size_t i = 0; i < m_spec.followers.size(); i++) {
     m_motors[i + 1]->SetControl(controls::Follower{

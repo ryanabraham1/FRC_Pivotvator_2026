@@ -45,8 +45,11 @@ void ReportConfigFailure(ctre::phoenix6::hardware::ParentDevice& device, std::st
   g_configAlerts.back()->Set(true);
 }
 
-void RegisterSignals(std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals) {
-  g_signals.insert(g_signals.end(), signals.begin(), signals.end());
+void RegisterSignals(units::hertz_t rate,
+                     std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals) {
+  const std::vector<ctre::phoenix6::BaseStatusSignal*> list{signals};
+  ctre::phoenix6::BaseStatusSignal::SetUpdateFrequencyForAll(rate, list);
+  g_signals.insert(g_signals.end(), list.begin(), list.end());
 }
 
 void RefreshAll() {
@@ -73,8 +76,7 @@ void WatchDevice(ctre::phoenix6::hardware::ParentDevice& device, std::string nam
 
 void WatchTemperature(ctre::phoenix6::StatusSignal<units::celsius_t>& temperature,
                       std::string name) {
-  temperature.SetUpdateFrequency(4_Hz);
-  RegisterSignals({&temperature});
+  RegisterSignals(4_Hz, {&temperature});
   g_temperatures.push_back(std::make_unique<WatchedTemperature>(WatchedTemperature{
       &temperature, frc::Alert{name + " is over " + std::to_string(static_cast<int>(kHotC)) + " C.",
                                frc::Alert::AlertType::kWarning}}));

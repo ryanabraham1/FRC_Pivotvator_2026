@@ -26,12 +26,10 @@ EndEffectorIOTalonFX::EndEffectorIOTalonFX() {
   phoenix_util::Apply(m_algae, ee::AlgaeMotorConfigs(), "Algae roller motor");
   m_coralRequest.WithEnableFOC(ee::kUseFOC);
   m_algaeRequest.WithEnableFOC(ee::kUseFOC);
-  BaseStatusSignal::SetUpdateFrequencyForAll(
-      ee::kUpdateFrequency, m_coralVelocity, m_coralVoltage, m_coralStator, m_algaeVelocity,
-      m_algaeVoltage, m_algaeStator, m_coralPosition, m_coralOpenDistance, m_coralFarDistance);
-  phoenix_util::RegisterSignals({&m_coralVelocity, &m_coralVoltage, &m_coralStator,
-                                 &m_algaeVelocity, &m_algaeVoltage, &m_algaeStator,
-                                 &m_coralPosition, &m_coralOpenDistance, &m_coralFarDistance});
+  phoenix_util::RegisterSignals(
+      ee::kUpdateFrequency,
+      {&m_coralVelocity, &m_coralVoltage, &m_coralStator, &m_algaeVelocity, &m_algaeVoltage,
+       &m_algaeStator, &m_coralPosition, &m_coralOpenDistance, &m_coralFarDistance});
   const std::pair<ctre::phoenix6::hardware::TalonFX*, const char*> motors[] = {
       {&m_coralLeader, "Coral roller leader motor"},
       {&m_coralFollower, "Coral roller follower motor"},

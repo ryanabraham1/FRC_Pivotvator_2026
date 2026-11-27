@@ -58,7 +58,12 @@ void Robot::ConfigureLogging() {
 }
 
 Robot::Robot() {
+  // Phoenix's hoot log (every CTRE signal, for Tuner X replay) on the robot, from boot, in practice
+  // too; at an event DriverStationConnected() adds the match details.
   SignalLogger::EnableAutoLogging(false);
+  if (frc::RobotBase::IsReal()) {
+    SignalLogger::Start();
+  }
   frc::RobotController::SetBrownoutVoltage(4.75_V);
   ConfigureLogging();
   // Log entries are created after logging starts, so they reach the file too.
@@ -134,7 +139,6 @@ void Robot::RobotPeriodic() {
 
 void Robot::DriverStationConnected() {
   if (frc::DriverStation::IsFMSAttached()) {
-    SignalLogger::Start();
     SignalLogger::WriteString("MatchStatus", "MatchNotStarted");
     SignalLogger::WriteString("MatchType", MatchTypeName(frc::DriverStation::GetMatchType()));
     SignalLogger::WriteString("MatchNumber", std::to_string(frc::DriverStation::GetMatchNumber()));

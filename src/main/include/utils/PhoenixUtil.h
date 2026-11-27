@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include <ctre/phoenix/StatusCodes.h>
+#include <units/frequency.h>
 #include <units/temperature.h>
 #include <ctre/phoenix6/StatusSignal.hpp>
 #include <ctre/phoenix6/hardware/ParentDevice.hpp>
@@ -49,10 +50,14 @@ bool Apply(Device& device, const Config& config, std::string_view name) {
 }
 
 /**
- * Signals refreshed together once per loop by RefreshAll(): one synchronized CAN read for all of
- * them instead of one per signal. (The swerve devices are refreshed by Phoenix's odometry thread.)
+ * Signals the robot code reads: each is set to update at {@code rate} and refreshed together once
+ * per loop by RefreshAll() (one synchronized CAN read for all of them). The rate is part of the
+ * call because a signal without one is switched off by OptimizeBusUtilization() and then reads a
+ * frozen value on the robot, which the simulator does not show. (The swerve devices are refreshed
+ * by Phoenix's odometry thread.)
  */
-void RegisterSignals(std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals);
+void RegisterSignals(units::hertz_t rate,
+                     std::initializer_list<ctre::phoenix6::BaseStatusSignal*> signals);
 /** Refreshes every registered signal. Call once at the start of each robot loop. */
 void RefreshAll();
 std::size_t RegisteredSignalCount();
@@ -65,10 +70,7 @@ inline constexpr double kCoolC = 65.0;
 
 /** Alerts while {@code device} has not been heard from on its CAN bus (Phoenix's IsConnected). */
 void WatchDevice(ctre::phoenix6::hardware::ParentDevice& device, std::string name);
-/**
- * Alerts while {@code temperature} reads above kHotC. The signal is registered here (at 4 Hz), so
- * RefreshAll() keeps it current.
- */
+/** Alerts while {@code temperature} reads above kHotC (registered here at 4 Hz). */
 void WatchTemperature(ctre::phoenix6::StatusSignal<units::celsius_t>& temperature,
                       std::string name);
 /** Checks the watched devices. Call once per loop; the checks run at 5 Hz. */

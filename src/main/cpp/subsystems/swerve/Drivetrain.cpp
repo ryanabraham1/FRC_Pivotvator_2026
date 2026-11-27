@@ -323,6 +323,7 @@ void Drivetrain::LogState(const SwerveDriveState& state) {
   m_speedsLog.Set(state.Speeds);
   m_moduleStatesLog.Set(std::span<const frc::SwerveModuleState>{state.ModuleStates});
   m_moduleTargetsLog.Set(std::span<const frc::SwerveModuleState>{state.ModuleTargets});
+  m_modulePositionsLog.Set(std::span<const frc::SwerveModulePosition>{state.ModulePositions});
   if (state.OdometryPeriod > 0_s) {
     m_odometryHzLog.Set(1.0 / state.OdometryPeriod.value());
   }

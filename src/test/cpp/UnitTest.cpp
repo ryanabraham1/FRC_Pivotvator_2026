@@ -136,7 +136,7 @@ TEST(PhoenixTest, EveryMechanismConfigApplies) {
 TEST(PhoenixTest, SignalsAreRefreshedTogether) {
   phoenix_util::ClearRegisteredSignals();
   ctre::phoenix6::hardware::TalonFX motor{62};
-  phoenix_util::RegisterSignals({&motor.GetVelocity(false), &motor.GetPosition(false)});
+  phoenix_util::RegisterSignals(100_Hz, {&motor.GetVelocity(false), &motor.GetPosition(false)});
   phoenix_util::WatchTemperature(motor.GetDeviceTemp(false), "test motor");
   EXPECT_EQ(phoenix_util::RegisteredSignalCount(), 3u);
   phoenix_util::RefreshAll();  // must not throw or block
