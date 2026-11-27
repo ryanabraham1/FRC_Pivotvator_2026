@@ -15,14 +15,14 @@
 #include <frc/DriverStation.h>
 #include <frc/Timer.h>
 
+#include "Alliance.h"
 #include "FieldConstants.h"
 #include "commands/MayhemObserver.h"
 #include "mayhem/alliance.hpp"
 #include "subsystems/Superstructure.h"
 #include "subsystems/swerve/Drivetrain.h"
 
-namespace suite_autos {
-bool IsRed() { return frc::DriverStation::GetAlliance() == frc::DriverStation::Alliance::kRed; }
+namespace autos {
 frc::Pose2d ToWpi(mayhem::Pose p) {
   return {units::meter_t{p.x}, units::meter_t{p.y}, frc::Rotation2d{units::radian_t{p.heading}}};
 }
@@ -189,7 +189,7 @@ class SuiteRoutine final : public AutoRoutine {
   std::string Unbound() const { return runner_.UnboundReport(); }
   bool Completed() const override { return runner_.Status() == mayhem::RunStatus::Completed; }
   void Start() override {
-    routine_.Apply(Transform(IsRed()));
+    routine_.Apply(Transform(alliance::IsRed()));
     drive_.ResetPose(ToWpi(routine_.StartPose()));
     failureHandled_ = false;
     ss_.SetKnockReefAlgae(false);
@@ -365,7 +365,7 @@ class SuiteRoutine final : public AutoRoutine {
     mayhem::Pose spot = aim;
     double best = 1e9;
     for (double y : field_constants::staged::kY) {
-      const auto m = Resolve({field_constants::staged::kX, y, 0}, IsRed());
+      const auto m = Resolve({field_constants::staged::kX, y, 0}, alliance::IsRed());
       const double d = std::hypot(m.x - aim.x, m.y - aim.y);
       if (d < best) {
         best = d;
@@ -380,7 +380,7 @@ class SuiteRoutine final : public AutoRoutine {
   static double SpotDistance(const mayhem::Pose& p) {
     double best = 1e9;
     for (double y : field_constants::staged::kY) {
-      const auto m = Resolve({field_constants::staged::kX, y, 0}, IsRed());
+      const auto m = Resolve({field_constants::staged::kX, y, 0}, alliance::IsRed());
       best = std::min(best, std::hypot(m.x - p.x, m.y - p.y));
     }
     return best;
@@ -476,4 +476,4 @@ std::string UnboundReport(const mayhem::RoutineInfo& def, subsystems::Drivetrain
                           Superstructure& ss) {
   return SuiteRoutine{def, drive, ss}.Unbound();
 }
-}  // namespace suite_autos
+}  // namespace autos

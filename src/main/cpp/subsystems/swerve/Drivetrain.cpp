@@ -20,6 +20,7 @@
 #include <wpi/sendable/SendableBuilder.h>
 #include <ctre/phoenix6/Utils.hpp>
 
+#include "Alliance.h"
 #include "logging/LoggedTracer.h"
 #include "sim/DrivetrainSim.h"
 #include "subsystems/swerve/SwerveConstants.h"
@@ -304,10 +305,8 @@ void Drivetrain::Periodic() {
   // The operator perspective follows the alliance: set once as soon as it is known (also after a
   // code restart mid-match), then only while disabled, so it never flips under the driver.
   if (!m_perspectiveSet || frc::DriverStation::IsDisabled()) {
-    if (const auto alliance = frc::DriverStation::GetAlliance()) {
-      SetOperatorPerspectiveForward(*alliance == frc::DriverStation::Alliance::kRed
-                                        ? frc::Rotation2d{180_deg}
-                                        : frc::Rotation2d{0_deg});
+    if (const auto red = alliance::Red()) {
+      SetOperatorPerspectiveForward(*red ? frc::Rotation2d{180_deg} : frc::Rotation2d{0_deg});
       m_perspectiveSet = true;
     }
   }

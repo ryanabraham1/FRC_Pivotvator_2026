@@ -23,8 +23,7 @@ class Drivetrain;
 }
 
 /** Mayhem routines from robot.mayhem.json: execution and the disabled field preview. */
-namespace suite_autos {
-bool IsRed();
+namespace autos {
 frc::Pose2d ToWpi(mayhem::Pose pose);
 /** A blue-origin project pose on the current alliance's side. */
 mayhem::Pose Resolve(mayhem::Pose pose, bool red);
@@ -36,4 +35,4 @@ std::unique_ptr<AutoRoutine> Routine(const mayhem::RoutineInfo& routine,
  * line; empty when all are handled. */
 std::string UnboundReport(const mayhem::RoutineInfo& routine, subsystems::Drivetrain& drive,
                           Superstructure& superstructure);
-}  // namespace suite_autos
+}  // namespace autos

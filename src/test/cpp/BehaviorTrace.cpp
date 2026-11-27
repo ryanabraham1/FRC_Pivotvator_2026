@@ -19,8 +19,10 @@
 
 #include <gtest/gtest.h>
 
+#include "FieldConstants.h"
 #include "RobotHarness.h"
-#include "commands/MayhemAutos.h"
+#include "commands/MayhemProject.h"
+#include "mayhem/alliance.hpp"
 
 namespace {
 struct Trace {
@@ -81,8 +83,14 @@ TEST(BehaviorTrace, DISABLED_TeleopSession) {
   ASSERT_NE(std::getenv("BEHAVIOR_TRACE_OUT"), nullptr) << "run by tools/verify.sh --same-behavior";
   for (bool red : {false, true}) {
     RobotHarness h{red, true};
-    const auto* def = suite_autos::Find("Center L4");
-    h.C().GetDrivetrain().ResetPose(suite_autos::ToWpi(suite_autos::Resolve(def->startPose, red)));
+    // Center L4's start pose. (Mayhem's own API, not the robot's: verify runs this file on the
+    // base too, so it uses only what both sides have.)
+    const auto* def = mayhem::FindRoutine(mayhem_generated::routines, "Center L4");
+    const auto p = mayhem::TransformPose(
+        def->startPose, red ? mayhem::FieldTransform::Flip : mayhem::FieldTransform::None,
+        field_constants::kFieldLength, field_constants::kFieldWidth);
+    h.C().GetDrivetrain().ResetPose(
+        frc::Pose2d{units::meter_t{p.x}, units::meter_t{p.y}, units::radian_t{p.heading}});
     h.Teleop();
     int loop = 0;
     const std::string tag = red ? "teleop/R" : "teleop/B";

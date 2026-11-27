@@ -66,15 +66,19 @@ load it puts on the chassis (tipping).
 
 There is no command scheduler. `RobotContainer::Periodic()` runs the whole loop in a fixed order:
 every mechanism reads its inputs, the drivetrain and vision update the pose estimate, then the
-scoring side, the align target, the anti-tip and reef limits, the driver's buttons
-(`DriverControls`), the auto, the drive (`DriverControls` sticks, `AutoAlign` or the auto) and last
-the superstructure, which commands the arm and rollers.
+scoring side (`ScoringSide`), the align target, the anti-tip and reef limits (`ReefTracker`), the
+driver's buttons (`DriverControls`), the auto, the drive (`DriverControls` sticks, `AutoAlign` or
+the auto) and last the superstructure, which commands the arm and rollers. The scoring side reads
+the buttons sampled the loop before: moving it after the buttons changes the robot's timing
+(`tools/verify.sh --same-behavior` shows it).
 
 | Where | What |
 | --- | --- |
-| `RobotContainer`, `DriverControls`, `AutoAlign` | the loop, the driver's controller, the right-bumper align |
+| `RobotContainer`, `DriverControls`, `AutoAlign` | the loop (wiring only), the driver's controller, the right-bumper align |
+| `Alliance.h` | red or blue, for everything |
 | `subsystems/Superstructure` | the three state machines and every arm and roller command |
-| `subsystems/arm/` | `Joint` (one per joint) on `JointIO` (TalonFX, or the same Talons simulated); each `*Constants.h` has its `Spec()` (CAN IDs, config, travel) |
+| `subsystems/ScoringSide`, `ReefTracker`, `ScoringTargets` | front or back scoring and staged algae; the reef gap and face, knocked-off algae, the drive's keep-out; where the robot stands for each goal |
+| `subsystems/arm/` | `Joint` (one per joint) on `JointIO` (TalonFX, or the same Talons simulated); each `*Constants.h` has its `Spec()` (every hardware fact: CAN IDs, config, FOC, rates, travel); `ArmReach` keeps the end effector inside the 18 in limit; `ArmKinematics`, `ArmSetpoints` |
 | `subsystems/endeffector/` | rollers, the coral CANranges, possession |
 | `subsystems/swerve/` | the Phoenix drivetrain with the anti-tip and reef keep-out limits |
 | `subsystems/vision/` | PhotonVision (or simulated) cameras into the pose estimate |

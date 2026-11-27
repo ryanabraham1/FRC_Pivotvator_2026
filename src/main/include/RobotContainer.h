@@ -7,7 +7,6 @@
 
 #pragma once
 
-#include <array>
 #include <optional>
 #include <string>
 
@@ -18,6 +17,7 @@
 #include "DriverControls.h"
 #include "commands/AutoChooser.h"
 #include "logging/Logger.h"
+#include "subsystems/ReefTracker.h"
 #include "subsystems/Superstructure.h"
 #include "subsystems/arm/Joint.h"
 #include "subsystems/endeffector/EndEffector.h"
@@ -93,8 +93,7 @@ class RobotContainer {
   bool m_scoreLatched = false;
   /** The goal the scoring side was last chosen for. */
   Superstructure::Goal m_sideChosenFor = Superstructure::Goal::STOW;
-  /** Reef faces whose algae the arm has knocked off (this alliance's reef, face index). */
-  std::array<bool, 6> m_reefAlgaeGone{};
+  ReefTracker m_reef;
 
   AutoRoutine* m_runningAuto = nullptr;
   bool m_autoEnabled = false;

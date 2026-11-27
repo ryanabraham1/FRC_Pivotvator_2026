@@ -17,6 +17,7 @@
 
 #include "logging/LoggedTracer.h"
 #include "subsystems/AntiTip.h"
+#include "subsystems/arm/ArmReach.h"
 #include "subsystems/arm/ElevatorConstants.h"
 #include "subsystems/arm/Joint.h"
 #include "subsystems/arm/PivotConstants.h"
@@ -490,9 +491,24 @@ void Superstructure::ApplyArm() {
       m_reefHoldValid = true;
     }
   };
+  // The elevator and wrist toward (extension, wristTarget), held inside the extension limit
+  // (ArmReach.h) with the pivot on its way to pivotTarget.
   const auto command = [&](double pivotTarget, double extension, double wristTarget) {
-    CommandElevatorAndWrist(now, goal, pivotTarget, extension, wristTarget, elevatorFf, wristFf,
-                            rearBarge);
+    const auto plan = arm_reach::Next({.now = now,
+                                       .pivotVelocity = m_pivot.Velocity() * kTwoPi,
+                                       .pivotTarget = pivotTarget,
+                                       .extension = extension,
+                                       .wristTarget = wristTarget,
+                                       .goalWrist = goal.wrist,
+                                       .rearBarge = rearBarge,
+                                       .holdingAlgae = HasAlgae()});
+    m_elevator.SetPosition(plan.extension, elevatorFf);
+    if (rearBarge) {
+      // The loaded wrist turns nearly a quarter rotation as the chassis backs toward the net.
+      m_wrist.SetPosition(ToRotations(plan.wrist), wristFf, 1.05, 4.5);
+    } else {
+      m_wrist.SetPosition(ToRotations(plan.wrist), wristFf);
+    }
   };
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
@@ -534,93 +550,6 @@ void Superstructure::ApplyArm() {
       m_pivot.SetPosition(ToRotations(goal.pivot), pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
       command(goal.pivot, goal.extension, goal.wrist);
       break;
-  }
-}
-
-void Superstructure::CommandElevatorAndWrist(const arm::ArmState& now, const arm::ArmState& goal,
-                                             double pivotTarget, double extension,
-                                             double wristTarget, double elevatorFf, double wristFf,
-                                             bool rearBarge) {
-  // 2025 G415: nothing more than 18 in beyond the frame perimeter. The elevator is the joint
-  // that takes the end effector out there, so it is held to what the pivot and wrist allow: where
-  // they are now, where the pivot will be in a moment, and across the wrist's next stretch toward
-  // its target. The wrist in turn only goes as far as is inside the limit with the elevator and
-  // pivot where they are: it waits for the elevator to come in and for the pivot to swing to
-  // where the turn fits. With the elevator in and the pivot flat, arrived, or on its way to
-  // nowhere the turn fits, there is nothing to wait for, and the wrist goes: turning down to the
-  // ground pose and back up from it, the end effector's far corner sweeps 19.5 in out, by the CAD
-  // outline. That is the one move over the limit, for about a tenth of a second; no order of the
-  // joints avoids it (the wrist axis is 6 in outside the frame with the pivot down, and the corner
-  // is 13 in from it).
-  const double pivotAhead =
-      now.pivot + m_pivot.Velocity() * 2 * std::numbers::pi * sp::kReachLookaheadS;
-  if (rearBarge && std::abs(now.wrist - goal.wrist) > 18 * arm::kDeg) {
-    // The loaded wrist has to turn up before the carriage can rise at the rear shot.
-    extension = std::min(extension, sp::kAlgaeHigh.extensionM);
-  }
-  const bool elevatorIn = now.extension <= sp::kReachElevatorInM;
-  const bool pivotArrived =
-      std::abs(now.pivot - pivotTarget) < sp::kReachPivotArrivedDeg * arm::kDeg;
-  double turnTo = now.wrist;
-  const double step = (wristTarget > now.wrist ? 2 : -2) * arm::kDeg;
-  bool blocked = false;
-  while (turnTo != wristTarget) {
-    const double next =
-        std::abs(wristTarget - turnTo) <= std::abs(step) ? wristTarget : turnTo + step;
-    const double room =
-        arm::MaxLegalExtension(now.pivot, next, elevatorIn ? 0.0 : sp::kReachMarginM);
-    if (room < (elevatorIn ? -arm::kReachToleranceM : now.extension - 0.01)) {
-      blocked = true;
-      break;
-    }
-    turnTo = next;
-  }
-  // Waiting for the pivot only helps if the turn fits somewhere on the pivot's way.
-  bool fitsOnTheWay = false;
-  if (blocked && elevatorIn) {
-    const double stuck =
-        std::abs(wristTarget - turnTo) <= std::abs(step) ? wristTarget : turnTo + step;
-    for (int k = 1; k <= 6 && !fitsOnTheWay; k++) {
-      fitsOnTheWay = arm::MaxLegalExtension(now.pivot + (pivotTarget - now.pivot) * k / 6.0,
-                                            stuck) >= -arm::kReachToleranceM;
-    }
-  }
-  if (blocked && elevatorIn &&
-      (pivotArrived || !fitsOnTheWay || now.pivot < sp::kReachFlatPivotDeg * arm::kDeg)) {
-    turnTo = wristTarget;
-  } else if (!blocked && elevatorIn && !pivotArrived &&
-             arm::MaxLegalExtension(pivotAhead, wristTarget) < -arm::kReachToleranceM) {
-    // At its target already, but where the pivot is taking it that is over the limit: the
-    // angle nearby that reaches least, until the pivot is through.
-    double best = arm::ReachBeyondFrame({pivotAhead, 0.0, wristTarget});
-    for (int k = -20; k <= 20; k++) {
-      const double w =
-          std::clamp(wristTarget + k * 2 * arm::kDeg, wrist::kMinRotations * 2 * std::numbers::pi,
-                     wrist::kMaxRotations * 2 * std::numbers::pi);
-      const double reach = arm::ReachBeyondFrame({pivotAhead, 0.0, w});
-      if (reach < best - 0.002 &&
-          arm::EndEffectorClearance({pivotAhead, 0.0, w}, HasAlgae()) >= sp::kSwingClearanceM &&
-          arm::EndEffectorClearance({now.pivot, 0.0, w}, HasAlgae()) >= sp::kSwingClearanceM) {
-        best = reach;
-        turnTo = w;
-      }
-    }
-  }
-  double limit = arm::kMaxExtensionM;
-  const double stretch = std::clamp(wristTarget - now.wrist, -sp::kReachWristAheadDeg * arm::kDeg,
-                                    sp::kReachWristAheadDeg * arm::kDeg);
-  for (double pivot : {now.pivot, pivotAhead}) {
-    for (int k = 0; k <= 4; k++) {
-      limit = std::min(
-          limit, arm::MaxLegalExtension(pivot, now.wrist + stretch * k / 4.0, sp::kReachMarginM));
-    }
-  }
-  m_elevator.SetPosition(std::max(0.0, std::min(extension, limit)), elevatorFf);
-  if (rearBarge) {
-    // The loaded wrist turns nearly a quarter rotation as the chassis backs toward the net.
-    m_wrist.SetPosition(ToRotations(turnTo), wristFf, 1.05, 4.5);
-  } else {
-    m_wrist.SetPosition(ToRotations(turnTo), wristFf);
   }
 }
 

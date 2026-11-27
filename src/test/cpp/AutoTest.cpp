@@ -141,7 +141,7 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   }
   RobotHarness h{red, true};
   if (const char* gone = std::getenv("AUTO_REMOVE_STAGED")) {  // tracing a missing staged coral
-    const auto spot = suite_autos::Resolve(
+    const auto spot = autos::Resolve(
         {field_constants::staged::kX, field_constants::staged::kY[std::atoi(gone)], 0}, red);
     sim::PhysicsWorld::Get().RemoveStagedCoral(spot.x, spot.y);
   }
@@ -219,7 +219,7 @@ TEST(AutoChooserTest, ListsEveryRoutineInProjectOrder) {
 TEST(AutoChooserTest, EveryAutoActionEventAndSignalIsHandled) {
   RobotHarness h;
   for (const auto& r : mayhem_generated::routines) {
-    EXPECT_EQ(suite_autos::UnboundReport(r, h.C().GetDrivetrain(), h.C().GetSuperstructure()), "")
+    EXPECT_EQ(autos::UnboundReport(r, h.C().GetDrivetrain(), h.C().GetSuperstructure()), "")
         << r.name;
   }
 }
@@ -374,8 +374,8 @@ TEST(AbbaTest, CarriesOnWhenAStagedCoralIsMissing) {
   for (bool red : {false, true}) {
     for (std::size_t gone = 0; gone < field_constants::staged::kY.size(); gone++) {
       RobotHarness h{red, true};
-      const auto spot = suite_autos::Resolve(
-          {field_constants::staged::kX, field_constants::staged::kY[gone], 0}, red);
+      const auto spot =
+          autos::Resolve({field_constants::staged::kX, field_constants::staged::kY[gone], 0}, red);
       sim::PhysicsWorld::Get().RemoveStagedCoral(spot.x, spot.y);
       h.C().GetAutoChooser().Select("ABBA 4 Coral");
       h.Step(5);
