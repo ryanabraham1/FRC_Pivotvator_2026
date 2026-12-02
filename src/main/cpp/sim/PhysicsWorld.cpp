@@ -18,15 +18,10 @@
 #include <frc/Timer.h>
 #include <frc/simulation/RoboRioSim.h>
 
-#include <ctre/phoenix6/controls/DynamicMotionMagicVoltage.hpp>
-#include "FieldConstants.h"
-
 #include "mayhem/sim/phoenix6.hpp"
 #include "mayhem/sim/swerve_requests.hpp"
 #include "mayhem/sim/wpilib_sim.hpp"
-#include "sim/Reefscape2025.h"
 #include "sim/SimConstants.h"
-#include "subsystems/ReefClearance.h"
 #include "subsystems/arm/ArmComponents.h"
 #include "subsystems/arm/ArmSetpoints.h"
 #include "subsystems/arm/ElevatorConstants.h"
@@ -38,14 +33,13 @@
 namespace sim {
 namespace {
 namespace sc = sim_constants;
-namespace fc = field_constants;
+namespace rs = mayhem::games::reefscape2025;
 using mayhem::sim::DcMotor;
 using mayhem::sim::TalonFx;
 using mayhem::sim::Vec3;
 constexpr double kPi = std::numbers::pi;
 constexpr double kDt = sc::kPhysicsDt;
 constexpr int kTicksPerControl = 4;  // Phoenix's odometry/control thread: 250 Hz
-constexpr double kBrownoutVolts = 4.75;
 /** A contact step with more impulse than this (N s per 1 ms, i.e. 300 N) counts as a hit. */
 constexpr double kHitImpulse = 0.3;
 constexpr double kGravity = 9.80665;
@@ -102,31 +96,9 @@ mayhem::sim::SwerveParams MakeSwerveParams(const Perturbation& p) {
   return s;
 }
 
-mayhem::sim::BallParams MakeAlgaeParams() {
-  mayhem::sim::BallParams b;
-  b.radius = sc::algae::kRadiusM;
-  b.mass = sc::algae::kMassKg;
-  b.restitution = sc::algae::kRestitution;
-  b.rollingFriction = sc::algae::kRollingFriction;
-  b.dragCd = sc::algae::kDragCoefficient;
-  b.magnus = sc::algae::kMagnusCoefficient;
-  return b;
-}
-
-double Dist(const Vec3& a, double x, double y, double z) {
-  return std::sqrt((a[0] - x) * (a[0] - x) + (a[1] - y) * (a[1] - y) + (a[2] - z) * (a[2] - z));
-}
 }  // namespace
 
 // ------------------------------------------------------------------------------------------------
-
-struct PhysicsWorld::MotorEntry {
-  ctre::phoenix6::hardware::TalonFX* device;
-  int id;
-  Mechanism mechanism;
-  TalonFx emulator;
-  bool follower = false;
-};
 
 PhysicsWorld& PhysicsWorld::Get() {
   if (!g_world) {
@@ -194,44 +166,14 @@ PhysicsWorld::PhysicsWorld()
       mayhem::sim::FromPhoenix(m.DriveMotorInitialConfigs),
       mayhem::sim::FromPhoenix(m.SteerMotorInitialConfigs));
 
-  m_fieldEnabled = g_nextField;
-  m_algaeBalls = std::make_unique<mayhem::sim::GamePieces>(MakeAlgaeParams());
-  m_robotIndex = m_algaeBalls->AddRobot(m_swerve.get());
-  if (m_fieldEnabled) {
-    reefscape::BuildField(m_terrain, m_obstacles);
-    for (const auto& a : reefscape::StartingAlgae()) {
-      m_fixedAlgae.push_back({a.x, a.y, a.z, true});
-    }
-  }
+  // The game: the field (unless an empty carpet), its algae and coral, and its scoring. The robot
+  // goes into both piece solvers, then its colliders, then the reef's (SetupCoral).
+  m_game = std::make_unique<rs::Game>(g_nextField, CoralParams(), m_metrics);
+  m_game->onPoints = [this](const std::string& text) { m_lastScoreLog.Set(text); };
+  m_robotIndex = m_game->Algae().AddRobot(m_swerve.get());
   SetupCoral();
-  if (m_fieldEnabled) {
+  if (FieldEnabled()) {
     PreloadCoral();  // the match preload
-  }
-  // The processor is a goal volume. The barge scores when the net catches a loose ball.
-  for (bool red : {false, true}) {
-    // Processor: the ball reaches the wall inside the opening (7 in to 27 in off the carpet,
-    // 28 in wide) moving into it. The perimeter wall stops everything else.
-    mayhem::sim::GoalVolume proc;
-    proc.name = red ? "processor_red" : "processor_blue";
-    proc.shape = mayhem::sim::GoalVolume::Shape::Box;
-    constexpr double kR = sc::algae::kRadiusM;
-    constexpr double kFit = 0.03;  // the ball squeezes through a little off-centre
-    proc.cx = red ? fc::kFieldLength - fc::processor::kBlueX : fc::processor::kBlueX;
-    proc.cy = red ? fc::kFieldWidth - (kR - 0.045) : kR - 0.045;
-    proc.halfX = fc::processor::kOpeningHalfWidth - kR + kFit;
-    proc.halfY = 0.055;
-    proc.zMin = fc::processor::kOpeningBottom + kR - kFit;
-    proc.zMax = fc::processor::kOpeningTop - kR + kFit;
-    proc.entryDirection = {0, red ? 1.0 : -1.0, 0};
-    proc.removeOnScore = true;
-    proc.onScore = [this, red](int, int) {
-      if (red == WeAreRed()) {
-        m_metrics.algaeProcessor++;
-        m_metrics.scoredOwnHub++;
-        AddPoints(6, "algae in the processor");
-      }
-    };
-    m_algaeBalls->AddGoal(proc);
   }
 
   // Starting pose: open carpet in the blue alliance zone, facing the reef.
@@ -242,67 +184,33 @@ PhysicsWorld::PhysicsWorld()
 void PhysicsWorld::AttachMotor(Mechanism mechanism, ctre::phoenix6::hardware::TalonFX& device,
                                const ctre::phoenix6::configs::TalonFXConfiguration& config,
                                const DcMotor& trapezoidal, const DcMotor& foc) {
-  auto motor = std::make_unique<MotorEntry>(
-      MotorEntry{&device, device.GetDeviceID(), mechanism,
-                 TalonFx{trapezoidal, foc, mayhem::sim::FromPhoenix(config)}});
+  auto& emulator = m_motors.Attach(mechanism, device, config, trapezoidal, foc);
   if (mechanism == Mechanism::kCoralRollers) {
     // The coral Talon's remote hardware limits: forward on the far CANrange, reverse on the open
     // one.
-    motor->emulator.AttachCanRange(end_effector::kCoralOpenRangeId, &m_openRange);
-    motor->emulator.AttachCanRange(end_effector::kCoralFarRangeId, &m_farRange);
+    emulator.AttachCanRange(end_effector::kCoralOpenRangeId, &m_openRange);
+    emulator.AttachCanRange(end_effector::kCoralFarRangeId, &m_farRange);
   }
-  m_motors.push_back(std::move(motor));
 }
 
 void PhysicsWorld::SetMotionMagic(Mechanism mechanism, double cruise, double acceleration) {
-  for (auto& m : m_motors) {
-    if (m->mechanism == mechanism) {
-      auto cfg = m->emulator.Config();
-      cfg.mmCruiseVelocity = cruise;
-      cfg.mmAcceleration = acceleration;
-      m->emulator.Configure(cfg);
-    }
-  }
+  m_motors.SetMotionMagic(mechanism, cruise, acceleration);
 }
 
 double PhysicsWorld::StatorFraction(Mechanism mechanism) const {
-  double worst = 0;
-  for (const auto& m : m_motors) {
-    if (m->mechanism == mechanism) {
-      const auto& cfg = m->emulator.Config();
-      const double limit = cfg.statorLimitEnable ? cfg.statorLimit : 1e9;
-      worst = std::max(worst, std::abs(m->emulator.StatorCurrent()) / limit);
-    }
-  }
-  return worst;
+  return m_motors.StatorFraction(mechanism);
 }
 
 double PhysicsWorld::TiltDegrees() const { return m_swerve->TiltAngle() * 180 / kPi; }
 double PhysicsWorld::SupportMargin() const { return m_swerve->SupportMargin(); }
 
-PhysicsWorld::MotorEntry* PhysicsWorld::Find(
-    const ctre::phoenix6::hardware::TalonFX& device) const {
-  for (const auto& m : m_motors) {
-    if (m->device == &device) {
-      return m.get();
-    }
-  }
-  return nullptr;
-}
-
 const TalonFx& PhysicsWorld::Motor(const ctre::phoenix6::hardware::TalonFX& device) const {
-  const auto* m = Find(device);
-  if (!m) {
-    throw std::logic_error("PhysicsWorld: motor was never attached");
-  }
-  return m->emulator;
+  return m_motors.Motor(device);
 }
 
 void PhysicsWorld::SetMechanismPosition(const ctre::phoenix6::hardware::TalonFX& device,
                                         double rotations) {
-  if (auto* m = Find(device)) {
-    m->emulator.SetMechanismPosition(rotations);
-  }
+  m_motors.SetMechanismPosition(device, rotations);
 }
 
 frc::Pose2d PhysicsWorld::TruePose() const { return mayhem::sim::ToPose2d(m_swerve->Pose()); }
@@ -310,7 +218,7 @@ frc::Pose3d PhysicsWorld::TruePose3d() const { return mayhem::sim::ToPose3d(m_sw
 
 void PhysicsWorld::SetTruePose(const frc::Pose2d& pose) {
   m_swerve->SetPose(pose.X().value(), pose.Y().value(), pose.Rotation().Radians().value(),
-                    &m_terrain);
+                    &m_game->FieldTerrain());
 }
 
 void PhysicsWorld::OnOdometryReset(const frc::Pose2d& pose) {
@@ -332,24 +240,11 @@ void PhysicsWorld::PreloadAlgae() {
   m_algae = {Held::kSeated, 0.0};
   m_algaeEe = {arm::kAlgaeCenterAlongM, arm::kAlgaeCenterUpM, 0.0};
 }
-void PhysicsWorld::PlaceAlgae(double x, double y) { m_algaeBalls->Spawn(x, y); }
-
-bool PhysicsWorld::BranchScored(bool red, int face, bool left, int level) const {
-  return m_branches[red ? 1 : 0][face][left ? 0 : 1][level - 2];
-}
+void PhysicsWorld::PlaceAlgae(double x, double y) { m_game->Algae().Spawn(x, y); }
 
 bool PhysicsWorld::WeAreRed() const {
   return frc::DriverStation::GetAlliance().value_or(frc::DriverStation::Alliance::kBlue) ==
          frc::DriverStation::Alliance::kRed;
-}
-
-double PhysicsWorld::RollerVolts(Mechanism mechanism) const {
-  for (const auto& m : m_motors) {
-    if (m->mechanism == mechanism && !m->follower) {
-      return m->emulator.MotorVoltage();
-    }
-  }
-  return 0;
 }
 
 Vec3 PhysicsWorld::ArmPointWorld(arm::Point p) const {
@@ -400,41 +295,24 @@ Vec3 PhysicsWorld::EndEffectorDirectionWorld() const {
 void PhysicsWorld::Step(double loopSeconds) {
   const int steps = std::max(1, static_cast<int>(std::lround(loopSeconds / kDt)));
   const double start = frc::Timer::GetFPGATimestamp().value();
-  ReadControls();
+  m_motors.ReadControls();
   const bool enabled = frc::DriverStation::IsEnabled();
   const bool autonomous = frc::DriverStation::IsAutonomousEnabled();
   if (m_wasAuto && !autonomous) {
     // Leave: the robot's bumpers fully off the starting line at the end of auto.
-    const frc::Pose2d p = TruePose();
-    const double x = WeAreRed() ? fc::kFieldLength - p.X().value() : p.X().value();
-    if (m_fieldEnabled && x < fc::kStartingLineX - sc::robot::kBumperLengthM / 2 &&
-        !m_metrics.left) {
-      m_metrics.left = true;
-      m_metrics.points += 3;
-      m_metrics.autoPoints += 3;
-      m_metrics.scores.push_back("leave (3)");
-    }
+    m_game->AssessLeave(TruePose().X().value(), sc::robot::kBumperLengthM, WeAreRed());
   }
   m_wasAuto = autonomous;
   for (int k = 0; k < steps; k++) {
     const double bus = m_battery.BusVoltage();
-    if (bus < kBrownoutVolts) {
-      m_brownedOut = true;
-      m_metrics.brownedOut = true;
-    } else if (bus > kBrownoutVolts + 0.5) {
-      m_brownedOut = false;
+    // roboRIO brownout (Robot sets the threshold to 4.75 V): outputs off until it recovers.
+    m_metrics.brownedOut |= m_brownout.Update(bus);
+    if (k % kTicksPerControl == 0 && m_controlTick) {
+      m_controlTick(start + k * kDt);
     }
-    if (k % kTicksPerControl == 0 && m_driveHooks) {
-      m_driveHooks->ControlTick(start + k * kDt);
-    }
-    if (m_brownedOut || !enabled) {
-      for (std::size_t i = 0; i < m_swerve->ModuleCount(); i++) {
-        m_swerve->DriveMotor(i).SetControl(mayhem::sim::NeutralOut{});
-        m_swerve->SteerMotor(i).SetControl(mayhem::sim::NeutralOut{});
-      }
-      for (auto& m : m_motors) {
-        m->emulator.SetControl(mayhem::sim::NeutralOut{});
-      }
+    if (m_brownout.Active() || !enabled) {
+      mayhem::sim::phoenix6::NeutralSwerve(*m_swerve);
+      m_motors.Neutral();
     }
     // The coral CANranges measure at 100 Hz (ShortRange100Hz); the Talon's limits and the code see
     // their latest sample.
@@ -459,7 +337,7 @@ void PhysicsWorld::Step(double loopSeconds) {
     // The robot's collision box (pieces, other robots, overhead structures) is the chassis and the
     // folded arm; a raised arm is a thin frame, not a solid block, so it does not push pieces.
     m_swerve->SetRobotHeight(std::min(arm::ArmTopHeight(ArmTrue()), sc::robot::kCollisionHeightM));
-    m_swerve->Step(kDt, bus, &m_terrain, &m_obstacles);
+    m_swerve->Step(kDt, bus, &m_game->FieldTerrain(), &m_game->FieldObstacles());
     const auto overlapDrive = ArmOverlap(ArmTrue());
     const auto& overlapAtRest = armAtReef || armAtBarge ? overlapBefore : overlapArm;
     const bool driveAtReef = overlapDrive.reef > std::max(kArmContactSlopM, overlapAtRest.reef);
@@ -467,14 +345,11 @@ void PhysicsWorld::Step(double loopSeconds) {
     if (driveAtReef || driveAtBarge) {
       // Inelastic contact at the previous admissible chassis position. Keep the drivetrain's
       // encoders and let a command away from the solid move it on the next substep.
-      m_swerve->SetPose(poseBefore.x, poseBefore.y, poseBefore.yaw, &m_terrain);
+      m_swerve->SetPose(poseBefore.x, poseBefore.y, poseBefore.yaw, &m_game->FieldTerrain());
     }
     RecordArmFieldContact(armAtReef || driveAtReef, armAtBarge || driveAtBarge);
     StepGame(kDt);
-    double current = m_swerve->TotalSupplyCurrent();
-    for (const auto& m : m_motors) {
-      current += m->emulator.SupplyCurrent();
-    }
+    const double current = m_motors.AddSupplyCurrent(m_swerve->TotalSupplyCurrent());
     m_battery.Step(current, kDt);
     m_metrics.maxTotalCurrent = std::max(m_metrics.maxTotalCurrent, current);
     UpdateMetrics(kDt);
@@ -484,60 +359,8 @@ void PhysicsWorld::Step(double loopSeconds) {
   Publish();
 }
 
-void PhysicsWorld::ReadControls() {
-  for (auto& m : m_motors) {
-    const auto applied = m->device->GetAppliedControl();
-    if (!applied) {
-      continue;
-    }
-    auto request = mayhem::sim::FromApplied(*applied);
-    // Dynamic Motion Magic (the profile in the request), which the emulator does not take yet:
-    // the request's cruise and acceleration into the emulated Talon's profile, then plain Motion
-    // Magic to the position.
-    if (const auto* dyn = dynamic_cast<const ctre::phoenix6::controls::DynamicMotionMagicVoltage*>(
-            applied.get())) {
-      auto cfg = m->emulator.Config();
-      cfg.mmCruiseVelocity = dyn->Velocity.value();
-      cfg.mmAcceleration = dyn->Acceleration.value();
-      m->emulator.Configure(cfg);
-      request = mayhem::sim::MotionMagicVoltage{dyn->Position.value(), dyn->FeedForward.value(),
-                                                dyn->Slot, dyn->EnableFOC};
-    }
-    if (!request) {
-      continue;
-    }
-    int leaderId = -1;
-    if (const auto* f = std::get_if<mayhem::sim::Follower>(&*request)) {
-      leaderId = f->leaderId;
-    } else if (const auto* s = std::get_if<mayhem::sim::StrictFollower>(&*request)) {
-      leaderId = s->leaderId;
-    }
-    m->follower = leaderId >= 0;
-    if (m->follower) {
-      for (auto& other : m_motors) {
-        if (other->id == leaderId && other.get() != m.get()) {
-          m->emulator.SetLeader(&other->emulator);
-        }
-      }
-    }
-    m->emulator.SetControl(*request);
-  }
-}
-
 void PhysicsWorld::StepMechanisms(double dt, double bus) {
-  auto step = [&](Mechanism which, auto& plant) {
-    double torque = 0, damping = 0;
-    const double position = plant.RotorPosition(), velocity = plant.RotorVelocity();
-    for (bool followers : {false, true}) {
-      for (auto& m : m_motors) {
-        if (m->mechanism == which && m->follower == followers) {
-          torque += m->emulator.Step(dt, bus, position, velocity);
-          damping += m->emulator.RotorDamping();
-        }
-      }
-    }
-    plant.Step(dt, torque, damping);
-  };
+  auto step = [&](Mechanism which, auto& plant) { m_motors.Step(which, plant, dt, bus); };
   // The arm's plants are coupled through its pose: the pivot carries the elevator and the end
   // effector (inertia and CoM from the CAD mass model), the elevator lifts against gravity along
   // the pivot's angle, and the wrist's gravity depends on the end effector's angle in the world.
@@ -570,7 +393,7 @@ void PhysicsWorld::StepMechanisms(double dt, double bus) {
   };
   // A coral never stalls the coral wheels: nothing stops it inside, it runs through.
   m_coralRoller.SetLoadTorque(m_coral.state == Held::kNone ? 0.01 : mech::kSlidingLoadTorque);
-  m_algaeRoller.SetLoadTorque(load_for(m_algae, RollerVolts(Mechanism::kAlgaeRoller)));
+  m_algaeRoller.SetLoadTorque(load_for(m_algae, m_motors.LeaderVoltage(Mechanism::kAlgaeRoller)));
 
   step(Mechanism::kPivot, m_pivotPlant);
   step(Mechanism::kElevator, m_elevatorPlant);
@@ -652,39 +475,28 @@ void PhysicsWorld::ApplyArmLoadToChassis() {
 }
 
 // ------------------------------------------------------------------------------------- the game
-void PhysicsWorld::AddPoints(int points, const std::string& what) {
-  const bool autonomous = frc::DriverStation::IsAutonomous();
-  m_metrics.points += points;
-  if (autonomous) {
-    m_metrics.autoPoints += points;
-  }
-  char text[160];
-  std::snprintf(text, sizeof(text), "%s (%d) at t=%.2f s%s", what.c_str(), points, m_time,
-                autonomous ? " (auto)" : "");
-  m_metrics.scores.emplace_back(text);
-  m_lastScoreLog.Set(text);
-}
-
 void PhysicsWorld::StepGame(double dt) {
+  m_game->match = {m_time, frc::DriverStation::IsAutonomous(), WeAreRed()};
   StepCoral(dt);
-  m_coralPieces->Step(dt, &m_terrain, &m_coralObstacles);
+  m_game->StepCoralPhysics(dt);
   StepAlgae(dt);
   CheckHeldAlgaeBargeContact();
-  StepAlgaeFlight(dt);
+  m_game->StepAlgaeAndNet(dt);
 }
 
 void PhysicsWorld::CheckHeldAlgaeBargeContact() {
-  if (m_algae.state == Held::kNone || std::abs(m_swerve->Pose3().x - fc::barge::kNetX) > 2.0) {
+  if (m_algae.state == Held::kNone || std::abs(m_swerve->Pose3().x - rs::barge::kNetX) > 2.0) {
     return;
   }
   namespace vec = mayhem::sim::vec;
   const Vec3 center = EeToWorld(ArmTrue(), m_algaeEe);
   mayhem::sim::SurfaceContact deepest;
-  for (std::size_t i = 0; i < m_obstacles.Prisms().size(); ++i) {
-    if (!m_obstacles.Prisms()[i].name.starts_with(reefscape::kBargePrefix))
+  const auto& obstacles = m_game->FieldObstacles();
+  for (std::size_t i = 0; i < obstacles.Prisms().size(); ++i) {
+    if (!obstacles.Prisms()[i].name.starts_with(rs::kBargePrefix))
       continue;
     const auto contact =
-        m_obstacles.SphereVsPrism(center[0], center[1], center[2], sc::algae::kRadiusM, i);
+        obstacles.SphereVsPrism(center[0], center[1], center[2], sc::algae::kRadiusM, i);
     if (contact.depth > deepest.depth)
       deepest = contact;
   }
@@ -694,76 +506,15 @@ void PhysicsWorld::CheckHeldAlgaeBargeContact() {
   // contact with its seat velocity reflected by the surface, rather than launching it through.
   const Vec3 at = vec::Add(center, vec::Scale(deepest.normal, deepest.depth));
   const double vn = std::min(0.0, vec::Dot(m_algaeSeatVelocity, deepest.normal));
-  const double restitution = m_algaeBalls->Params().obstacleRestitution;
+  const double restitution = m_game->Algae().Params().obstacleRestitution;
   const Vec3 velocity =
       vec::Sub(m_algaeSeatVelocity, vec::Scale(deepest.normal, (1 + restitution) * vn));
-  m_algaeBalls->Launch(at, velocity);
+  m_game->Algae().Launch(at, velocity);
   m_algae = {};
   ++m_metrics.obstacleHits;
   char message[100];
   std::snprintf(message, sizeof(message), "held algae hit the barge at t=%.2f s", m_time);
   m_metrics.hits.emplace_back(message);
-}
-
-void PhysicsWorld::StepAlgaeFlight(double dt) {
-  namespace barge = fc::barge;
-  using mayhem::sim::PieceState;
-  constexpr double kRadius = sc::algae::kRadiusM;
-  m_algaeBalls->Step(dt, &m_terrain, &m_obstacles);
-  if (!m_fieldEnabled)
-    return;
-  const auto& balls = m_algaeBalls->Balls();
-  m_algaeScoredInNet.resize(balls.size());
-  m_algaeTouchingNet.assign(balls.size(), false);
-  const auto inNet = [](const auto& ball) {
-    const auto [x, y, z] = ball.position;
-    const double blueY = std::max(y, fc::kFieldWidth - y);
-    return (ball.state == PieceState::Flying || ball.state == PieceState::OnGround) &&
-           std::abs(x - barge::kNetX) < barge::kRimHalfWidth && blueY >= barge::kBlueNetMinY &&
-           blueY <= barge::kBlueNetMaxY && z > barge::kNetBottomHeight;
-  };
-  for (std::size_t i = 0; i < balls.size(); ++i) {
-    const auto& ball = balls[i];
-    if (ball.state == PieceState::Removed) {
-      m_algaeScoredInNet[i] = false;
-      continue;
-    }
-    if (!inNet(ball))
-      continue;
-    const auto [x, y, z] = ball.position;
-    for (std::size_t j = 0; j < m_obstacles.Prisms().size(); ++j) {
-      if (m_obstacles.Prisms()[j].name != "barge/net")
-        continue;
-      // The ball was already separated by the contact solver. A small probe finds that surface.
-      const auto c = m_obstacles.SphereVsPrism(x, y, z, kRadius + 0.001, j);
-      if (c.depth > 0.0 && c.normal[2] > 0.5) {
-        m_algaeTouchingNet[i] = true;
-        break;
-      }
-    }
-  }
-  for (std::size_t i = 0; i < balls.size(); ++i) {
-    if (m_algaeScoredInNet[i] || !inNet(balls[i]))
-      continue;
-    const auto [x, y, z] = balls[i].position;
-    bool supported = m_algaeTouchingNet[i];
-    // A ball can land on one that's already sitting against the net (REEFSCAPE 6.5.1).
-    for (std::size_t j = 0; j < balls.size() && !supported; ++j) {
-      if (!m_algaeTouchingNet[j])
-        continue;
-      const auto [sx, sy, sz] = balls[j].position;
-      supported = z > sz && std::hypot(x - sx, y - sy, z - sz) <= 2 * kRadius + 0.002;
-    }
-    if (!supported)
-      continue;
-    m_algaeScoredInNet[i] = true;
-    const bool red = y < fc::kFieldWidth / 2;
-    if (red == WeAreRed()) {
-      ++m_metrics.algaeNet;
-      ++m_metrics.scoredOwnHub;
-      AddPoints(4, "algae in the net");
-    }
-  }
 }
 
 Vec3 PhysicsWorld::CoralDirectionWorld() const {
@@ -780,27 +531,22 @@ Vec3 PhysicsWorld::HeldCoralCenter() const {
   return {tip[0] - d[0] * back, tip[1] - d[1] * back, tip[2] - d[2] * back};
 }
 
-PhysicsWorld::ArmFieldOverlap PhysicsWorld::ArmOverlap(const arm::ArmState& a) const {
-  if (!m_fieldEnabled)
+rs::SolidOverlap PhysicsWorld::ArmOverlap(const arm::ArmState& a) const {
+  if (!FieldEnabled())
     return {};
-  namespace rc = reef_clearance;
   const auto pose = m_swerve->Pose3();
-  const bool red = pose.x > fc::kFieldLength / 2;
-  const auto center = fc::reef::Center(red);
-  const double cx = center.X().value(), cy = center.Y().value();
+  const bool red = pose.x > rs::kFieldLength / 2;
+  const auto center = rs::reef::Center(red);
+  const double cx = center[0], cy = center[1];
   const bool nearReef = std::hypot(pose.x - cx, pose.y - cy) <= 2.8;
-  const bool nearBarge = std::abs(pose.x - fc::barge::kNetX) <= 2.0;
+  const bool nearBarge = std::abs(pose.x - rs::barge::kNetX) <= 2.0;
   if (!nearReef && !nearBarge)
     return {};
   const auto rotation = mayhem::sim::ToPose3d(pose).Rotation();
   // The arm's outline in the robot's x-z plane: the elevator stages (0.07-0.21 m below the
-  // elevator line, on the wrist side, from the CAD) and the end effector's CAD outline.
-  std::array<std::array<double, 2>, fc::reef::kFaces> normals{};
-  for (int face = 0; face < fc::reef::kFaces; ++face) {
-    const double angle = fc::reef::FaceNormal(face, red);
-    normals[face] = {std::cos(angle), std::sin(angle)};
-  }
-  ArmFieldOverlap overlap;
+  // elevator line, on the wrist side, from the CAD) and the end effector's CAD outline, each point
+  // against the reef's pipes and base and the barge (the game's solids).
+  rs::SolidOverlap overlap;
   const auto check = [&](arm::Point p, bool openChannel) {
     for (double across : {-0.12, 0.0, 0.12}) {
       const auto offset = frc::Translation3d{
@@ -808,39 +554,8 @@ PhysicsWorld::ArmFieldOverlap PhysicsWorld::ArmOverlap(const arm::ArmState& a) c
           units::meter_t{p.z}}.RotateBy(rotation);
       const double x = pose.x + offset.X().value(), y = pose.y + offset.Y().value();
       const double z = pose.z + offset.Z().value();
-      if (nearBarge && std::abs(x - fc::barge::kNetX) < 0.6) {
-        for (std::size_t i = 0; i < m_obstacles.Prisms().size(); ++i) {
-          if (!m_obstacles.Prisms()[i].name.starts_with(reefscape::kBargePrefix))
-            continue;
-          overlap.barge =
-              std::max(overlap.barge, m_obstacles.SphereVsPrism(x, y, z, 0.015, i).depth);
-        }
-      }
-      if (!nearReef)
-        continue;
-      double out = -1e9;
-      for (const auto& [nx, ny] : normals) {
-        const double r = (x - cx) * nx + (y - cy) * ny;
-        out = std::max(out, r);
-        const double lateral = -(x - cx) * ny + (y - cy) * nx;
-        for (double side : {-1.0, 1.0}) {
-          const double dl = lateral - side * fc::reef::kBranchHalfSpacing;
-          if (std::abs(dl) > rc::kPipeRadiusM || r < 0.3)
-            continue;
-          for (std::size_t i = 0; i < rc::kBranchPipes.size(); ++i) {
-            if (openChannel && across == 0.0 && i == rc::kL4Post)
-              continue;
-            const auto& pipe = rc::kBranchPipes[i];
-            const double dr = pipe.r1 - pipe.r0, dz = pipe.z1 - pipe.z0;
-            const double t = std::clamp(
-                ((r - pipe.r0) * dr + (z - pipe.z0) * dz) / (dr * dr + dz * dz), 0.0, 1.0);
-            const double d = std::hypot(r - pipe.r0 - t * dr, z - pipe.z0 - t * dz, dl);
-            overlap.reef = std::max(overlap.reef, rc::kPipeRadiusM - d);
-          }
-        }
-      }
-      if (z < rc::kBaseTopM)
-        overlap.reef = std::max(overlap.reef, rc::kBaseApothemM - out);
+      m_game->AddPointOverlap(x, y, z, red, nearReef, nearBarge, openChannel && across == 0.0,
+                              overlap);
     }
   };
   const double length = arm::kWristAlongM + a.extension + 0.04;
@@ -943,7 +658,9 @@ void PhysicsWorld::StepAlgae(double dt) {
     const bool pulling = surface >= sc::algae::kGripSurfaceSpeed;
     // An algae resting on the reef: drawn in only when the spinning wheels touch it from the
     // mouth side; any other wheel contact knocks it off the pipes.
-    for (auto& f : m_fixedAlgae) {
+    auto& fixedAlgae = m_game->ReefAndStagedAlgae();
+    for (std::size_t fi = 0; fi < fixedAlgae.size(); fi++) {
+      auto& f = fixedAlgae[fi];
       if (!f.present || !nearby(f.x, f.y)) {
         continue;
       }
@@ -977,9 +694,9 @@ void PhysicsWorld::StepAlgae(double dt) {
       // pull, a lift). Pushed toward the reef it only presses into the pipes, and stays.
       const bool staged = f.z < 0.8;
       if (!staged) {
-        const auto centre = fc::reef::Center(std::abs(f.x - fc::reef::Center(true).X().value()) <
-                                             std::abs(f.x - fc::reef::Center(false).X().value()));
-        const double nx = f.x - centre.X().value(), ny = f.y - centre.Y().value();
+        const auto centre = rs::reef::Center(std::abs(f.x - rs::reef::Center(true)[0]) <
+                                             std::abs(f.x - rs::reef::Center(false)[0]));
+        const double nx = f.x - centre[0], ny = f.y - centre[1];
         const double n = std::max(std::hypot(nx, ny), 1e-6);
         const double outward = (m_algaeSeatVelocity[0] * nx + m_algaeSeatVelocity[1] * ny) / n;
         if (outward < sc::algae::kDislodgeOutSpeed &&
@@ -997,8 +714,7 @@ void PhysicsWorld::StepAlgae(double dt) {
           continue;
         }
       }
-      f.present = false;
-      m_algaeBalls->Spawn(f.x, f.y, f.z, m_algaeSeatVelocity);
+      m_game->ReleaseFixedAlgae(fi, m_algaeSeatVelocity);
       // (Reef algae sit between the pipes, 0.95 / 1.35 m; staged ones on a coral, 0.51 m.)
       char text[200];
       std::snprintf(
@@ -1009,7 +725,8 @@ void PhysicsWorld::StepAlgae(double dt) {
       (staged ? m_metrics.stagedAlgaeKnockedOff : m_metrics.algaeKnockedOff)++;
     }
     // Loose algae (carpet or air): drawn in the same way; otherwise the wheels shove it.
-    const auto& balls = m_algaeBalls->Balls();
+    auto& algaeBalls = m_game->Algae();
+    const auto& balls = algaeBalls.Balls();
     for (std::size_t i = 0; i < balls.size(); i++) {
       const auto& b = balls[i];
       if ((b.state != mayhem::sim::PieceState::OnGround &&
@@ -1022,7 +739,7 @@ void PhysicsWorld::StepAlgae(double dt) {
         continue;
       }
       if (pulling && AlgaeInMouth(e)) {
-        m_algaeBalls->Remove(static_cast<int>(i));
+        algaeBalls.Remove(static_cast<int>(i));
         m_algae = {Held::kEntering, 0.0};
         m_algaeEe = e;
         m_metrics.intaked++;
@@ -1041,7 +758,7 @@ void PhysicsWorld::StepAlgae(double dt) {
         continue;
       }
       n = {n[0] / len, n[1] / len, n[2] / len};
-      auto& ball = m_algaeBalls->Get(static_cast<int>(i));
+      auto& ball = algaeBalls.Get(static_cast<int>(i));
       for (int k = 0; k < 3; k++) {
         ball.position[k] -= n[k] * gap;
       }
@@ -1101,7 +818,7 @@ void PhysicsWorld::ReleaseAlgae() {
   const double speed = surface < 0 ? -surface * sc::algae::kLaunchSpeedRatio : 0.0;
   const Vec3 v{dir[0] * speed + m_algaeSeatVelocity[0], dir[1] * speed + m_algaeSeatVelocity[1],
                dir[2] * speed + m_algaeSeatVelocity[2]};
-  m_algaeBalls->Spawn(at[0], at[1], std::max(at[2], sc::algae::kRadiusM), v);
+  m_game->Algae().Spawn(at[0], at[1], std::max(at[2], sc::algae::kRadiusM), v);
   m_algae = {};
   if (speed > 0) {
     m_metrics.shotsFired++;
@@ -1129,10 +846,10 @@ void PhysicsWorld::UpdateMetrics(double dt) {
                     name.c_str(), m_time, p.x, p.y, p.yaw * 180 / kPi, std::hypot(v.vx, v.vy));
       m_metrics.hits.emplace_back(text);
     }
-    if (name.rfind(reefscape::kPerimeterName, 0) == 0) {
+    if (name.rfind(rs::kPerimeterName, 0) == 0) {
       m_metrics.wallHits++;
       m_metrics.worstWallImpulse = std::max(m_metrics.worstWallImpulse, e.impulse);
-    } else if (name.rfind(reefscape::kReefPrefix, 0) == 0) {
+    } else if (name.rfind(rs::kReefPrefix, 0) == 0) {
       m_metrics.reefHits++;
       m_metrics.obstacleHits++;
     } else {
@@ -1166,7 +883,7 @@ void PhysicsWorld::UpdateMetrics(double dt) {
     if (tilt > 3.0 && m_metrics.maxTiltDeg <= 3.0) {
       const auto pose = m_swerve->Pose3();
       double nearest = 1e9;
-      for (const auto& c : m_coralPieces->Pieces()) {
+      for (const auto& c : m_game->Coral().Pieces()) {
         if (c.state != mayhem::sim::CylinderState::Held &&
             c.state != mayhem::sim::CylinderState::Removed) {
           nearest = std::min(nearest, std::hypot(c.position[0] - pose.x, c.position[1] - pose.y));
@@ -1208,7 +925,7 @@ void PhysicsWorld::Publish() {
                                arm::ComponentPose(a, arm::Component::kCarriage),
                                arm::ComponentPose(a, arm::Component::kEndEffector)});
   // Coral: every piece (loose, held, on a branch), as the rigid bodies the sim moves.
-  const std::vector<frc::Pose3d> coral = mayhem::sim::ToPoses(m_coralPieces->Poses());
+  const std::vector<frc::Pose3d> coral = mayhem::sim::ToPoses(m_game->Coral().Poses());
   m_coralLog.Set(coral);
   std::vector<frc::Translation3d> coralPoints;
   for (const auto& p : coral) {
@@ -1217,18 +934,18 @@ void PhysicsWorld::Publish() {
   m_fuelLog.Set(coralPoints);
   // Algae: on the reefs and staged, loose (carpet and air), and in the end effector.
   std::vector<frc::Translation3d> algae;
-  for (const auto& f : m_fixedAlgae) {
+  for (const auto& f : m_game->ReefAndStagedAlgae()) {
     if (f.present) {
       algae.push_back(
           frc::Translation3d{units::meter_t{f.x}, units::meter_t{f.y}, units::meter_t{f.z}});
     }
   }
-  for (const auto& p : m_algaeBalls->GroundPositions()) {
+  for (const auto& p : m_game->Algae().GroundPositions()) {
     algae.push_back(
         frc::Translation3d{units::meter_t{p[0]}, units::meter_t{p[1]}, units::meter_t{p[2]}});
   }
   std::vector<frc::Translation3d> flying;
-  for (const auto& p : m_algaeBalls->FlyingPositions()) {
+  for (const auto& p : m_game->Algae().FlyingPositions()) {
     flying.push_back(
         frc::Translation3d{units::meter_t{p[0]}, units::meter_t{p[1]}, units::meter_t{p[2]}});
     algae.push_back(flying.back());

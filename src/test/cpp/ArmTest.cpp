@@ -13,7 +13,7 @@
 #include <gtest/gtest.h>
 
 #include "FieldConstants.h"
-#include "sim/Reefscape2025.h"
+#include "mayhem/games/reefscape2025.hpp"
 #include "subsystems/ReefClearance.h"
 #include "subsystems/ScoringTargets.h"
 #include "subsystems/Superstructure.h"
@@ -24,6 +24,7 @@
 #include "subsystems/arm/WristConstants.h"
 
 namespace sp = arm_setpoints;
+namespace reefscape = mayhem::games::reefscape2025;
 
 namespace {
 /** Robot-frame point to field frame at {@code robot}. */

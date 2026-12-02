@@ -7,16 +7,16 @@
 
 #pragma once
 
+#include "mayhem/games/reefscape2025.hpp"
 #include "subsystems/AntiTip.h"
-
 #include "subsystems/arm/ArmKinematics.h"
 
 /**
- * Physical parameters of the simulated robot and the 2025 REEFSCAPE game pieces: what the physics
- * engine (mayhem::sim, vendored from Mayhem) needs that is not already in the robot's own
- * constants. Motor configs, gear ratios, gains and current limits always come from the real
- * constants files, so tuning those in simulation tunes the robot. The arm's geometry and mass
- * model are shared with the robot code (subsystems/arm/ArmKinematics.h).
+ * Physical parameters of the simulated robot: what the physics engine (mayhem::sim, vendored from
+ * Mayhem) needs that is not already in the robot's own constants. The game (field, coral, algae)
+ * is Mayhem's: mayhem::games::reefscape2025. Motor configs, gear ratios, gains and current limits
+ * always come from the real constants files, so tuning those in simulation tunes the robot. The
+ * arm's geometry and mass model are shared with the robot code (subsystems/arm/ArmKinematics.h).
  *
  * Masses are from the CAD (00. Main Unconstrained.glb: each part's volume x its material's
  * density, COTS motors at catalog weight). Items marked "not in CAD" are things the CAD does not
@@ -104,8 +104,6 @@ inline constexpr double kSlidingLoadTorque = 0.05;
 }  // namespace mechanisms
 
 namespace coral {
-/** Coral: 11.875 in x 4.5 in OD PVC tube. */
-inline constexpr double kMassKg = 1.5 * kLbToKg;
 /** Travel inside the end effector from first contact to seated. */
 inline constexpr double kTravelM = 0.20;
 /** Coral held by the end effector is scored on a branch if its tip is this close to the tip. */
@@ -120,13 +118,10 @@ inline constexpr double kStationCaptureM = 0.30;
 }  // namespace coral
 
 namespace algae {
-/** Algae: 16.25 in playground ball. */
-inline constexpr double kRadiusM = arm::kAlgaeRadiusM;
-inline constexpr double kMassKg = 1.4 * kLbToKg;
-inline constexpr double kRestitution = 0.55;
-inline constexpr double kRollingFriction = 0.04;
-inline constexpr double kDragCoefficient = 0.5;
-inline constexpr double kMagnusCoefficient = 0.0;
+/** Algae: the game's ball (mayhem::games::reefscape2025::algae). */
+inline constexpr double kRadiusM = mayhem::games::reefscape2025::algae::kRadiusM;
+static_assert(kRadiusM == arm::kAlgaeRadiusM);
+inline constexpr double kRestitution = mayhem::games::reefscape2025::algae::kRestitution;
 /**
  * The flex wheels grip an algae they touch from the mouth side once their surface moves inward at
  * least this fast (m/s); slower, or touching from anywhere else, they just push it.
