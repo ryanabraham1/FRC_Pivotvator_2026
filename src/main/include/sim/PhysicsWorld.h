@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <numbers>
@@ -22,31 +23,18 @@
 #include <ctre/phoenix6/TalonFX.hpp>
 
 #include "logging/Logger.h"
+#include "mayhem/games/reefscape2025.hpp"
 #include "mayhem/sim/battery.hpp"
 #include "mayhem/sim/canrange.hpp"
-#include "mayhem/sim/cylinder_pieces.hpp"
-#include "mayhem/sim/field.hpp"
-#include "mayhem/sim/game_pieces.hpp"
 #include "mayhem/sim/mechanisms.hpp"
+#include "mayhem/sim/phoenix6_robot.hpp"
 #include "mayhem/sim/swerve.hpp"
-#include "mayhem/sim/talonfx.hpp"
 #include "subsystems/arm/ArmKinematics.h"
 
 namespace sim {
 
 /** The simulated mechanisms, one plant each. */
 enum class Mechanism { kPivot, kElevator, kWrist, kCoralRollers, kAlgaeRoller };
-
-/**
- * The drivetrain's side of the simulation. Phoenix applies the drivetrain's request and samples
- * odometry on its 250 Hz odometry thread; the world calls this every 4 ms of simulated time
- * instead.
- */
-class DriveHooks {
- public:
-  virtual ~DriveHooks() = default;
-  virtual void ControlTick(double fpgaSeconds) = 0;
-};
 
 /** Perturbations of the nominal robot, for Monte Carlo runs. */
 struct Perturbation {
@@ -57,15 +45,15 @@ struct Perturbation {
   double stationDelayScale = 1;
 };
 
-/** What happened during a run, for tests, the Mayhem sim proof and Monte Carlo reports. */
-struct Metrics {
+/**
+ * What happened during a run, for tests, the Mayhem sim proof and Monte Carlo reports: the game's
+ * record (points, what was scored, events; mayhem::games::reefscape2025::Score) and the robot's.
+ */
+struct Metrics : mayhem::games::reefscape2025::Score {
   // Field names the Mayhem review probe reads: shotsFired = pieces released at a scoring pose,
   // intaked = pieces picked up, scoredOwnHub = pieces scored for our alliance.
-  int shotsFired = 0, intaked = 0, scoredOwnHub = 0;
-  std::array<int, 4> coralScored{};  // L1..L4
-  int algaeNet = 0, algaeProcessor = 0, coralMissed = 0, algaeMissed = 0;
-  int points = 0, autoPoints = 0;
-  bool left = false;  // left the starting zone in auto
+  int shotsFired = 0, intaked = 0;
+  int algaeMissed = 0;
   int wallHits = 0, reefHits = 0, obstacleHits = 0;
   /** The end effector (or a held algae) driven into the carpet or the bumpers. */
   int armHits = 0;
@@ -78,8 +66,6 @@ struct Metrics {
    * is wedged against the pipes behind it, so it stays, and a coral cannot go past it.
    */
   int algaePressed = 0;
-  /** Corals let go at a branch an algae still sat on (they don't go on). */
-  int coralBlockedByAlgae = 0;
   /** Staged algae knocked off their coral (picking up a staged coral does this on purpose). */
   int stagedAlgaeKnockedOff = 0;
   double minArmClearance = 1;
@@ -93,16 +79,14 @@ struct Metrics {
   double unsupportedSeconds = 0;
   bool tippedOver = false, brownedOut = false;
   std::map<std::string, int> contacts;
-  /** Each hit or event worth reading: "<what> at t=<s> robot (x, y, heading) ...", in order. */
-  std::vector<std::string> hits;
-  /** Each score: "<piece> <where> at t=<s>". */
-  std::vector<std::string> scores;
 };
 
 /**
- * The simulated robot and field: mayhem::sim (vendored from Mayhem) running the drivetrain, the
- * pivot / elevator / wrist (coupled through the CAD mass model), the rollers, the battery, the
- * REEFSCAPE field and every coral and algae, on simulated time. The robot code keeps commanding its
+ * The simulated robot on Mayhem (vendored): the drivetrain, the pivot / elevator / wrist (coupled
+ * through the CAD mass model), the rollers and the battery, playing the REEFSCAPE game
+ * (mayhem::games::reefscape2025: the field, every coral and algae, scoring), on simulated time.
+ * This class is only what is particular to this robot: its mechanisms, and how its arm and end
+ * effector meet the game's pieces and field. The robot code keeps commanding its
  * real Phoenix devices; each loop the world reads every motor's applied control into Mayhem's
  * TalonFX emulator (configured from the same TalonFXConfiguration) and steps 20 x 1 ms.
  *
@@ -117,7 +101,7 @@ class PhysicsWorld {
   /** Whether the next world has the REEFSCAPE field (walls, reefs, stations, pieces) or is an
    * empty carpet (unit tests of robot logic). */
   static void SetNextFieldEnabled(bool enabled);
-  bool FieldEnabled() const { return m_fieldEnabled; }
+  bool FieldEnabled() const { return m_game->FieldEnabled(); }
 
   void AttachMotor(Mechanism mechanism, ctre::phoenix6::hardware::TalonFX& device,
                    const ctre::phoenix6::configs::TalonFXConfiguration& config,
@@ -132,7 +116,14 @@ class PhysicsWorld {
   void SetMechanismPosition(const ctre::phoenix6::hardware::TalonFX& device, double rotations);
 
   mayhem::sim::SwerveSim& Swerve() { return *m_swerve; }
-  void SetDriveHooks(DriveHooks* hooks) { m_driveHooks = hooks; }
+  /**
+   * The drivetrain's side of the simulation (mayhem::sim::phoenix6::DrivetrainSim::ControlTick):
+   * Phoenix applies the drivetrain's request and samples odometry on its 250 Hz thread; the world
+   * calls this every 4 ms of simulated time instead. Empty: none.
+   */
+  void SetControlTick(std::function<void(double fpgaSeconds)> tick) {
+    m_controlTick = std::move(tick);
+  }
 
   /** One robot loop of physics (20 x 1 ms). Called from Robot::SimulationPeriodic. */
   void Step(double loopSeconds);
@@ -147,7 +138,7 @@ class PhysicsWorld {
   arm::ArmState ArmTrue() const;
   bool HoldsCoral() const { return m_coral.state != Held::kNone; }
   /** Every coral on the field (tests and traces). */
-  const mayhem::sim::CylinderPieces& CoralPieces() const { return *m_coralPieces; }
+  const mayhem::sim::CylinderPieces& CoralPieces() const { return m_game->Coral(); }
   /** Coral roller position (roller rotations; positive pulls in through the open end). */
   double CoralRollerRotations() const { return m_coralRoller.Position() / (2 * std::numbers::pi); }
   /**
@@ -175,11 +166,13 @@ class PhysicsWorld {
   const Perturbation& GetPerturbation() const { return m_perturbation; }
   double SimSeconds() const { return m_time; }
   /** Branch occupancy for an alliance: [face][left?0:1][level L2..L4 = 0..2]. */
-  bool BranchScored(bool red, int face, bool left, int level) const;
+  bool BranchScored(bool red, int face, bool left, int level) const {
+    return m_game->BranchScored(red, face, left, level);
+  }
   /** Loose algae in flight: x, y, z, vx, vy, vz each (tests). */
   std::vector<std::array<double, 6>> GetAlgaeBallsForTest() const {
     std::vector<std::array<double, 6>> out;
-    for (const auto& b : m_algaeBalls->Balls()) {
+    for (const auto& b : m_game->Algae().Balls()) {
       if (b.state == mayhem::sim::PieceState::Flying) {
         out.push_back({b.position[0], b.position[1], b.position[2], b.velocity[0], b.velocity[1],
                        b.velocity[2]});
@@ -190,20 +183,12 @@ class PhysicsWorld {
 
  private:
   PhysicsWorld();
-  struct MotorEntry;
   enum class Held { kNone, kEntering, kSeated, kLeaving };
   struct HeldPiece {
     Held state = Held::kNone;
     double s = 0;  // m from seated, toward the outside
   };
-  struct FixedAlgae {
-    double x, y, z;
-    bool present = true;
-    /** The end effector is pressing it further into the reef (counted once per press). */
-    bool pressed = false;
-  };
 
-  void ReadControls();
   void StepMechanisms(double dt, double bus);
   void ApplyArmLoadToChassis();
   /** What the end effector holds, as a payload on the arm. */
@@ -212,69 +197,52 @@ class PhysicsWorld {
   void StepCoral(double dt);
   void StepAlgae(double dt);
   void CheckHeldAlgaeBargeContact();
-  void StepAlgaeFlight(double dt);
-  // Coral (PhysicsWorldCoral.cpp): every coral is a rigid cylinder (mayhem::sim::CylinderPieces)
+  // Coral (PhysicsWorldCoral.cpp): every coral is a rigid cylinder (the game's CylinderPieces)
   // pushed by the bumpers, the arm and the end effector and stopped by the reef's pipes; the end
   // effector's wheels take one only when it reaches them lined up, and one that goes onto a
   // branch slides down the pipe.
+  /** The coral solver's parameters: this robot's chassis box and the push its bumpers give. */
+  static mayhem::sim::CylinderParams CoralParams();
   void SetupCoral();
   void UpdateCoralColliders(double dt);
   /** A loose coral reaching an opening of the coral path, lined up, while the wheels pull that way.
    */
   bool TryIntakeCoral(double volts);
   void StepStation(double dt, double volts);
-  /** The reef algae that starts on this face is still there. */
-  bool ReefAlgaePresent(bool red, int face) const;
-  int m_blockedPiece = -1;
-  void StepLooseCoral(double dt);
-  void StepCoralOnBranches(double dt);
   /** Out of the wheels through the open end (+1) or the far end (-1). */
   void ReleaseCoral(int side = 1);
-  /**
-   * A coral (centre c, axis d) whose bore a free branch's tip is going into, lined up with the
-   * pipe: onto the branch it goes, sliding down it. Returns true if it did.
-   */
-  bool TryBranch(int piece, const mayhem::sim::Vec3& c, const mayhem::sim::Vec3& d,
-                 const mayhem::sim::Vec3& velocity);
   mayhem::sim::Vec3 CoralDirectionWorld() const;
   mayhem::sim::Vec3 HeldCoralCenter() const;
   void ReleaseAlgae();
   /** End-effector frame (along, up, lateral) to world, and back, at the robot's true pose. */
   mayhem::sim::Vec3 EeToWorld(const arm::ArmState& a, const mayhem::sim::Vec3& e) const;
   mayhem::sim::Vec3 WorldToEe(const arm::ArmState& a, const mayhem::sim::Vec3& w) const;
-  void AddPoints(int points, const std::string& what);
   void UpdateMetrics(double dt);
   void Publish();
-  MotorEntry* Find(const ctre::phoenix6::hardware::TalonFX& device) const;
-  double RollerVolts(Mechanism mechanism) const;
   bool WeAreRed() const;
   /** World point of a robot-frame arm point (x forward, z up) at the robot's true pose. */
   mayhem::sim::Vec3 ArmPointWorld(arm::Point p) const;
   mayhem::sim::Vec3 EndEffectorDirectionWorld() const;
 
   Perturbation m_perturbation;
-  std::vector<std::unique_ptr<MotorEntry>> m_motors;
+  mayhem::sim::phoenix6::MotorBank<Mechanism> m_motors;
   mayhem::sim::Arm m_pivotPlant;
   mayhem::sim::Elevator m_elevatorPlant;
   mayhem::sim::Arm m_wristPlant;
   mayhem::sim::Roller m_coralRoller, m_algaeRoller;
   std::unique_ptr<mayhem::sim::SwerveSim> m_swerve;
   mayhem::sim::Battery m_battery;
-  mayhem::sim::Terrain m_terrain;
-  mayhem::sim::Obstacles m_obstacles;
-  std::unique_ptr<mayhem::sim::GamePieces> m_algaeBalls;
-  std::vector<bool> m_algaeScoredInNet;
-  std::vector<bool> m_algaeTouchingNet;
+  mayhem::sim::phoenix6::Brownout m_brownout;
+  Metrics m_metrics;
+  /** The game: field, coral, algae, scoring. Records into m_metrics. */
+  std::unique_ptr<mayhem::games::reefscape2025::Game> m_game;
   int m_robotIndex = 0;
-  DriveHooks* m_driveHooks = nullptr;
+  std::function<void(double)> m_controlTick;
   bool m_keepPoseOnReset = false;
-  bool m_fieldEnabled = true;
-  bool m_brownedOut = false;
   bool m_wasBeached = false;
   bool m_wasAuto = false;
   arm::Point m_stowedArmCom;
   double m_time = 0;
-  double m_stationTimer = 0;
 
   HeldPiece m_coral, m_algae;
   /** The gripped algae's centre in the end-effector frame (along, up, lateral). */
@@ -292,11 +260,7 @@ class PhysicsWorld {
   bool m_armInReef = false, m_armInBarge = false;
   // Contact slop for the sampled arm outline and the polygonal net surface.
   static constexpr double kArmContactSlopM = 0.007;
-  struct ArmFieldOverlap {
-    double reef = 0;
-    double barge = 0;
-  };
-  ArmFieldOverlap ArmOverlap(const arm::ArmState& state) const;
+  mayhem::games::reefscape2025::SolidOverlap ArmOverlap(const arm::ArmState& state) const;
   double HeldCoralPostOverlap(const arm::ArmState& state, double offset) const;
   void RecordArmFieldContact(bool reef, bool barge);
   bool m_coralInPost = false;
@@ -304,9 +268,6 @@ class PhysicsWorld {
   /** The two coral CANranges (the coral Talon's remote hardware limits), at their 100 Hz. */
   mayhem::sim::CanRange m_openRange, m_farRange;
 
-  std::unique_ptr<mayhem::sim::CylinderPieces> m_coralPieces;
-  /** The field for coral: walls, stations, the reef's base, trough and core (pipes: colliders). */
-  mayhem::sim::Obstacles m_coralObstacles;
   int m_coralRobot = 0;
   struct CoralColliders {
     int elevator = -1, eeBody = -1, eeLeft = -1, eeRight = -1, held = -1;
@@ -320,34 +281,7 @@ class PhysicsWorld {
   } m_framePrev;
   mayhem::sim::Vec3 m_heldCoralVelocity{0, 0, 0};
   int m_heldCoralPiece = -1;
-  /** Staged coral and the algae balanced on it (m_fixedAlgae index). */
-  struct StagedCoral {
-    int piece, algae;
-    double x, y;
-    bool knocked = false;
-  };
-  std::vector<StagedCoral> m_stagedCoral;
-  /** Coral our robot let go of, watched until it scores or lands. */
-  struct Shot {
-    int piece;
-    double time;
-  };
-  std::vector<Shot> m_shots;
-  /** A coral on a branch: s from the tip down the pipe (its centre), v down it. */
-  struct OnBranch {
-    int piece, alliance, face, side, level;
-    mayhem::sim::Vec3 tip, up;  // the pipe's tip, and its direction (toward the tip)
-    double s, v, sMax;
-    int collider;
-    bool resting = false, counted = false;
-  };
-  std::vector<OnBranch> m_onBranch;
-  std::vector<FixedAlgae> m_fixedAlgae;
-  /** [alliance][face][side][L2..L4] */
-  std::array<std::array<std::array<std::array<bool, 3>, 2>, 6>, 2> m_branches{};
-  std::array<int, 2> m_trough{};
 
-  Metrics m_metrics;
   std::set<std::string> m_touching;
 
   logging::Output<frc::Pose3d> m_poseLog{"Sim/RobotPose"};

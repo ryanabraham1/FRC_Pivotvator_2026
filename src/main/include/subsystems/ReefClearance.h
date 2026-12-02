@@ -46,20 +46,16 @@ inline constexpr double kPoseMarginM = 0.002;
  * a pipe, so estimate noise alone would otherwise stop and restart the arm every few loops.
  */
 inline constexpr double kPoseNoiseM = 0.015;
-inline constexpr double kPipeRadiusM = 0.021;
+// The reef's pipes and base, as the field has them (Mayhem's game, the same the simulator uses).
+inline constexpr double kPipeRadiusM = mayhem::games::reefscape2025::reef::kPipeRadiusM;
 /** The base under the trough: flats 0.82 m from the centre, up to 0.47 m. */
-inline constexpr double kBaseApothemM = 0.82, kBaseTopM = 0.47;
+inline constexpr double kBaseApothemM = mayhem::games::reefscape2025::reef::kBaseApothemM,
+                        kBaseTopM = mayhem::games::reefscape2025::reef::kBaseTopM;
 
 /** One branch's pipes (r out from the reef centre along the face normal, z up). */
-struct Pipe {
-  double r0, z0, r1, z1;
-};
-inline constexpr std::array<Pipe, 5> kBranchPipes = {{{0.537, 0.46, 0.537, 1.45},
-                                                      {0.537, 0.625, 0.776, 0.795},
-                                                      {0.537, 1.03, 0.776, 1.20},
-                                                      {0.537, 1.38, 0.78, 1.58},
-                                                      {0.78, 1.58, 0.78, 1.83}}};
-inline constexpr std::size_t kL4Post = 4;
+using Pipe = mayhem::games::reefscape2025::reef::Pipe;
+inline constexpr auto kBranchPipes = mayhem::games::reefscape2025::reef::kBranchPipes;
+inline constexpr std::size_t kL4Post = mayhem::games::reefscape2025::reef::kL4Post;
 
 struct Interval {
   double lo, hi;
