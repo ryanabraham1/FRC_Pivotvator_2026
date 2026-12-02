@@ -19,7 +19,7 @@ namespace {
 
 namespace p6 = mayhem::sim::phoenix6;
 
-p6::DrivetrainConstants Constants() {
+mayhem::sim::swerve::DrivetrainConstants Constants() {
   using Module = std::remove_cvref_t<decltype(TunerConstants::FrontLeft)>;
   // Voltage closed loops; the drive request does not enable FOC (no Phoenix Pro license).
   return p6::DrivetrainConstantsFrom<Module>(
