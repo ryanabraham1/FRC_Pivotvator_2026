@@ -3256,7 +3256,7 @@
         "inputs": [
           {
             "key": "stationPressed",
-            "name": "Left trigger pressed (coral station intake)",
+            "name": "Left trigger held (coral station intake)",
             "type": "boolean",
             "initial": false,
             "category": "operator",
@@ -3274,7 +3274,7 @@
           },
           {
             "key": "groundPressed",
-            "name": "Left bumper pressed (ground coral intake)",
+            "name": "Left bumper held (ground coral intake)",
             "type": "boolean",
             "initial": false,
             "category": "operator",

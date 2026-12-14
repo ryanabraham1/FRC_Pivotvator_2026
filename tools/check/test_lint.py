@@ -4,6 +4,7 @@
     python3 tools/check/test_lint.py
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -87,6 +88,21 @@ class LintTest(unittest.TestCase):
         self.write("src/main/cpp/Arm.cpp", "void Arm() { phoenix_util::RegisterSignals(100_Hz, {&a}); }\n")
         self.assertEqual(self.rules()[0], [])
         del os.environ["NO_TEST_REASON"]
+
+    def test_a_button_held_for_a_state_is_named_held(self):
+        machine = {"id": "Superstructure", "inputs": [
+            {"key": "stationPressed", "name": "Left trigger pressed (coral station intake)"},
+            {"key": "stationReleased", "name": "Left trigger released"}],
+            "transitions": [{"from": "INTAKE", "to": "STOW", "condition": {"kind": "any", "conditions": [
+                {"kind": "signal", "key": "hasCoral"}, {"kind": "signal", "key": "stationReleased"}]}}]}
+        project = {"extensions": {"machines": [machine]}}
+        self.write("robot.mayhem.json", json.dumps(project))
+        self.commit("names")
+        self.assertIn("held-input", self.rules()[0])
+        machine["inputs"][0]["name"] = "Left trigger held (coral station intake)"
+        self.write("robot.mayhem.json", json.dumps(project))
+        self.commit("held")
+        self.assertNotIn("held-input", self.rules()[0])
 
     def test_tool_suites_may_be_disabled(self):
         self.write("src/test/cpp/BehaviorTrace.cpp", "TEST(BehaviorTrace, DISABLED_EveryAuto) {}\n")

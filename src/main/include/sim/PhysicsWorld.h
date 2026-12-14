@@ -162,7 +162,7 @@ class PhysicsWorld {
   /** Puts an algae in the end effector (tests). */
   void PreloadAlgae();
   /** Places a loose coral / algae on the carpet (tests). */
-  void PlaceCoral(double x, double y);
+  void PlaceCoral(double x, double y, double yaw = 0.0);
   /** Takes the staged coral nearest (x, y) off the field with its algae (another robot took it). */
   void RemoveStagedCoral(double x, double y);
   void PlaceAlgae(double x, double y);

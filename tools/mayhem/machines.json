@@ -11,7 +11,7 @@
       "inputs": {
         "operator": {
           "stationPressed": {
-            "name": "Left trigger pressed (coral station intake)",
+            "name": "Left trigger held (coral station intake)",
             "event": true
           },
           "stationReleased": {
@@ -19,7 +19,7 @@
             "event": true
           },
           "groundPressed": {
-            "name": "Left bumper pressed (ground coral intake)",
+            "name": "Left bumper held (ground coral intake)",
             "event": true
           },
           "groundReleased": {
