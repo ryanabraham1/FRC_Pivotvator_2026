@@ -78,7 +78,16 @@ inline bool CapsuleAt(const Pipe& p, double rho, double z, double& lo, double& h
   lo = std::numeric_limits<double>::infinity();
   hi = -lo;
   constexpr int kSamples = 32;
-  for (int k = 0; k <= kSamples; k++) {
+  // Only the samples within rho of z can count: start and stop one sample beyond where the line
+  // crosses z -+ rho (each sample is still checked below, so the result is the same as scanning
+  // them all; this runs ~10^5 times a loop).
+  int first = 0, last = kSamples;
+  if (p.z1 != p.z0) {
+    const double ta = (z - rho - p.z0) / (p.z1 - p.z0), tb = (z + rho - p.z0) / (p.z1 - p.z0);
+    first = std::max(0, static_cast<int>(std::floor(std::min(ta, tb) * kSamples)) - 1);
+    last = std::min(kSamples, static_cast<int>(std::ceil(std::max(ta, tb) * kSamples)) + 1);
+  }
+  for (int k = first; k <= last; k++) {
     const double t = static_cast<double>(k) / kSamples;
     const double r = p.r0 + (p.r1 - p.r0) * t, zs = p.z0 + (p.z1 - p.z0) * t;
     const double dz = zs - z;

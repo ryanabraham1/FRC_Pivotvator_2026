@@ -8,7 +8,9 @@
 // The pivotvator's kinematics, mass model and setpoints against the field geometry: every scoring
 // pose puts the piece where the field needs it, from where ScoringTargets stands the robot.
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include <gtest/gtest.h>
 
@@ -269,6 +271,44 @@ TEST(ArmSetpointTest, StagedAlgaePoseTakesTheAlgaeOverItsCoral) {
   }
   // The bumpers stay off the coral too.
   EXPECT_GT(coralX - coralR - arm::kBumperHalfLengthM, 0.05);
+}
+
+// CapsuleAt scans only the samples near z; it gives exactly what scanning every sample gives.
+TEST(ReefClearanceTest, CapsuleAtMatchesAFullScan) {
+  namespace rc = reef_clearance;
+  const auto fullScan = [](const rc::Pipe& p, double rho, double z, double& lo, double& hi) {
+    lo = std::numeric_limits<double>::infinity();
+    hi = -lo;
+    for (int k = 0; k <= 32; k++) {
+      const double t = static_cast<double>(k) / 32;
+      const double r = p.r0 + (p.r1 - p.r0) * t, zs = p.z0 + (p.z1 - p.z0) * t;
+      const double dz = zs - z;
+      if (std::abs(dz) > rho) {
+        continue;
+      }
+      const double w = std::sqrt(rho * rho - dz * dz);
+      lo = std::min(lo, r - w);
+      hi = std::max(hi, r + w);
+    }
+    return lo <= hi;
+  };
+  int hits = 0;
+  for (const auto& pipe : rc::kBranchPipes) {
+    for (double rho : {rc::kPipeRadiusM, rc::kPipeRadiusM + rc::kMarginM, 0.2}) {
+      for (int i = 0; i <= 2500; i++) {
+        const double z = -0.1 + 2.1 * i / 2500;
+        double lo = 0, hi = 0, wantLo = 0, wantHi = 0;
+        const bool want = fullScan(pipe, rho, z, wantLo, wantHi);
+        ASSERT_EQ(rc::detail::CapsuleAt(pipe, rho, z, lo, hi), want) << z;
+        if (want) {
+          hits++;
+          ASSERT_EQ(lo, wantLo) << z;  // exactly: the same samples, the same arithmetic
+          ASSERT_EQ(hi, wantHi) << z;
+        }
+      }
+    }
+  }
+  EXPECT_GT(hits, 1000);
 }
 
 // Every reef scoring pose is clear of the reef's pipes and base at the standoff it scores from
