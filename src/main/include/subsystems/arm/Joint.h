@@ -40,6 +40,11 @@ class Joint {
   /** Within tolerance of the requested position and nearly stopped. */
   bool AtPosition() const { return AtPosition(m_requested); }
   bool AtPosition(double position) const;
+  /**
+   * Where to hold the joint still: its setpoint if it is resting there (moving the setpoint to
+   * the measured position would nudge it by the difference), else where it is.
+   */
+  double HoldPosition() const { return AtPosition() ? m_requested : Position(); }
   const JointInputs& Inputs() const { return m_inputs; }
   double Tolerance() const { return m_tolerance; }
 

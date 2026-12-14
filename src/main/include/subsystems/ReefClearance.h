@@ -70,6 +70,11 @@ struct Facing {
   double towardReef = 0;
   /** That face's algae height (m), or < 0 for none to count. */
   double algaeHeight = -1;
+  /**
+   * The end effector holds a coral. The L4 post can then only go into the coral's bore, lined up
+   * with it, which no move does: the channel between the wheel stacks is not open to the post.
+   */
+  bool holdingCoral = false;
 };
 
 namespace detail {
@@ -98,8 +103,8 @@ inline void AddPoint(double u, double z, bool inChannel, const Facing& f, double
   // Robot centre at r = apothem + half bumper + gap, so the point is at r = that - u.
   const double offset = u - field_constants::reef::kFaceApothem - arm::kBumperHalfLengthM;
   for (std::size_t i = 0; i < kBranchPipes.size(); i++) {
-    if (inChannel && i == kL4Post) {
-      continue;  // the post goes in between the wheel stacks, into the coral
+    if (inChannel && i == kL4Post && !f.holdingCoral) {
+      continue;  // the post goes in between the wheel stacks (where a scored coral was)
     }
     double lo = 0, hi = 0;
     if (CapsuleAt(kBranchPipes[i], kPipeRadiusM + margin, z, lo, hi)) {

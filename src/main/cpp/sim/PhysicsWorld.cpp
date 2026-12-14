@@ -366,6 +366,14 @@ void PhysicsWorld::Step(double loopSeconds) {
         m_swerve->SetPose(poseBefore.x, poseBefore.y, poseBefore.yaw, &m_game->FieldTerrain());
       }
     }
+    if (std::getenv("REEF_DBG") && m_time > 1.1 && m_time < 1.4) {  // DEBUG-TEMP
+      const auto a1 = ArmTrue();
+      std::printf("DBG SIM t=%.3f armBlock=%d driveBlock=%d before=%.3f/%.4f/%.3f after=%.3f/%.4f/%.3f pose %.4f,%.4f,%.4f -> %.4f,%.4f,%.4f\n",
+                  m_time, armBlock.blocked, driveBlock.blocked, armBefore.pivot / arm::kDeg,
+                  armBefore.extension, armBefore.wrist / arm::kDeg, a1.pivot / arm::kDeg,
+                  a1.extension, a1.wrist / arm::kDeg, poseBefore.x, poseBefore.y, poseBefore.yaw,
+                  m_swerve->Pose3().x, m_swerve->Pose3().y, m_swerve->Pose3().yaw);
+    }
     RecordArmFieldContact(armBlock, driveBlock);
     StepGame(kDt);
     const double current = m_motors.AddSupplyCurrent(m_swerve->TotalSupplyCurrent());

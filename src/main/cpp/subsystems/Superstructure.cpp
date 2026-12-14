@@ -166,10 +166,18 @@ std::vector<arm::ArmState> Superstructure::RemainingArmPath() const {
   const auto lerp = [](double a, double b, double t) { return a + (b - a) * t; };
   constexpr int kSamples = 10;
   if (m_pivotNear) {
-    for (int i = 0; i <= kSamples; i++) {
-      const double t = static_cast<double>(i) / kSamples;
-      path.push_back({lerp(now.pivot, goal.pivot, t), lerp(now.extension, goal.extension, t),
-                      lerp(now.wrist, goal.wrist, t)});
+    // Elevator and wrist each straight to the goal (ApplyArm, EXTENDING), at their own speeds:
+    // either may get there first (the wrist turning with the elevator still out, or the other way
+    // round), so every mix of the two along the way. The pivot (a few degrees) goes with the one
+    // that is further along.
+    constexpr int kExtensionSamples = 5;
+    for (int i = 0; i <= kExtensionSamples; i++) {
+      for (int j = 0; j <= kSamples; j++) {
+        const double te = static_cast<double>(i) / kExtensionSamples;
+        const double tw = static_cast<double>(j) / kSamples;
+        path.push_back({lerp(now.pivot, goal.pivot, std::max(te, tw)),
+                        lerp(now.extension, goal.extension, te), lerp(now.wrist, goal.wrist, tw)});
+      }
     }
     return path;
   }
@@ -264,6 +272,7 @@ void Superstructure::UpdateReef() {
   // A goal that is itself into the face's algae (knocking it off on purpose, or taking it): the
   // algae doesn't count.
   rc::Facing f = facing;
+  f.holdingCoral = HasCoral();
   if (m_knockReefAlgae) {
     f.algaeHeight = -1;  // to be swept off (SetKnockReefAlgae)
   }
@@ -299,6 +308,11 @@ void Superstructure::UpdateReef() {
     m_reefClear = !rc::IsBlocked(blocked, gap);
   }
   m_reefClearedFor = m_reefClear ? goalName : std::string_view{};
+  if (std::getenv("REEF_DBG")) {  // DEBUG-TEMP
+    std::printf("DBG goal=%s committed=%d clear=%d gap=%.3f pivotNear=%d phase=%s\n",
+                std::string{goalName}.c_str(), committed, m_reefClear, gap, m_pivotNear,
+                std::string{ArmPhaseName()}.c_str());
+  }
   if (m_reefClear) {
     m_reefFree = rc::FreeAround(blocked, gap);
     return;
@@ -408,7 +422,7 @@ void Superstructure::UpdateArmMachine(bool enabled) {
   in.atGoal = atGoal;
   m_armMachine.Settle();
   if (m_armMachine.Is(ArmPhase::RETRACTING) && before != ArmPhase::RETRACTING) {
-    m_retractHoldPivot = m_pivot.Position();
+    m_retractHoldPivot = m_pivot.HoldPosition();
   }
 }
 
@@ -484,10 +498,10 @@ void Superstructure::ApplyArm() {
   const double travelWrist = holdWrist ? m_wristHeldAt : swingWrist;
   // Where the elevator and wrist stopped when the arm had to hold at the reef (kept until it
   // moves).
-  const auto holdReefPose = [this](const arm::ArmState& at) {
+  const auto holdReefPose = [this]() {
     if (!m_reefHoldValid) {
-      m_reefHoldExtension = at.extension;
-      m_reefHoldWrist = at.wrist;
+      m_reefHoldExtension = m_elevator.HoldPosition();
+      m_reefHoldWrist = m_wrist.HoldPosition() * kTwoPi;
       m_reefHoldValid = true;
     }
   };
@@ -502,6 +516,11 @@ void Superstructure::ApplyArm() {
                                        .goalWrist = goal.wrist,
                                        .rearBarge = rearBarge,
                                        .holdingAlgae = HasAlgae()});
+    if (std::getenv("REEF_DBG")) {  // DEBUG-TEMP
+      std::printf("DBG cmd pivot=%.2f ext=%.3f->%.3f wrist=%.2f->%.2f holdpiv=%.2f\n",
+                  pivotTarget / arm::kDeg, extension, plan.extension, wristTarget / arm::kDeg,
+                  plan.wrist / arm::kDeg, m_retractHoldPivot * 360);
+    }
     m_elevator.SetPosition(plan.extension, elevatorFf);
     if (rearBarge) {
       // The loaded wrist turns nearly a quarter rotation as the chassis backs toward the net.
@@ -510,6 +529,10 @@ void Superstructure::ApplyArm() {
       m_wrist.SetPosition(ToRotations(plan.wrist), wristFf);
     }
   };
+  if (std::getenv("REEF_DBG")) {  // DEBUG-TEMP
+    std::printf("DBG apply phase=%s now=%.2f/%.3f/%.2f\n", std::string{ArmPhaseName()}.c_str(),
+                now.pivot / arm::kDeg, now.extension, now.wrist / arm::kDeg);
+  }
   switch (m_armMachine.Current()) {
     case ArmPhase::RETRACTING:
       // The pivot holds, or (back L4 at the reef) tilts forward out from over it.
@@ -521,7 +544,7 @@ void Superstructure::ApplyArm() {
         // elevator straight in, the end effector coming down the reef's face through the algae.
         // Tilted a little off the scoring angle: straight down, the end effector grazes the
         // branch it just scored on.
-        holdReefPose(now);
+        holdReefPose();
         const double knockPivot = m_retractHoldPivot - sp::kKnockTiltDeg / 360.0;
         m_pivot.SetPosition(knockPivot, pivotFf, pivot::kCruiseRotPerS, m_pivotAccel);
         command(knockPivot * kTwoPi, safeExtension, m_reefHoldWrist);
@@ -533,7 +556,7 @@ void Superstructure::ApplyArm() {
       } else {
         // Still at the reef: the elevator and wrist hold too (coming in, the end effector would
         // slide down the elevator through a high algae under L4).
-        holdReefPose(now);
+        holdReefPose();
         command(
             m_retractHoldPivot * kTwoPi,
             m_reefTilt ? std::min(m_reefHoldExtension, m_reefTiltExtension) : m_reefHoldExtension,
