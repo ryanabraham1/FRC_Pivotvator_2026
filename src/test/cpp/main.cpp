@@ -13,12 +13,13 @@
 #include <gtest/gtest.h>
 #include <hal/HALBase.h>
 
+#include "TestUtil.h"
 #include "logging/Logger.h"
 
 int main(int argc, char** argv) {
   HAL_Initialize(500, 0);
-  // Tests don't write log files unless asked to.
-  setenv("ROBOT_LOG_DIR", "", 0);
+  // Tests don't write log files unless asked to ("none": Windows has no empty variables).
+  test_util::SetEnv("ROBOT_LOG_DIR", "none", false);
   ::testing::InitGoogleTest(&argc, argv);
   int ret = RUN_ALL_TESTS();
   // WPILib's DataLogManager thread outlives HAL's static data at exit and aborts on a destroyed

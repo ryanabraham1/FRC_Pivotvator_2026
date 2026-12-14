@@ -40,14 +40,14 @@ LOG = os.path.join(OUT, "last.log")
 
 
 def log(text: str) -> None:
-    with open(LOG, "a") as f:
+    with open(LOG, "a", encoding="utf-8") as f:
         f.write(text if text.endswith("\n") else text + "\n")
 
 
 def sh(cmd: List[str], cwd: str = ROOT, env: Optional[Dict[str, str]] = None) -> Tuple[int, str]:
     log("$ " + " ".join(cmd))
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                       env={**os.environ, **(env or {})})
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env={**os.environ, **(env or {})})
     out = p.stdout + p.stderr
     log(out)
     return p.returncode, out
@@ -61,12 +61,19 @@ def platform_name() -> str:
     return "windowsx86-64"
 
 
+WINDOWS = platform.system() == "Windows"
+
+
 def build_tests(tree: str) -> Tuple[Optional[str], str]:
     plat = platform_name()
     task = "installFrcUserProgramTest%sReleaseGoogleTestExe" % (plat[0].upper() + plat[1:])
-    code, out = sh([os.path.join(tree, "gradlew"), "-q", task], cwd=tree)
+    # VERIFY_GRADLE_WORKERS caps Gradle's parallel compiles (a machine shared with other builds).
+    workers = os.environ.get("VERIFY_GRADLE_WORKERS")
+    code, out = sh([os.path.join(tree, "gradlew.bat" if WINDOWS else "gradlew"), "-q", task,
+                    *(["--max-workers=" + workers] if workers else [])], cwd=tree)
+    # (On Windows the install puts the exe and its DLLs in lib/, next to a .bat launcher.)
     exe = os.path.join(tree, "build", "install", "frcUserProgramTest", plat, "release",
-                       "frcUserProgramTest")
+                       *(["lib", "frcUserProgramTest.exe"] if WINDOWS else ["frcUserProgramTest"]))
     if code != 0 or not os.path.exists(exe):
         return None, compile_errors(out)
     if platform.system() == "Darwin":
@@ -141,7 +148,7 @@ def behavior_trace(exe: str, cwd: str, out_path: str) -> Optional[str]:
     if os.path.exists(out_path):
         os.remove(out_path)
     code, out = sh([exe, "--gtest_also_run_disabled_tests", "--gtest_filter=BehaviorTrace.*"],
-                   cwd=cwd, env={"BEHAVIOR_TRACE_OUT": out_path, "ROBOT_LOG_DIR": ""})
+                   cwd=cwd, env={"BEHAVIOR_TRACE_OUT": out_path, "ROBOT_LOG_DIR": "none"})
     if code != 0 or not os.path.exists(out_path):
         return "the trace run failed (see build/verify/last.log)"
     return None
@@ -247,10 +254,11 @@ def clang_format() -> Optional[str]:
     if os.environ.get("CLANG_FORMAT"):
         return os.environ["CLANG_FORMAT"]
     venv = os.path.join(ROOT, "build", "tools", "clang-format")
-    exe = os.path.join(venv, "bin", "clang-format")
+    bindir = os.path.join(venv, "Scripts" if WINDOWS else "bin")
+    exe = os.path.join(bindir, "clang-format" + (".exe" if WINDOWS else ""))
     if not os.path.exists(exe):
         sh([sys.executable, "-m", "venv", venv])
-        sh([os.path.join(venv, "bin", "pip"), "install", "-q",
+        sh([os.path.join(bindir, "python"), "-m", "pip", "install", "-q",
             "clang-format==" + CLANG_FORMAT_VERSION])
     return exe if os.path.exists(exe) else None
 
@@ -324,6 +332,27 @@ def fuzz(exe: str, seeds: int, seconds: int) -> List[str]:
             "in FuzzTest.cpp and say why)." % (k, findings[k][0][0], findings[k][0][1]) for k in new]
 
 
+def lock_file(f, wait: bool) -> bool:
+    """An exclusive lock on open file f (released when the process exits). False if taken and
+    not waiting."""
+    if WINDOWS:
+        import msvcrt
+        while True:
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                return True
+            except OSError:
+                if not wait:
+                    return False
+                time.sleep(1)
+    import fcntl
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        return True
+    except OSError:
+        return False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="lint and format only")
@@ -340,14 +369,11 @@ def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     # One run per checkout at a time: two would relink the test binary under each other (macOS
     # kills a running binary that changes) and share build/verify/base-tree.
-    import fcntl
     lock = open(os.path.join(OUT, ".lock"), "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
+    if not lock_file(lock, wait=False):
         print("verify: another run in this checkout is going; waiting for it")
-        fcntl.flock(lock, fcntl.LOCK_EX)
-    open(LOG, "w").close()
+        lock_file(lock, wait=True)
+    open(LOG, "w", encoding="utf-8").close()
     base = lint.resolve_base(args.base)
     started = time.time()
     problems: List[str] = []
@@ -376,7 +402,7 @@ def main() -> int:
 
     mayhem_inputs = {"robot.mayhem.json", lint.GENERATED_HEADER, "docs/mayhem/vendor-snapshot.json"}
     if not args.fast and (diff.files & mayhem_inputs or diff.touched(lint.VENDORED_DIRS)):
-        code, out = sh([os.path.join(ROOT, "tools", "mayhem", "export.sh"), "--check"])
+        code, out = sh(["bash", os.path.join(ROOT, "tools", "mayhem", "export.sh"), "--check"])
         if code != 0:
             problems.append("[mayhem] robot.mayhem.json, the generated header and the vendored "
                             "headers disagree. Run tools/mayhem/export.sh.\n  "
