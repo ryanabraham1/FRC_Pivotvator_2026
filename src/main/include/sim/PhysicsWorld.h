@@ -59,6 +59,11 @@ struct Metrics : mayhem::games::reefscape2025::Score {
   int armHits = 0;
   /** The elevator or end effector driven into a reef's branches (inside the branch tips). */
   int armReefHits = 0;
+  /**
+   * The arm (elevator stages, end effector, the piece it holds) driven into any other solid: a
+   * coral station, an alliance wall, a guardrail, the processor. The barge counts in obstacleHits.
+   */
+  int armFieldHits = 0;
   /** Reef algae the end effector knocked off the pipes instead of taking. */
   int algaeKnockedOff = 0;
   /**
@@ -257,12 +262,24 @@ class PhysicsWorld {
   std::array<double, 3> m_armMomentum{}, m_armReaction{};
   bool m_armPartsValid = false;
   double m_lastArmReactionTorque = 0;
-  bool m_armInReef = false, m_armInBarge = false;
   // Contact slop for the sampled arm outline and the polygonal net surface.
   static constexpr double kArmContactSlopM = 0.007;
-  mayhem::games::reefscape2025::SolidOverlap ArmOverlap(const arm::ArmState& state) const;
+  /**
+   * The arm as Mayhem's mechanism colliders (the robot model's components: the three elevator
+   * stages, the end effector, and the coral and algae it holds) against every solid of the field.
+   */
+  mayhem::sim::MechanismBody m_armBody;
+  int m_heldCoralShape = -1, m_heldAlgaeShape = -1;
+  /**
+   * The groups of solids ("reef", "coral station", ...) the arm has been blocked by, and when it
+   * last was. One contact is logged once, however often it holds the arm back while it lasts.
+   */
+  std::map<std::string, double, std::less<>> m_armBlockedAt;
+  void SetupArmColliders();
+  mayhem::sim::MechanismOverlap ArmOverlap(const arm::ArmState& state);
   double HeldCoralPostOverlap(const arm::ArmState& state, double offset) const;
-  void RecordArmFieldContact(bool reef, bool barge);
+  void RecordArmFieldContact(const mayhem::sim::MechanismBlock& arm,
+                             const mayhem::sim::MechanismBlock& drive);
   bool m_coralInPost = false;
   double CoralRangeNow(bool openEnd) const;
   /** The two coral CANranges (the coral Talon's remote hardware limits), at their 100 Hz. */

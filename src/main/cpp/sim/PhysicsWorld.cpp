@@ -172,6 +172,7 @@ PhysicsWorld::PhysicsWorld()
   m_game->onPoints = [this](const std::string& text) { m_lastScoreLog.Set(text); };
   m_robotIndex = m_game->Algae().AddRobot(m_swerve.get());
   SetupCoral();
+  SetupArmColliders();
   if (FieldEnabled()) {
     PreloadCoral();  // the match preload
   }
@@ -325,9 +326,8 @@ void PhysicsWorld::Step(double loopSeconds) {
     const auto overlapBefore = ArmOverlap(armBefore);
     StepMechanisms(kDt, bus);
     const auto overlapArm = ArmOverlap(ArmTrue());
-    const bool armAtReef = overlapArm.reef > std::max(kArmContactSlopM, overlapBefore.reef);
-    const bool armAtBarge = overlapArm.barge > std::max(kArmContactSlopM, overlapBefore.barge);
-    if (armAtReef || armAtBarge) {
+    const auto armBlock = mayhem::sim::Blocking(overlapBefore, overlapArm, kArmContactSlopM);
+    if (armBlock.blocked) {
       // Reject the joint motion into a solid. Motion away from a contact can still proceed.
       m_pivotPlant.SetState(armBefore.pivot, 0);
       m_elevatorPlant.SetState(armBefore.extension, 0);
@@ -339,15 +339,34 @@ void PhysicsWorld::Step(double loopSeconds) {
     m_swerve->SetRobotHeight(std::min(arm::ArmTopHeight(ArmTrue()), sc::robot::kCollisionHeightM));
     m_swerve->Step(kDt, bus, &m_game->FieldTerrain(), &m_game->FieldObstacles());
     const auto overlapDrive = ArmOverlap(ArmTrue());
-    const auto& overlapAtRest = armAtReef || armAtBarge ? overlapBefore : overlapArm;
-    const bool driveAtReef = overlapDrive.reef > std::max(kArmContactSlopM, overlapAtRest.reef);
-    const bool driveAtBarge = overlapDrive.barge > std::max(kArmContactSlopM, overlapAtRest.barge);
-    if (driveAtReef || driveAtBarge) {
-      // Inelastic contact at the previous admissible chassis position. Keep the drivetrain's
-      // encoders and let a command away from the solid move it on the next substep.
-      m_swerve->SetPose(poseBefore.x, poseBefore.y, poseBefore.yaw, &m_game->FieldTerrain());
+    const auto& overlapAtRest = armBlock.blocked ? overlapBefore : overlapArm;
+    const auto driveBlock = mayhem::sim::Blocking(overlapAtRest, overlapDrive, kArmContactSlopM);
+    if (driveBlock.blocked) {
+      // Inelastic contact: the chassis slides along the solid. It is pushed back out along the
+      // contact's horizontal normal by what this step added, and loses its speed into the solid;
+      // its speed along the surface and its turning stay. A contact from above (or one the push
+      // does not clear) puts it back at the previous admissible position. The drivetrain's
+      // encoders are kept, as on a real robot pinned against something.
+      const auto& c = driveBlock.contact;
+      const double excess = c.depth - std::max(kArmContactSlopM, overlapAtRest.GroupDepth(c.group));
+      const double horizontal = std::hypot(c.normal[0], c.normal[1]);
+      bool slid = false;
+      if (horizontal > 0.5) {
+        const double nx = c.normal[0] / horizontal, ny = c.normal[1] / horizontal;
+        const double push = excess / horizontal + 1e-4;
+        const auto now = m_swerve->Pose3();
+        const auto v = m_swerve->FieldVelocity();
+        m_swerve->SetPose(now.x + nx * push, now.y + ny * push, now.yaw, &m_game->FieldTerrain());
+        const double into = std::min(0.0, v.vx * nx + v.vy * ny);
+        m_swerve->SetVelocity(v.vx - into * nx, v.vy - into * ny, v.omega);
+        slid =
+            !mayhem::sim::Blocking(overlapAtRest, ArmOverlap(ArmTrue()), kArmContactSlopM).blocked;
+      }
+      if (!slid) {
+        m_swerve->SetPose(poseBefore.x, poseBefore.y, poseBefore.yaw, &m_game->FieldTerrain());
+      }
     }
-    RecordArmFieldContact(armAtReef || driveAtReef, armAtBarge || driveAtBarge);
+    RecordArmFieldContact(armBlock, driveBlock);
     StepGame(kDt);
     const double current = m_motors.AddSupplyCurrent(m_swerve->TotalSupplyCurrent());
     m_battery.Step(current, kDt);
@@ -531,69 +550,125 @@ Vec3 PhysicsWorld::HeldCoralCenter() const {
   return {tip[0] - d[0] * back, tip[1] - d[1] * back, tip[2] - d[2] * back};
 }
 
-rs::SolidOverlap PhysicsWorld::ArmOverlap(const arm::ArmState& a) const {
-  if (!FieldEnabled())
-    return {};
-  const auto pose = m_swerve->Pose3();
-  const bool red = pose.x > rs::kFieldLength / 2;
-  const auto center = rs::reef::Center(red);
-  const double cx = center[0], cy = center[1];
-  const bool nearReef = std::hypot(pose.x - cx, pose.y - cy) <= 2.8;
-  const bool nearBarge = std::abs(pose.x - rs::barge::kNetX) <= 2.0;
-  if (!nearReef && !nearBarge)
-    return {};
-  const auto rotation = mayhem::sim::ToPose3d(pose).Rotation();
-  // The arm's outline in the robot's x-z plane: the elevator stages (0.07-0.21 m below the
-  // elevator line, on the wrist side, from the CAD) and the end effector's CAD outline, each point
-  // against the reef's pipes and base and the barge (the game's solids).
-  rs::SolidOverlap overlap;
-  const auto check = [&](arm::Point p, bool openChannel) {
-    for (double across : {-0.12, 0.0, 0.12}) {
-      const auto offset = frc::Translation3d{
-          units::meter_t{p.x}, units::meter_t{across},
-          units::meter_t{p.z}}.RotateBy(rotation);
-      const double x = pose.x + offset.X().value(), y = pose.y + offset.Y().value();
-      const double z = pose.z + offset.Z().value();
-      m_game->AddPointOverlap(x, y, z, red, nearReef, nearBarge, openChannel && across == 0.0,
-                              overlap);
-    }
-  };
-  const double length = arm::kWristAlongM + a.extension + 0.04;
-  for (int k = 0; k <= 32; ++k) {
-    for (double below : {0.07, 0.14, 0.21}) {
-      check(arm::ElevatorPoint(a.pivot, length * k / 32, below), false);
-    }
+namespace {
+mayhem::sim::RigidPose ToRigid(const frc::Pose3d& p) {
+  const auto q = p.Rotation().GetQuaternion();
+  return {{p.X().value(), p.Y().value(), p.Z().value()}, {q.W(), q.X(), q.Y(), q.Z()}};
+}
+}  // namespace
+
+void PhysicsWorld::SetupArmColliders() {
+  // The components of the AdvantageScope model (tools/sim/advantagescope/
+  // Robot_Pivotvator2025.joints.json), in its order; shapes in each component's frame (x along the
+  // elevator or the end effector, y left, z up from it at the CAD pose).
+  using mayhem::sim::ColliderShape;
+  static constexpr std::array<const char*, 4> kNames = {"Elevator fixed stage", "Elevator stage 1",
+                                                        "Carriage", "End effector"};
+  for (const char* name : kNames) {
+    m_armBody.AddComponent(name);
   }
+  // Each elevator stage: the tubes 0.07-0.21 m below the elevator line, 0.24 m wide, from the
+  // stage's origin to the wrist (and 4 cm past it), from the CAD. Together they reach from the
+  // pivot to the carriage's end at any extension.
+  for (auto c : {arm::Component::kFixedStage, arm::Component::kStage1, arm::Component::kCarriage}) {
+    m_armBody.AddShape(
+        static_cast<int>(c),
+        ColliderShape::Box({0, -0.12, -0.21}, {arm::kWristAlongM + 0.04, 0.12, -0.07},
+                           {0.025, 0.12, 0.07}));
+  }
+  // The end effector's CAD outline on both plates and in the middle. In the middle, the coral
+  // path's open channel lets an L4 post through.
+  std::vector<mayhem::sim::Vec3> outline, channel;
   for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); ++i) {
     const auto& p = arm::kEndEffectorHull[i];
     const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
     for (int k = 0; k < 4; ++k) {
-      const double along = std::lerp(p[0], q[0], k / 4.0);
-      check(arm::EndEffectorPoint(a, along, std::lerp(p[1], q[1], k / 4.0)),
-            along > 0.06 && along < 0.20);
+      const double along = std::lerp(p[0], q[0], k / 4.0), up = std::lerp(p[1], q[1], k / 4.0);
+      for (double across : {-0.12, 0.0, 0.12}) {
+        const bool open = across == 0.0 && along > 0.06 && along < 0.20;
+        (open ? channel : outline).push_back({along, across, up});
+      }
     }
   }
-  if (nearReef && m_coral.state != Held::kNone) {
-    overlap.reef = std::max(overlap.reef, HeldCoralPostOverlap(a, m_coral.s));
-  }
-  return overlap;
+  const int ee = static_cast<int>(arm::Component::kEndEffector);
+  auto plates = ColliderShape::Hull(outline);
+  plates.name = "end effector";
+  m_armBody.AddShape(ee, plates);
+  auto open = ColliderShape::Hull(channel);
+  open.name = "end effector channel";
+  open.passes = rs::mechanism::kOpenChannel;
+  m_armBody.AddShape(ee, open);
+  // What it holds (placed each step).
+  m_heldCoralShape = m_armBody.AddShape(ee, rs::mechanism::HeldCoral({0, 0, 0}, {0, 0, 0}));
+  m_heldAlgaeShape = m_armBody.AddShape(ee, rs::mechanism::HeldAlgae({0, 0, 0}));
 }
 
-void PhysicsWorld::RecordArmFieldContact(bool reef, bool barge) {
-  if (reef && !m_armInReef) {
-    ++m_metrics.armReefHits;
-    char message[100];
-    std::snprintf(message, sizeof(message), "arm blocked by reef at t=%.2f s", m_time);
-    m_metrics.hits.emplace_back(message);
+mayhem::sim::MechanismOverlap PhysicsWorld::ArmOverlap(const arm::ArmState& a) {
+  if (!FieldEnabled()) {
+    return {};
   }
-  if (barge && !m_armInBarge) {
-    ++m_metrics.obstacleHits;
-    char message[100];
-    std::snprintf(message, sizeof(message), "arm blocked by barge at t=%.2f s", m_time);
-    m_metrics.hits.emplace_back(message);
+  // The held coral along its path (s toward the open end) and the gripped algae, in the end
+  // effector's frame (along, left, up).
+  const bool coral = m_coral.state != Held::kNone;
+  if (coral) {
+    const double up = arm::kCoralCenterUpM - m_coral.s, half = arm::kCoralLengthM / 2;
+    m_armBody.SetShape(m_heldCoralShape,
+                       rs::mechanism::HeldCoral({arm::kCoralCenterAlongM, 0, up - half},
+                                                {arm::kCoralCenterAlongM, 0, up + half}));
   }
-  m_armInReef = reef;
-  m_armInBarge = barge;
+  m_armBody.SetShapeEnabled(m_heldCoralShape, coral);
+  const bool algae = m_algae.state != Held::kNone;
+  if (algae) {
+    m_armBody.SetShape(m_heldAlgaeShape,
+                       rs::mechanism::HeldAlgae({m_algaeEe[0], m_algaeEe[2], m_algaeEe[1]}));
+  }
+  m_armBody.SetShapeEnabled(m_heldAlgaeShape, algae);
+  // The component poses the robot model logs (Sim/Components), on the robot's true pose.
+  std::vector<mayhem::sim::RigidPose> poses;
+  for (auto c : {arm::Component::kFixedStage, arm::Component::kStage1, arm::Component::kCarriage,
+                 arm::Component::kEndEffector}) {
+    poses.push_back(ToRigid(arm::ComponentPose(a, c)));
+  }
+  m_armBody.SetPoses(m_swerve->Pose3(), poses);
+  return m_armBody.Overlap(m_game->MechanismSolids());
+}
+
+void PhysicsWorld::RecordArmFieldContact(const mayhem::sim::MechanismBlock& arm,
+                                         const mayhem::sim::MechanismBlock& drive) {
+  // A contact the arm is held against blocks it on and off (each step that would go deeper); it is
+  // one contact until the arm has been clear of that group for this long.
+  constexpr double kSameContactS = 0.5;
+  for (const auto* block : {&arm, &drive}) {
+    for (const auto& c : block->contacts) {
+      const auto it = m_armBlockedAt.find(c.group);
+      const bool known = it != m_armBlockedAt.end() && m_time - it->second < kSameContactS;
+      if (it != m_armBlockedAt.end()) {
+        it->second = m_time;
+      } else {
+        m_armBlockedAt.emplace(std::string{c.group}, m_time);
+      }
+      if (known) {
+        continue;
+      }
+      // Once per contact: the reef and the barge in their own counts, everything else in one.
+      if (c.group == rs::mechanism::kReef) {
+        ++m_metrics.armReefHits;
+      } else if (c.group == rs::mechanism::kBarge) {
+        ++m_metrics.obstacleHits;
+      } else {
+        ++m_metrics.armFieldHits;
+      }
+      const std::string part =
+          c.shapeName.empty() ? std::string{c.componentName} : std::string{c.shapeName};
+      char message[200];
+      std::snprintf(message, sizeof(message),
+                    "arm blocked by %.*s at t=%.2f s (%s on %.*s, %.0f mm at %.2f, %.2f, %.2f)",
+                    static_cast<int>(c.group.size()), c.group.data(), m_time, part.c_str(),
+                    static_cast<int>(c.solidName.size()), c.solidName.data(), c.depth * 1000,
+                    c.point[0], c.point[1], c.point[2]);
+      m_metrics.hits.emplace_back(message);
+    }
+  }
 }
 
 double PhysicsWorld::CoralRangeNow(bool openEnd) const {
@@ -974,6 +1049,11 @@ void PhysicsWorld::Publish() {
   for (const auto& e : m_swerve->Contacts()) {
     if (e.impulse >= kHitImpulse) {
       contacts += std::string{e.name} + " ";
+    }
+  }
+  for (const auto& [group, when] : m_armBlockedAt) {
+    if (m_time - when < 0.1) {
+      contacts += "arm:" + group + " ";
     }
   }
   m_contactLog.Set(contacts);
