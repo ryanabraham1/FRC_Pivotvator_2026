@@ -113,7 +113,7 @@ inline constexpr double kGroundCaptureM = 0.22;
 inline constexpr double kGroundCaptureHeightM = 0.16;
 /** The human player drops a coral this long after the robot is in place at the chute. */
 inline constexpr double kStationLoadSeconds = 0.35;
-/** The rollers' tip must be within this of the chute exit. */
+/** The rollers' tip must be within this of the chute's opening (anywhere along it). */
 inline constexpr double kStationCaptureM = 0.30;
 }  // namespace coral
 

@@ -47,16 +47,23 @@ constexpr int kRobotOwner = rs::Game::kRobotOwner;
 /** The chassis and bumpers, as the coral sees them (the raised arm is its own colliders). */
 constexpr double kRobotBodyTopM = 0.25;
 /**
- * Each opening of the coral path: the first 5 cm in are open (no collider), where the compliant
- * wheels lead a coral in up to 4 cm off the path's axis; they grip it once its end is 3 cm in.
+ * Lined up with the path within 30 deg. Not a fit: the gripped part must also lie inside the stacks
+ * (kLeadInPlayM), and the colliders keep anything steeper from getting its end that far in. The
+ * wheels pull the end in and the coral pivots into line (off a station's lip, it rests about 21
+ * deg off the path against the end effector).
+ */
+const double kIntakeAlignCos = std::cos(30.0 * kPi / 180);
+/** The wheel stacks either side of the coral path (CAD: 4 in wheels, inner edges +-0.044 m). */
+constexpr double kStackInnerM = 0.060, kStackOuterM = 0.150;
+/**
+ * Each opening of the coral path: the first 5 cm in are open (no collider). The wheels grip a
+ * coral once its end is 3 cm in, and lead it in while the part between them is inside the stacks'
+ * inner edges: there a stack pushes it toward the axis as the spinning wheels pull it in; further
+ * out it meets a stack's face and is turned away.
  */
 constexpr double kLeadInM = 0.05;
 constexpr double kGripDepthM = 0.03;
-constexpr double kLeadInPlayM = 0.04;
-/** Lined up with the path within 20 deg. */
-const double kIntakeAlignCos = std::cos(20.0 * kPi / 180);
-/** The wheel stacks either side of the coral path (CAD: 4 in wheels, inner edges +-0.044 m). */
-constexpr double kStackInnerM = 0.060, kStackOuterM = 0.150;
+constexpr double kLeadInPlayM = kStackInnerM;
 /**
  * What the arm can push a coral with before it gives (the wrist and pivot back-drive or hit their
  * current limits), and the drivetrain with its bumpers (traction: about 1.2 x the robot's weight).
@@ -161,7 +168,9 @@ void PhysicsWorld::PreloadCoral() {
   m_game->Coral().Hold(m_heldCoralPiece, kRobotOwner);
 }
 
-void PhysicsWorld::PlaceCoral(double x, double y) { m_game->Coral().SpawnLying(x, y, 0.0); }
+void PhysicsWorld::PlaceCoral(double x, double y, double yaw) {
+  m_game->Coral().SpawnLying(x, y, yaw);
+}
 
 void PhysicsWorld::RemoveStagedCoral(double x, double y) { m_game->RemoveStagedCoral(x, y); }
 
@@ -226,21 +235,23 @@ bool PhysicsWorld::TryIntakeCoral(double volts) {
     if (std::abs(vec::Dot(axis, up)) < kIntakeAlignCos) {
       continue;
     }
-    // Where it lies along the path, and how far each end is off the path's axis.
+    // Where it lies along the path: in through an opening at least as far as the wheels grip.
     const Vec3 rel = vec::Sub(p.position, openEnd);
     const double centreUp = vec::Dot(rel, up);
-    bool onAxis = true;
-    for (double k : {-0.5, 0.5}) {
-      const Vec3 e = vec::Add(rel, vec::Scale(axis, k * kLength));
-      onAxis &= vec::Norm(vec::Sub(e, vec::Scale(up, vec::Dot(e, up)))) <= kLeadInPlayM;
-    }
-    if (!onAxis) {
+    const double lo = centreUp - kLength / 2, hi = centreUp + kLength / 2;
+    const double in = std::max(lo, 0.0), deepest = std::min(hi, kLength);
+    if (deepest - in < kGripDepthM) {
       continue;
     }
-    // In through an opening at least as far as the wheels grip.
-    const double lo = centreUp - kLength / 2, hi = centreUp + kLength / 2;
-    const double overlap = std::min(hi, kLength) - std::max(lo, 0.0);
-    if (overlap < kGripDepthM) {
+    // The wheels lead in only the part between them: it must be near the path's axis where it
+    // enters and as deep as it goes (what sticks out of the opening can swing wider).
+    const double cosine = vec::Dot(axis, up);
+    bool onAxis = true;
+    for (double along : {in, deepest}) {
+      const Vec3 e = vec::Add(rel, vec::Scale(axis, (along - centreUp) / cosine));
+      onAxis &= vec::Norm(vec::Sub(e, vec::Scale(up, along))) <= kLeadInPlayM;
+    }
+    if (!onAxis) {
       continue;
     }
     // Sticking out of an end, the wheels must pull it in that way (in through the open end:
@@ -261,8 +272,9 @@ bool PhysicsWorld::TryIntakeCoral(double volts) {
 }
 
 void PhysicsWorld::StepStation(double dt, double volts) {
-  // The human player drops a coral down the chute once the end effector's opening is there,
-  // pulling in; it slides out of the chute and falls into the opening (or wherever it goes).
+  // The human player drops a coral down the chute once the end effector's opening is at its
+  // opening (anywhere along the station's face), pulling in; it slides down the chute's floor, over
+  // the lip and falls into the end effector (or wherever it goes).
   const arm::ArmState a = ArmTrue();
   const Vec3 tip = ArmPointWorld(arm::CoralTip(a));
   const bool red = WeAreRed();
@@ -275,15 +287,9 @@ void PhysicsWorld::StepStation(double dt, double volts) {
                             sc::coral::kStationLoadSeconds * m_perturbation.stationDelayScale)) {
     return;
   }
-  // Down the chute: the direction the station pose's coral path takes in (the pose was solved to
-  // the chute), from the chute's exit.
-  const frc::Pose2d robot =
-      scoring_targets::StationPose(at == 0, arm_setpoints::kStation.standoffM, red);
-  const double e = arm::CoralExitAngle(arm_setpoints::kStation.State());
-  const double h = robot.Rotation().Radians().value();
-  const Vec3 travel{-std::cos(e) * std::cos(h), -std::cos(e) * std::sin(h), -std::sin(e)};
-  const Vec3 field{std::cos(h), std::sin(h), 0};  // the station pose backs in, facing the field
-  m_game->DropFromChute(at, red, travel, field);
+  // Down the chute (the field's slope), in line with the rollers: the human player drops it where
+  // along the opening the robot waits.
+  m_game->DropFromChute(at, red, tip);
 }
 
 double PhysicsWorld::HeldCoralPostOverlap(const arm::ArmState& state, double offset) const {

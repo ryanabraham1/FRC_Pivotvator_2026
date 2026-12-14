@@ -14,6 +14,7 @@ Add a rule here (with a test in tools/check/test_lint.py) instead of another lin
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -38,6 +39,9 @@ TIMER = re.compile(r"\bfrc::Timer\s+\w+|\.HasElapsed\(|\bfrc::Notifier\b|\bfrc::
                    r"\bWaitCommand\b|\bsleep_for\b|\bsleep_until\b")
 SIGNAL_RATE = re.compile(r"\bSetUpdateFrequency(ForAll)?\s*\(")
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
+# Mayhem's "Go to state" (app/src/suite/core/review/livesim.ts, planToState) holds a button only
+# when its input's name says so; otherwise it taps it.
+HELD_NAME = re.compile(r"\bheld\b|\bwhile\b|\bhold", re.I)
 ASSERTION = re.compile(r"\b(?:EXPECT|ASSERT)_(?:NEAR|LT|LE|GT|GE)\s*\(")
 
 
@@ -206,6 +210,32 @@ def import_ban(path: str, header: str) -> Optional[str]:
     return None
 
 
+def condition_keys(condition) -> Set[str]:
+    """The input keys a transition's condition reads."""
+    if isinstance(condition, dict):
+        keys = {condition["key"]} if isinstance(condition.get("key"), str) else set()
+        for c in condition.get("conditions", []):
+            keys |= condition_keys(c)
+        return keys
+    return set()
+
+
+def unheld_buttons(project: dict) -> List[Tuple[str, str, str]]:
+    """(machine, key, name) of each "xPressed" input whose state is left on "xReleased" but whose
+    name does not say it is held."""
+    out = []
+    for m in project.get("extensions", {}).get("machines", []):
+        inputs = {i["key"]: i.get("name", "") for i in m.get("inputs", [])}
+        read = set()
+        for t in m.get("transitions", []):
+            read |= condition_keys(t.get("condition"))
+        for key in sorted(read):
+            pressed = key[: -len("Released")] + "Pressed" if key.endswith("Released") else None
+            if pressed in inputs and not HELD_NAME.search(inputs[pressed]):
+                out.append((m.get("id", "?"), pressed, inputs[pressed]))
+    return out
+
+
 def run(base: str) -> Tuple[List[str], List[str]]:
     diff = Diff(base)
     errors: List[str] = []
@@ -311,6 +341,19 @@ def run(base: str) -> Tuple[List[str], List[str]]:
                 if why:
                     flag("import", "%s:%d: [import] %s may not include \"%s\": %s"
                          % (path, no, path, inc.group(1), why))
+
+    # M1: a button held to stay in a state is named as held, or the States panel taps it.
+    try:
+        with open(os.path.join(ROOT, "robot.mayhem.json")) as f:
+            project = json.load(f)
+    except (OSError, ValueError):
+        project = {}
+    for machine, key, name in unheld_buttons(project):
+        flag("held-input",
+             "robot.mayhem.json: [held-input] %s's input %s (%r) is left on its release, but its "
+             "name does not say it is held, so Mayhem's Go to state taps it and the state exits "
+             "at once. Name it as held, e.g. 'Left trigger held (coral station intake)'."
+             % (machine, key, name))
 
     # B1: a behavior change comes with proof that it was needed, in the same piece of work: each
     # commit made since this rule was added, and the uncommitted work. (Older commits are exempt.)
