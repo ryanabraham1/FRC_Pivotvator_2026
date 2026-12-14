@@ -1,0 +1,66 @@
+{
+  "name": "Pivotvator 2025",
+  "note": "Log one Pose3d per component, in this order: revolute Pose3d(origin, Rotation3d(axis * angle)); prismatic Pose3d(origin + axis * distance, Rotation3d()). Robot frame, metres.",
+  "components": [
+    {
+      "index": 0,
+      "name": "Elevator fixed stage",
+      "type": "revolute",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "origin": [
+        -0.238,
+        0,
+        0.343
+      ]
+    },
+    {
+      "index": 1,
+      "name": "Elevator stage 1",
+      "type": "revolute",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "origin": [
+        -0.238,
+        0,
+        0.343
+      ]
+    },
+    {
+      "index": 2,
+      "name": "Carriage",
+      "type": "revolute",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "origin": [
+        -0.238,
+        0,
+        0.343
+      ]
+    },
+    {
+      "index": 3,
+      "name": "End effector",
+      "type": "revolute",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "origin": [
+        0.5,
+        0,
+        0.1965
+      ]
+    }
+  ]
+}
