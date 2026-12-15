@@ -311,6 +311,62 @@ TEST(ReefClearanceTest, CapsuleAtMatchesAFullScan) {
   EXPECT_GT(hits, 1000);
 }
 
+// A wrist turning at a pose may be at any angle of its turn: AddWristTurn blocks every gap the end
+// effector blocks at any angle on the turn (with the pose at its start, for the elevator).
+TEST(ReefClearanceTest, WristTurnCoversEveryAngleOnTheTurn) {
+  namespace rc = reef_clearance;
+  struct Turn {
+    double from, to;  // deg
+  };
+  int checked = 0;
+  for (const sp::Setpoint* s :
+       {&sp::kStow, &sp::kL1, &sp::kL2, &sp::kL3, &sp::kL4, &sp::kL2Back, &sp::kL3Back,
+        &sp::kL4Back, &sp::kAlgaeLow, &sp::kAlgaeHigh, &sp::kStation}) {
+    for (const Turn turn :
+         {Turn{-31.9, 0}, Turn{-158.2, 0}, Turn{42, 0}, Turn{0, -90}, Turn{60, -15}, Turn{-5, 3}}) {
+      for (double toward : {1.0, -1.0}) {
+        for (double algae : {-1.0, field_constants::reef::kHighAlgaeHeight}) {
+          for (bool coral : {false, true}) {
+            const rc::Facing f{toward, algae, coral};
+            arm::ArmState a = s->State();
+            a.wrist = turn.from * arm::kDeg;
+            rc::Blocked swept;
+            rc::AddPose(a, f, swept);
+            rc::AddWristTurn(a, turn.to * arm::kDeg, f, swept);
+            const double step = turn.to > turn.from ? 1.0 : -1.0;
+            for (double deg = turn.from; (deg - turn.to) * step <= 0; deg += step) {
+              arm::ArmState at = a;
+              at.wrist = deg * arm::kDeg;
+              rc::Blocked blocked;
+              rc::AddPose(at, f, blocked);
+              for (double gap = -0.2; gap <= 1.0; gap += 0.003) {
+                if (rc::IsBlocked(blocked, gap)) {
+                  checked++;
+                  ASSERT_TRUE(rc::IsBlocked(swept, gap))
+                      << s->name << " turn " << turn.from << " -> " << turn.to << " at " << deg
+                      << " toward " << toward << " algae " << algae << " gap " << gap;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  EXPECT_GT(checked, 10000);
+}
+
+// The pivot counts as near its goal inside the band, and stays near until beyond it by the
+// hysteresis; a new goal far away is not near however near the last one was.
+TEST(SuperstructureTest, PivotNearHasHysteresis) {
+  const double within = sp::kPivotNearDeg, far = within + (sp::kPivotFarDeg - sp::kPivotNearDeg);
+  EXPECT_TRUE(Superstructure::PivotNear(false, within, within));
+  EXPECT_FALSE(Superstructure::PivotNear(false, within + 0.5, within));
+  EXPECT_TRUE(Superstructure::PivotNear(true, far, within));
+  EXPECT_FALSE(Superstructure::PivotNear(true, far + 0.5, within));
+  EXPECT_FALSE(Superstructure::PivotNear(true, 60, within));
+}
+
 // Every reef scoring pose is clear of the reef's pipes and base at the standoff it scores from
 // (ReefClearance.h, the robot's keep-out), so the keep-out never stops the robot short of it.
 TEST(ReefClearanceTest, ScoringPosesAreFreeAtTheirStandoff) {

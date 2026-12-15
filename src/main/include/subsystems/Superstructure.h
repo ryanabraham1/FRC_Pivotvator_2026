@@ -113,8 +113,23 @@ class Superstructure {
    * branches), so the L3 branches under it are free for a coral.
    */
   void SetKnockReefAlgae(bool knock) { m_knockReefAlgae = knock; }
-  /** Arm poses the rest of the move goes through (robot frame), for the reef check. */
-  std::vector<arm::ArmState> RemainingArmPath() const;
+  /** A wrist turn: from pose {@code at} (its wrist angle) to {@code toWrist} (rad). */
+  struct WristTurn {
+    arm::ArmState at;
+    double toWrist = 0;
+  };
+  /**
+   * The rest of the move (robot frame), for the reef check: the poses it goes through, and the
+   * poses the wrist may be anywhere on a turn at. The first retractPoses poses and retractTurns
+   * turns are the retract (the elevator in, the pivot holding).
+   */
+  struct ArmPath {
+    std::vector<arm::ArmState> poses;
+    std::vector<WristTurn> turns;
+    std::size_t retractPoses = 0;
+    std::size_t retractTurns = 0;
+  };
+  ArmPath RemainingArmPath() const;
   /** Where the pivot stops if it is swinging away from {@code goal} (rad). */
   double PivotStop(const arm::ArmState& now, const arm::ArmState& goal) const;
   /** The whole robot's mass state at the measured arm pose (anti-tip). */
@@ -126,6 +141,12 @@ class Superstructure {
   /** The pivot's current profile acceleration (rad/s^2) and whether it is swinging. */
   double PivotAccelRad() const { return m_pivotAccel * 2 * std::numbers::pi; }
   bool PivotSwinging() const { return !m_pivotNear; }
+  /**
+   * Whether the pivot counts as at its goal's angle (the arm moves its elevator and wrist there,
+   * without the swing sequence): within {@code withinDeg}, and once near, until beyond it by the
+   * near/far hysteresis.
+   */
+  static bool PivotNear(bool wasNear, double pivotErrorDeg, double withinDeg);
   /**
    * How much the arm's motions overlap (characterization): the pivot may start swinging once the
    * elevator is in under {@code swingStartExtension} (m; it keeps coming in to the swing
@@ -200,8 +221,12 @@ class Superstructure {
   bool m_pieceReleased = false;
   int m_scored = 0;
   bool m_pivotNear = false;
+  /** PivotNear for the goal set now (m_pivotNear is the arm machine's, from its last update). */
+  bool PivotNearGoal() const;
   bool m_everEnabled = false;
   bool m_reefClear = true;
+  /** RETRACTING, the whole move not yet clear: the retract on its own is (UpdateReef). */
+  bool m_retractClear = false;
   bool m_reefTilt = false;
   double m_reefTiltExtension = 0;
   bool m_algaeDisplaced = false;
