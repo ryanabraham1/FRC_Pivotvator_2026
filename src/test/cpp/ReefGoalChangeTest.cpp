@@ -221,6 +221,39 @@ INSTANTIATE_TEST_SUITE_P(EveryFace, ReefGoalChangeFromCoral,
                                   fc::reef::kFaceNames[std::get<1>(info.param)];
                          });
 
+// The other way round: holding the coral to score, the arm set at its level, the robot may drive
+// in to where that level scores. (The coral goes onto the branch there: the drive's keep-out must
+// not stop the robot short of it, or the coral misses or lands a level lower.)
+TEST(ReefScoringApproach, TheDriveLetsTheRobotInToEveryScoringPose) {
+  std::ostringstream failures;
+  int ran = 0;
+  for (bool red : {false, true}) {
+    Robot r{red};
+    for (int face : {0, 3}) {
+      for (const Start& start : kCoralStarts) {
+        const frc::Pose2d at =
+            scoring_targets::BranchPose(face, true, start.setpoint->standoffM, red, start.back);
+        r.Reset();
+        r.Teleport(BackedOut(at, start.back));
+        r.Tap(start.button);
+        if (!r.StepUntilAtGoal(3.5) || r.ss().CurrentSetpoint().name != start.setpoint->name) {
+          continue;  // (an algae on that level's branches: the arm does not go there)
+        }
+        r.h.Step(5);
+        ran++;
+        const double scoreGap = scoring_targets::ReefBumperGap(at, red);
+        const auto free = r.ss().ReefFreeGap();
+        if (free.lo > scoreGap) {
+          failures << Name(red, face) << " " << start.setpoint->name << ": the drive stops at "
+                   << free.lo << " m, scoring is at " << scoreGap << " m\n";
+        }
+      }
+    }
+  }
+  EXPECT_GT(ran, 20);
+  EXPECT_EQ(failures.str(), "");
+}
+
 class ReefGoalChangeFromAlgae : public ::testing::TestWithParam<std::tuple<bool, int>> {};
 
 // Each face's algae taken the way a driver takes it (the right bumper drives the wheels onto the

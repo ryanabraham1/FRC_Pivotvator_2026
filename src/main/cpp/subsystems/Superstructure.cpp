@@ -317,15 +317,24 @@ void Superstructure::UpdateReef() {
   // The gaps the rest of the move blocks: the retract's first, then the whole move's.
   const ArmPath arm = RemainingArmPath();
   const arm::ArmState goal = CurrentSetpoint().State();
+  // At (or within a hair of) the goal pose itself: ReefClearance.h kPoseMarginM. A held coral
+  // doesn't count against the L4 post there: driving in at the goal is the coral going onto it.
+  const auto atGoal = [&](const arm::ArmState& a) {
+    return std::abs(a.pivot - goal.pivot) < 2 * arm::kDeg &&
+           std::abs(a.extension - goal.extension) < 0.02 &&
+           std::abs(a.wrist - goal.wrist) < 3 * arm::kDeg;
+  };
+  rc::Facing scoring = f;
+  scoring.holdingCoral = false;
   rc::Blocked retract;
   const auto addPoses = [&](std::size_t from, std::size_t to, rc::Blocked& out) {
     for (std::size_t i = from; i < to; i++) {
       const arm::ArmState& a = arm.poses[i];
-      // At (or within a hair of) the goal pose itself: ReefClearance.h kPoseMarginM.
-      const bool atGoal = std::abs(a.pivot - goal.pivot) < 2 * arm::kDeg &&
-                          std::abs(a.extension - goal.extension) < 0.02 &&
-                          std::abs(a.wrist - goal.wrist) < 3 * arm::kDeg;
-      rc::AddPose(a, f, out, atGoal ? rc::kPoseMarginM : rc::kMarginM);
+      if (atGoal(a)) {
+        rc::AddPose(a, scoring, out, rc::kPoseMarginM);
+      } else {
+        rc::AddPose(a, f, out, rc::kMarginM);
+      }
     }
   };
   const auto addTurns = [&](std::size_t from, std::size_t to, rc::Blocked& out) {
@@ -346,7 +355,7 @@ void Superstructure::UpdateReef() {
   const bool committed = m_reefClearedFor == goalName && !m_armMachine.Is(ArmPhase::RETRACTING);
   if (committed) {
     rc::Blocked now;
-    rc::AddPose(Measured(), f, now, 0.0);
+    rc::AddPose(Measured(), atGoal(Measured()) ? scoring : f, now, 0.0);
     m_reefClear = !rc::IsBlocked(now, gap + rc::kPoseNoiseM);
   } else {
     m_reefClear = !rc::IsBlocked(blocked, gap);
@@ -400,7 +409,7 @@ void Superstructure::UpdateReef() {
   // Only the pose the arm holds (and the retract it is on) limits the drive. Already into
   // something: out only.
   rc::Blocked now;
-  rc::AddPose(Measured(), f, now, rc::kPoseMarginM);
+  rc::AddPose(Measured(), atGoal(Measured()) ? scoring : f, now, rc::kPoseMarginM);
   if (m_retractClear) {
     now.insert(now.end(), retract.begin(), retract.end());
   }
