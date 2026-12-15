@@ -41,12 +41,16 @@
     {
       "name": "Station: load a coral",
       "field": true,
-      "steps": ["teleop", "wait 0.3", "hold RS 1", "wait 0.3", "down LT", "down RB", "wait 4.5", "up RB", "up LT", "wait 0.5"],
+      "steps": ["teleop", "wait 0.3", "press A", "wait 1.2", "hold RS 0.8", "press Back", "wait 0.8", "down LT", "down RB", "wait 5", "up RB", "up LT", "wait 1"],
       "expect": [
-        "End effector is EJECTING by 0.5 s",
+        "End effector is EJECTING by 1.8 s",
+        "value EndEffector/HasCoral is false at 3.1 s",
         "Superstructure reaches INTAKE_STATION",
         "End effector reaches INTAKING_CORAL",
-        "Superstructure is STOW by 6.0 s",
+        "robot within 0.15 m of 1.34, 1.29 by 5.0 s",
+        "value EndEffector/HasCoral is true at 5.9 s",
+        "Superstructure is STOW at 5.9 s",
+        "value EndEffector/HasCoral is true at 9.0 s",
         "no collisions"
       ]
     },
