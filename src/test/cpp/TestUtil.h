@@ -18,6 +18,18 @@
 
 namespace test_util {
 
+/** setenv(3), also on Windows (whose C runtime has no setenv, and no empty variables). */
+inline void SetEnv(const char* name, const std::string& value, bool overwrite = true) {
+  if (!overwrite && std::getenv(name) != nullptr) {
+    return;
+  }
+#ifdef _WIN32
+  _putenv_s(name, value.c_str());
+#else
+  setenv(name, value.c_str(), 1);
+#endif
+}
+
 /**
  * 2025 G415: 18 in beyond the frame perimeter. Turning down to the ground pose and back, the end
  * effector's far corner sweeps 19.5 in out by the CAD outline (ArmKinematics.h; a little more
@@ -43,9 +55,7 @@ inline std::string RepoPath(const std::string& relative) {
 }
 
 /** Points the trajectory loader at the repository's deploy directory. */
-inline void UseRepoDeployDir() {
-  setenv("ROBOT_DEPLOY_DIR", RepoPath("src/main/deploy").c_str(), 1);
-}
+inline void UseRepoDeployDir() { SetEnv("ROBOT_DEPLOY_DIR", RepoPath("src/main/deploy")); }
 
 /** A CSV file with a header row; values are accessed by column name. */
 class Csv {

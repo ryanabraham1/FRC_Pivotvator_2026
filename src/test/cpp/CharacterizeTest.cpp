@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -207,7 +208,8 @@ TEST(Characterize, DISABLED_TipMargins) {
           "TIP %-12s coral %d  M %.1f kg  com x %+.3f z %.3f  I %.2f  room fwd %.3f back %.3f"
           "  pivot max %.2f rot/s^2  drive max fwd %.1f back %.1f m/s^2\n",
           std::string{s.name}.c_str(), coral, m.massKg, m.comX, m.comZ, m.pivotInertia,
-          anti_tip::RoomForward(m), anti_tip::RoomBack(m), anti_tip::MaxPivotAccel(m) / (2 * M_PI),
+          anti_tip::RoomForward(m), anti_tip::RoomBack(m),
+          anti_tip::MaxPivotAccel(m) / (2 * std::numbers::pi),
           anti_tip::MaxDriveAccel(m, 1, 0, false, 0), anti_tip::MaxDriveAccel(m, -1, 0, false, 0));
     }
   }

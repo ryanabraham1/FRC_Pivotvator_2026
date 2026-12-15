@@ -13,6 +13,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #include <frc/DriverStation.h>
@@ -50,7 +51,8 @@ void Robot::ConfigureLogging() {
     std::error_code ec;
     dir = std::filesystem::exists("/U", ec) ? "/U/wpilogs" : "/home/lvuser/wpilogs";
   } else if (const char* env = std::getenv("ROBOT_LOG_DIR")) {
-    dir = env;  // empty string: NetworkTables only (unit tests)
+    // Empty or "none": NetworkTables only (unit tests; Windows has no empty variables).
+    dir = std::string_view{env} == "none" ? "" : env;
   } else {
     dir = "logs";
   }
