@@ -70,6 +70,11 @@ struct Facing {
   double towardReef = 0;
   /** That face's algae height (m), or < 0 for none to count. */
   double algaeHeight = -1;
+  /**
+   * The end effector holds a coral. The L4 post can then only go into the coral's bore, lined up
+   * with it, which no move does: the channel between the wheel stacks is not open to the post.
+   */
+  bool holdingCoral = false;
 };
 
 namespace detail {
@@ -107,8 +112,8 @@ inline void AddPoint(double u, double z, bool inChannel, const Facing& f, double
   // Robot centre at r = apothem + half bumper + gap, so the point is at r = that - u.
   const double offset = u - field_constants::reef::kFaceApothem - arm::kBumperHalfLengthM;
   for (std::size_t i = 0; i < kBranchPipes.size(); i++) {
-    if (inChannel && i == kL4Post) {
-      continue;  // the post goes in between the wheel stacks, into the coral
+    if (inChannel && i == kL4Post && !f.holdingCoral) {
+      continue;  // the post goes in between the wheel stacks (where a scored coral was)
     }
     double lo = 0, hi = 0;
     if (CapsuleAt(kBranchPipes[i], kPipeRadiusM + margin, z, lo, hi)) {
@@ -130,28 +135,85 @@ inline void AddPoint(double u, double z, bool inChannel, const Facing& f, double
 }
 }  // namespace detail
 
-/** Adds the gaps blocked for one arm pose. */
-inline void AddPose(const arm::ArmState& a, const Facing& f, Blocked& out,
-                    double margin = kMarginM) {
-  const double toward = f.towardReef;
-  // The elevator stages (0.07-0.21 m below the elevator line, the wrist side; CAD).
-  const double length = arm::kWristAlongM + a.extension + 0.04;
-  for (int k = 0; k <= 16; k++) {
-    for (double below : {0.07, 0.14, 0.21}) {
-      const arm::Point p = arm::ElevatorPoint(a.pivot, length * k / 16, below);
-      detail::AddPoint(p.x * toward, p.z, false, f, margin, out);
-    }
-  }
+namespace detail {
+/**
+ * Adds the gaps blocked for the end effector at pose {@code a}, each point of it with the margin
+ * widened by its distance from the wrist axis times {@code perRadius}.
+ */
+inline void AddEndEffector(const arm::ArmState& a, const Facing& f, double margin, double perRadius,
+                           Blocked& out) {
   // The end effector's CAD outline (a held coral stays inside it).
   for (std::size_t i = 0; i < arm::kEndEffectorHull.size(); i++) {
     const auto& p = arm::kEndEffectorHull[i];
     const auto& q = arm::kEndEffectorHull[(i + 1) % arm::kEndEffectorHull.size()];
     for (int k = 0; k < 4; k++) {
       const double t = k / 4.0;
-      const double along = p[0] + (q[0] - p[0]) * t;
-      const arm::Point w = arm::EndEffectorPoint(a, along, p[1] + (q[1] - p[1]) * t);
-      detail::AddPoint(w.x * toward, w.z, along > 0.06 && along < 0.20, f, margin, out);
+      const double along = p[0] + (q[0] - p[0]) * t, across = p[1] + (q[1] - p[1]) * t;
+      const arm::Point w = arm::EndEffectorPoint(a, along, across);
+      AddPoint(w.x * f.towardReef, w.z, along > 0.06 && along < 0.20, f,
+               margin + std::hypot(along, across) * perRadius, out);
     }
+  }
+}
+}  // namespace detail
+
+/** Adds the gaps blocked for one arm pose. */
+inline void AddPose(const arm::ArmState& a, const Facing& f, Blocked& out,
+                    double margin = kMarginM) {
+  // The elevator stages (0.07-0.21 m below the elevator line, the wrist side; CAD).
+  const double length = arm::kWristAlongM + a.extension + 0.04;
+  for (int k = 0; k <= 16; k++) {
+    for (double below : {0.07, 0.14, 0.21}) {
+      const arm::Point p = arm::ElevatorPoint(a.pivot, length * k / 16, below);
+      detail::AddPoint(p.x * f.towardReef, p.z, false, f, margin, out);
+    }
+  }
+  detail::AddEndEffector(a, f, margin, 0.0, out);
+}
+
+/** How far the end effector's outline reaches from the wrist axis (m): about 0.34. */
+inline const double kEndEffectorReachM = [] {
+  double reach = 0;
+  for (const auto& p : arm::kEndEffectorHull) {
+    reach = std::max(reach, std::hypot(p[0], p[1]));
+  }
+  return reach;
+}();
+
+/**
+ * The longest step (rad) AddWristTurn takes along a turn, and the most steps it takes (a longer
+ * turn takes longer steps; the check runs every loop).
+ */
+inline constexpr double kWristTurnStepRad = 3.0 * arm::kDeg;
+inline constexpr int kWristTurnMaxSteps = 10;
+
+/**
+ * Adds the gaps blocked for the end effector anywhere on a wrist turn from {@code a.wrist} to
+ * {@code toWrist}, the rest of pose {@code a} as it is (the wrist turns at its own speed, so it may
+ * be at any angle of the turn there). The turn is taken in equal steps, each point of the end
+ * effector with the margin widened by the furthest it gets from where it is at the nearest step:
+ * its distance from the wrist axis times half a step. (The elevator is AddPose's: it is the same
+ * at any wrist angle.)
+ */
+inline void AddWristTurn(const arm::ArmState& a, double toWrist, const Facing& f, Blocked& out,
+                         double margin = kMarginM) {
+  const double turn = std::abs(toWrist - a.wrist);
+  const int steps =
+      std::clamp(static_cast<int>(std::ceil(turn / kWristTurnStepRad)), 1, kWristTurnMaxSteps);
+  const double perRadius = (turn / steps) / 2;
+  // Nothing within the end effector's reach round the wrist (with the widest margin): nothing
+  // on the turn touches anything.
+  const arm::Point w = arm::Wrist(a);
+  const double u = w.x * f.towardReef, reach = margin + kEndEffectorReachM * (1 + perRadius);
+  Blocked near;
+  detail::AddPoint(u, w.z, false, f, reach, near);
+  if (near.empty() && !(w.z - reach < kBaseTopM && u + reach > arm::kBumperHalfLengthM)) {
+    return;
+  }
+  for (int i = 0; i <= steps; i++) {
+    arm::ArmState at = a;
+    at.wrist = a.wrist + (toWrist - a.wrist) * i / steps;
+    detail::AddEndEffector(at, f, margin, perRadius, out);
   }
 }
 
