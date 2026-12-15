@@ -7,9 +7,10 @@
 
 #pragma once
 
-#include <random>
-
+#include <cstdint>
 #include <functional>
+#include <random>
+#include <utility>
 #include <vector>
 
 #include <frc/geometry/Pose2d.h>
@@ -26,16 +27,26 @@
  *
  * It replaces PhotonLib's VisionSystemSim, which is much heavier (and whose desktop libraries are
  * not available to the desktop build). Optional Gaussian noise; zero by default so simulation runs
- * are deterministic.
+ * are deterministic. The noise is the same numbers on every platform (the standard library's
+ * normal_distribution is not: libstdc++ and MSVC draw different values from the same seed), and
+ * the seed picks which numbers, so a test can try several.
  */
 class VisionIOSim : public VisionIO {
  public:
   VisionIOSim(frc::Transform3d robotToCamera, std::function<frc::Pose2d()> poseSupplier,
-              double linearNoiseStdDev = 0.0);
+              double linearNoiseStdDev = 0.0, std::uint32_t noiseSeed = kDefaultNoiseSeed);
   void UpdateInputs(VisionInputs& inputs) override;
 
   /** Tags the camera would see from {@code robotPose} (for tests). */
   std::vector<int> VisibleTags(const frc::Pose2d& robotPose) const;
+
+  static constexpr std::uint32_t kDefaultNoiseSeed = 3256;
+
+  /**
+   * Two independent standard normal values from {@code rng} (Marsaglia's polar method on the
+   * engine's raw 32-bit outputs, which the standard fixes for mt19937), the same on every platform.
+   */
+  static std::pair<double, double> StandardNormalPair(std::mt19937& rng);
 
  private:
   struct Tag {
@@ -46,7 +57,7 @@ class VisionIOSim : public VisionIO {
   std::function<frc::Pose2d()> m_poseSupplier;
   double m_noise;
   /** Per camera, so a test's noise does not depend on what ran before it. */
-  std::mt19937 m_rng{3256};
+  std::mt19937 m_rng;
   std::vector<Tag> m_tags;
   mutable std::vector<int> m_visible;
 };

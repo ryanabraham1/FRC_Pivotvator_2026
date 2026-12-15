@@ -274,13 +274,21 @@ void Superstructure::UpdateReef() {
   m_reefTilt = false;
   m_retractClear = false;
   // Sweeping this face's algae off on the way down from a back-side L4: until the elevator is in
-  // past it (or the algae is known gone), the robot holds (ReefFreeGap).
+  // past it, the robot holds where it was when the sweep began (ReefFreeGap; the auto holds its
+  // heading too). The sweep starts only with the face's algae there, and goes on even once the
+  // robot counts the algae gone: that is reckoned from the pose estimate, with the end effector
+  // only part-way down, and a robot that drifted out then let the end effector pass the algae.
   {
     const arm::ArmState at = Measured();
-    m_knockHold = m_knockReefAlgae && facing.algaeHeight > 0 && facing.towardReef < -0.8 &&
-                  gap < 0.5 && at.pivot > sp::kBackExitPivotDeg * arm::kDeg &&
+    const bool holding = m_knockHold;
+    m_knockHold = m_knockReefAlgae && (facing.algaeHeight > 0 || holding) &&
+                  facing.towardReef < -0.8 && gap < 0.5 &&
+                  at.pivot > sp::kBackExitPivotDeg * arm::kDeg &&
                   at.extension > sp::kKnockDoneExtensionM &&
                   CurrentSetpoint().State().pivot < sp::kBackExitPivotDeg * arm::kDeg;
+    if (m_knockHold && !holding) {
+      m_knockHoldGap = gap;
+    }
   }
   if (gap > 1.6) {  // nothing of the arm reaches that far
     m_reefClear = true;

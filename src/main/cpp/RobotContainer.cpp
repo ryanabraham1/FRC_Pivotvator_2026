@@ -63,7 +63,8 @@ std::vector<std::unique_ptr<VisionIO>> MakeVisionIO() {
       // The camera sees the robot's true pose (plus noise), not the pose estimate.
       io.push_back(std::make_unique<VisionIOSim>(
           camera.robotToCamera, [] { return sim::PhysicsWorld::Get().TruePose(); },
-          sim::PhysicsWorld::Get().GetPerturbation().visionNoise));
+          sim::PhysicsWorld::Get().GetPerturbation().visionNoise,
+          sim::PhysicsWorld::Get().GetPerturbation().visionSeed));
     } else {
 #ifndef ROBOT_DESKTOP_BUILD
       io.push_back(std::make_unique<VisionIOPhotonVision>(camera.name, camera.robotToCamera));

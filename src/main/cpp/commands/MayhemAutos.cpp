@@ -209,7 +209,9 @@ class SuiteRoutine final : public AutoRoutine {
       }
     }
     const auto raw = runner_.Tick(Pose(), Velocity());
-    const auto out = LimitForStagedCoral(raw);
+    // The end effector sweeping a reef algae off: the robot stays put, heading too, until it is
+    // through (a few cm out or a few degrees round and it passes the algae by).
+    const auto out = ss_.KnockingReefAlgae() ? mayhem::Velocity{} : LimitForStagedCoral(raw);
     Output(out);
     const auto status = runner_.Status();
     if (status == mayhem::RunStatus::Failed && !failureHandled_) {
@@ -443,7 +445,7 @@ class SuiteRoutine final : public AutoRoutine {
   double coralKeepOut_ = -1, coralContact_ = -1;
   /**
    * Staged coral pickup (distances from the coral's spot to the robot's centre, m; sim-tuned over
-   * perturbed runs on both alliances, AbbaTest.FourCoralUnderPerturbations):
+   * perturbed runs on both alliances, AbbaUnderNoiseTest.FourCoralUnderPerturbations):
    *  - until the strike pose is ready, the robot stays back of where it strikes (+ kPunchClearM);
    *  - it comes to the strike at no more than kPunchSpeed, braking for that at kPunchBrake;
    *  - the end effector starts down with the coral the strike distance ahead (kStrikeLateM or

@@ -114,6 +114,26 @@ TEST(VisionTest, SimulatedCameraSeesTagsInItsFieldOfView) {
   EXPECT_EQ(static_cast<size_t>(in.poseObservations[0].tagCount), tags.size());
 }
 
+// The simulated camera's noise is the same numbers on every platform, so a robot test that passes
+// on one passes on all. (The standard library's normal_distribution draws different values from
+// the same seed under libstdc++ and MSVC.) The expected offsets come from an independent
+// implementation: mt19937 seeded 3256, Marsaglia's polar method on its raw outputs.
+TEST(VisionTest, SimulatedNoiseIsTheSameOnEveryPlatform) {
+  frc::Pose2d pose{3.0_m, 4.03_m, frc::Rotation2d{}};
+  constexpr double kNoise = 0.02;
+  VisionIOSim sim{vision::kRobotToFrontLeftCam, [&] { return pose; }, kNoise};
+  const double expected[3][2] = {{2.7937371972732064, -0.7135970389230313},
+                                 {0.11463173976641663, -0.5563520978884617},
+                                 {0.5957668625678166, 0.38208339453115575}};
+  for (const auto& e : expected) {
+    VisionInputs in;
+    sim.UpdateInputs(in);
+    ASSERT_EQ(in.poseObservations.size(), 1u);
+    EXPECT_NEAR(in.poseObservations[0].pose.X().value() - 3.0, kNoise * e[0], 1e-12);
+    EXPECT_NEAR(in.poseObservations[0].pose.Y().value() - 4.03, kNoise * e[1], 1e-12);
+  }
+}
+
 // ------------------------------------------------------------------------------------- phoenix
 TEST(PhoenixTest, EveryMechanismConfigApplies) {
   phoenix_util::ClearRegisteredSignals();

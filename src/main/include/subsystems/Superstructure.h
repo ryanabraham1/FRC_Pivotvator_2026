@@ -100,12 +100,17 @@ class Superstructure {
   bool ReefAlgaeDisplaced() const { return m_algaeDisplaced; }
   /** The free stretch of reef gaps around the robot's for the rest of the arm's move (m). */
   reef_clearance::Interval ReefFreeGap() const {
-    // Sweeping the algae off (SetKnockReefAlgae): the robot stays where it is until the end
-    // effector has come down through it.
-    return m_knockHold
-               ? reef_clearance::Interval{m_reefFree.lo, std::min(m_reefFree.hi, m_reefGap + 0.01)}
-               : m_reefFree;
+    // Sweeping the algae off (SetKnockReefAlgae): the robot stays where it was when the sweep
+    // began until the end effector has come down through it.
+    return m_knockHold ? reef_clearance::Interval{m_reefFree.lo,
+                                                  std::min(m_reefFree.hi, m_knockHoldGap + 0.01)}
+                       : m_reefFree;
   }
+  /**
+   * The end effector is coming down the reef's face through its algae (SetKnockReefAlgae): the
+   * robot is to stay put, heading included, until it is through.
+   */
+  bool KnockingReefAlgae() const { return m_knockHold; }
   /**
    * Autos: the reef algae in the arm's way is to be swept off. Leaving a back-side L4, the
    * algae then does not count as in the way, and the robot stays put while the end effector
@@ -237,6 +242,8 @@ class Superstructure {
   double m_wristHeldAt = 0;
   reef_clearance::Interval m_reefFree{-1e9, 1e9};
   bool m_knockReefAlgae = false, m_knockHold = false;
+  /** The reef gap when the sweep began (m). */
+  double m_knockHoldGap = 0;
   double m_reefGap = 1e9;
   std::string_view m_reefClearedFor;
   reef_clearance::Facing m_reefFacing;

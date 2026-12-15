@@ -15,12 +15,27 @@
 #include "subsystems/vision/VisionConstants.h"
 
 VisionIOSim::VisionIOSim(frc::Transform3d robotToCamera, std::function<frc::Pose2d()> poseSupplier,
-                         double linearNoiseStdDev)
+                         double linearNoiseStdDev, std::uint32_t noiseSeed)
     : m_robotToCamera{robotToCamera},
       m_poseSupplier{std::move(poseSupplier)},
-      m_noise{linearNoiseStdDev} {
+      m_noise{linearNoiseStdDev},
+      m_rng{noiseSeed} {
   for (const auto& tag : vision::AprilTagLayout().GetTags()) {
     m_tags.push_back({tag.ID, tag.pose});
+  }
+}
+
+std::pair<double, double> VisionIOSim::StandardNormalPair(std::mt19937& rng) {
+  // A uniform value in (-1, 1) from one raw output: exact, so the same everywhere.
+  const auto uniform = [&rng] { return (static_cast<double>(rng()) + 0.5) / 2147483648.0 - 1.0; };
+  while (true) {
+    const double u = uniform();
+    const double v = uniform();
+    const double s = u * u + v * v;
+    if (s > 0.0 && s < 1.0) {
+      const double scale = std::sqrt(-2.0 * std::log(s) / s);
+      return {u * scale, v * scale};
+    }
   }
 }
 
@@ -84,11 +99,10 @@ void VisionIOSim::UpdateInputs(VisionInputs& inputs) {
 
   frc::Pose3d measured{robotPose};
   if (m_noise > 0) {
-    std::normal_distribution<double> n{0.0, m_noise};
-    auto& rng = m_rng;
+    const auto [dx, dy] = StandardNormalPair(m_rng);
     measured =
-        frc::Pose3d{measured.X() + units::meter_t{n(rng)}, measured.Y() + units::meter_t{n(rng)},
-                    measured.Z(), measured.Rotation()};
+        frc::Pose3d{measured.X() + units::meter_t{m_noise * dx},
+                    measured.Y() + units::meter_t{m_noise * dy}, measured.Z(), measured.Rotation()};
   }
 
   PoseObservation obs;

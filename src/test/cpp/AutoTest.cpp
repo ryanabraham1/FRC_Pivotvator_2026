@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 
@@ -21,6 +22,7 @@
 #include "FieldConstants.h"
 #include "RobotHarness.h"
 #include "commands/MayhemAutos.h"
+#include "subsystems/vision/VisionIOSim.h"
 
 namespace {
 struct Expected {
@@ -136,8 +138,14 @@ class AutoTest : public ::testing::TestWithParam<Param> {};
 
 TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   const auto& [e, red] = GetParam();
-  if (const char* i = std::getenv("AUTO_PERTURB")) {  // tracing one of the perturbed runs
-    sim::PhysicsWorld::SetNextPerturbation(Perturbed(std::atoi(i)));
+  // Tracing one of the perturbed runs (AUTO_PERTURB) under one camera noise (AUTO_SEED).
+  if (std::getenv("AUTO_PERTURB") || std::getenv("AUTO_SEED")) {
+    const char* i = std::getenv("AUTO_PERTURB");
+    sim::Perturbation p = Perturbed(i ? std::atoi(i) : 0);
+    if (const char* seed = std::getenv("AUTO_SEED")) {
+      p.visionSeed = static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 10));
+    }
+    sim::PhysicsWorld::SetNextPerturbation(p);
   }
   RobotHarness h{red, true};
   if (const char* gone = std::getenv("AUTO_REMOVE_STAGED")) {  // tracing a missing staged coral
@@ -193,8 +201,8 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   EXPECT_LT(m.maxTiltDeg, 2.0) << events;
   EXPECT_FALSE(m.brownedOut);
   // Drive and arm together sag the battery (accepted: the motors draw what they draw). The line
-  // that matters is the roboRIO's 6.75 V brownout; 7.0 V keeps a margin above it.
-  EXPECT_GT(m.minBatteryVolts, 7.0);
+  // the team accepts is 6.5 V, well above the roboRIO's brownout (4.75 V, Robot.cpp).
+  EXPECT_GT(m.minBatteryVolts, 6.5);
 }
 
 INSTANTIATE_TEST_SUITE_P(EveryAuto, AutoTest, ::testing::ValuesIn(AllAutos()),
@@ -313,16 +321,22 @@ TEST(AutoRobustnessTest, DISABLED_EveryAutoUnderPerturbations) {
   sim::PhysicsWorld::SetNextPerturbation({});
 }
 
-// The four-coral auto over perturbed runs (start pose, mass, carpet friction) on both alliances:
-// the staged-coral pickup on the move has to work every time, not only from the nominal start.
-// AUTO_EVENTS=1 prints each run (pickup times, score, tilt) and what went wrong in any that fell
-// short.
-TEST(AbbaTest, FourCoralUnderPerturbations) {
+// The four-coral auto over perturbed runs (start pose, mass, carpet friction) on both alliances,
+// under several camera noises (which numbers the simulated cameras add; the same on every
+// platform): the staged-coral pickup on the move and the reef algae knock have to work every time,
+// not only from the nominal start with one set of noise. AUTO_EVENTS=1 prints each run (pickup
+// times, score, tilt) and what went wrong in any that fell short; AUTO_SEED and AUTO_PERTURB trace
+// one of them (EveryAuto/AutoTest.ScoresCleanlyOnTheField/ABBA_4_Coral_*).
+class AbbaUnderNoiseTest : public ::testing::TestWithParam<std::uint32_t> {};
+
+TEST_P(AbbaUnderNoiseTest, FourCoralUnderPerturbations) {
   constexpr int kRuns = 6;
   int total = 0, allFour = 0;
   for (bool red : {false, true}) {
     for (int i = 0; i < kRuns; i++) {
-      sim::PhysicsWorld::SetNextPerturbation(Perturbed(i));
+      sim::Perturbation p = Perturbed(i);
+      p.visionSeed = GetParam();
+      sim::PhysicsWorld::SetNextPerturbation(p);
       RobotHarness h{red, true};
       h.C().GetAutoChooser().Select("ABBA 4 Coral");
       h.Step(5);
@@ -344,15 +358,16 @@ TEST(AbbaTest, FourCoralUnderPerturbations) {
       h.Step(1);
       const auto m = sim::PhysicsWorld::Get().GetMetrics();
       const int coral = m.coralScored[1] + m.coralScored[2] + m.coralScored[3];
-      const std::string run = std::string{red ? "red " : "blue "} + std::to_string(i);
+      const std::string run = std::string{red ? "red " : "blue "} + std::to_string(i) +
+                              " (AUTO_SEED=" + std::to_string(GetParam()) + ")";
       total++;
       allFour += coral >= 4;
       if (std::getenv("AUTO_EVENTS")) {
         std::printf(
             "run %s: pickups %.2f %.2f %.2f  coral %d  points %d  tilt %.1f at %.2f s  reach "
-            "%.1f in\n",
+            "%.1f in  battery %.2f V\n",
             run.c_str(), pickup[0], pickup[1], pickup[2], coral, m.points, m.maxTiltDeg, tiltAt,
-            m.maxReachM / 0.0254);
+            m.maxReachM / 0.0254, m.minBatteryVolts);
         for (std::size_t k = 0; coral < 4 && k < m.hits.size() && k < 8; k++) {
           std::printf("    %s\n", m.hits[k].c_str());
         }
@@ -369,6 +384,13 @@ TEST(AbbaTest, FourCoralUnderPerturbations) {
   // (A run may place its fourth coral just after the 15 s; most have to make it.)
   EXPECT_GE(allFour, total - 2) << allFour << " of " << total << " runs scored all four in auto";
 }
+
+// The noise every other test runs with, and four more.
+INSTANTIATE_TEST_SUITE_P(EveryNoise, AbbaUnderNoiseTest,
+                         ::testing::Values(VisionIOSim::kDefaultNoiseSeed, 1u, 2u, 3u, 4u),
+                         [](const ::testing::TestParamInfo<std::uint32_t>& info) {
+                           return "Seed" + std::to_string(info.param);
+                         });
 
 // A staged coral that is not there (another robot took it, or it fell): the auto notices at
 // once, goes on to the next one and scores what it has, without touching anything.

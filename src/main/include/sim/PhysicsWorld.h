@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include <array>
 #include <cmath>
 #include <functional>
@@ -41,6 +43,8 @@ struct Perturbation {
   double massScale = 1, muScale = 1, batteryResistanceScale = 1, batteryVoltageOffset = 0;
   double startX = 0, startY = 0, startYaw = 0;
   double visionNoise = 0.02;
+  /** Which noise the simulated cameras add (VisionIOSim::kDefaultNoiseSeed). */
+  std::uint32_t visionSeed = 3256;
   /** Multiplies the human player's coral station delay. */
   double stationDelayScale = 1;
 };
