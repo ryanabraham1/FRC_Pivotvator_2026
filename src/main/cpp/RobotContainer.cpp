@@ -25,6 +25,7 @@
 #include "sim/SimMechs.h"
 #include "subsystems/ReefTracker.h"
 #include "subsystems/ScoringSide.h"
+#include "subsystems/StationClearance.h"
 #include "subsystems/arm/ArmSetpoints.h"
 #include "subsystems/arm/ElevatorConstants.h"
 #include "subsystems/arm/JointIOSim.h"
@@ -193,6 +194,29 @@ void RobotContainer::UpdateReefContext() {
   m_drivetrain.SetReefKeepOut(ReefTracker::KeepOut(reef, free));
   m_reefFreeLoLog.Set(std::max(free.lo, -1.0));
   m_reefFreeHiLog.Set(std::min(free.hi, 5.0));
+  // The coral stations: out as far as the arm reaches toward them, where it is and anywhere on the
+  // rest of its move (StationClearance.h). Mid-swing, before the wrist has turned, the end
+  // effector reaches further back than at either end.
+  const frc::Pose2d pose = m_drivetrain.State().Pose;
+  if (!station_clearance::Nearest(pose.X().value(), pose.Y().value()).active) {
+    m_drivetrain.SetStationKeepOut({});
+    return;
+  }
+  const auto path = m_superstructure.RemainingArmPath();
+  std::vector<arm::ArmState> poses = path.poses;
+  poses.push_back(m_superstructure.Measured());
+  poses.push_back(m_superstructure.CurrentSetpoint().State());
+  for (const auto& turn : path.turns) {
+    for (int i = 1; i <= 4; i++) {
+      arm::ArmState at = turn.at;
+      at.wrist += (turn.toWrist - turn.at.wrist) * i / 4.0;
+      poses.push_back(at);
+    }
+  }
+  const auto station = station_clearance::For(pose.X().value(), pose.Y().value(),
+                                              pose.Rotation().Radians().value(), poses);
+  m_drivetrain.SetStationKeepOut(
+      {station.active, station.nx, station.ny, station.gap, station.lo, 1e9, true});
 }
 
 void RobotContainer::UpdateDriverRequests() {

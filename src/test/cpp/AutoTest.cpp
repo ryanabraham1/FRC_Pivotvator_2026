@@ -177,6 +177,8 @@ TEST_P(AutoTest, ScoresCleanlyOnTheField) {
   EXPECT_EQ(m.obstacleHits, 0) << events;
   EXPECT_EQ(m.armHits, 0) << events;
   EXPECT_EQ(m.armReefHits, 0) << events;
+  // Nor into the coral stations, the barge or the walls (driving in to load included).
+  EXPECT_EQ(m.armFieldHits, 0) << events;
   EXPECT_EQ(m.algaeKnockedOff, e.knocksReefAlgae) << events;
   // Nothing pushed into a reef algae, and no coral let go at a branch an algae still sat on.
   EXPECT_EQ(m.algaePressed, 0) << events;

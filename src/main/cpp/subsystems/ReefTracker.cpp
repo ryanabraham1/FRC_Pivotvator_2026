@@ -35,8 +35,8 @@ void ReefTracker::AlgaeKnockedOff(const View& view) {
   m_algaeGone[static_cast<std::size_t>(view.face)] = true;
 }
 
-subsystems::Drivetrain::ReefKeepOut ReefTracker::KeepOut(const View& v,
-                                                         const reef_clearance::Interval& free) {
+subsystems::Drivetrain::KeepOut ReefTracker::KeepOut(const View& v,
+                                                     const reef_clearance::Interval& free) {
   const bool near = v.Near();
   return {near,
           std::cos(v.normal),

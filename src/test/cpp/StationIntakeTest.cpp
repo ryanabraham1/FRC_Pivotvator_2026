@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <numbers>
 #include <string>
 #include <tuple>
 
@@ -124,6 +125,65 @@ TEST_P(StationIntakeTest, HoldsTheCoralWithinASecondOfTheDrop) {
     EXPECT_LE(held - dropped, 1.0) << "dropped at t=" << dropped << " s, held at t=" << held;
   }
 }
+
+class StationApproachTest : public ::testing::TestWithParam<std::tuple<bool, bool>> {};
+
+// A driver backing in briskly with the station intake held (the arm swinging over the back toward
+// the chute as the robot comes in): the drive stops the robot where the arm reaches the face, so
+// the arm never touches the station, and the coral still comes in.
+TEST_P(StationApproachTest, BackingInKeepsTheArmOffTheStation) {
+  const auto& [red, left] = GetParam();
+  RobotHarness h{red, true};
+  auto& world = sim::PhysicsWorld::Get();
+  const frc::Pose2d open = red ? frc::Pose2d{12.0_m, 2.0_m, frc::Rotation2d{}}
+                               : frc::Pose2d{5.5_m, 6.0_m, frc::Rotation2d{}};
+  h.C().GetDrivetrain().ResetPose(open);
+  h.Teleop();
+  h.Step(10);
+  h.Driver().SetRightStickButton(true);
+  h.Step(40);
+  h.Driver().SetRightStickButton(false);
+  h.Step(10);
+  ASSERT_FALSE(world.HoldsCoral());
+
+  // 0.8 m out from the station pose, its back to the station.
+  const frc::Pose2d target = scoring_targets::StationPose(left, sp::kStation.standoffM, red);
+  h.C().GetDrivetrain().ResetPose(
+      target.TransformBy(frc::Transform2d{frc::Translation2d{0.8_m, 0_m}, frc::Rotation2d{}}));
+  h.Step(3);
+  // Straight back at the station at 60% of full speed. Field-centric sticks, from the driver
+  // station's view (blue: pulled back is toward its wall, -x; right is -y; red the other way), each
+  // squared by DriverControls (so the stick is the square root of its share).
+  const double back = target.Rotation().Radians().value() + std::numbers::pi;
+  const double sign = red ? 1.0 : -1.0;
+  const auto stick = [](double share) { return std::copysign(std::sqrt(std::abs(share)), share); };
+  const int hitsBefore = world.GetMetrics().armFieldHits;
+  h.Driver().SetLeftTriggerAxis(1.0);
+  h.Driver().SetLeftY(stick(0.6 * sign * std::cos(back)));
+  h.Driver().SetLeftX(stick(0.6 * sign * std::sin(back)));
+  bool held = false;
+  for (int loop = 0; loop < 150 && !held; ++loop) {
+    h.Step();
+    held = world.HoldsCoral();
+  }
+  h.Driver().SetLeftY(0.0);
+  h.Driver().SetLeftX(0.0);
+  h.Driver().SetLeftTriggerAxis(0.0);
+  std::string hits;
+  for (const auto& hit : world.GetMetrics().hits) {
+    hits += "\n  " + hit;
+  }
+  EXPECT_EQ(world.GetMetrics().armFieldHits, hitsBefore) << hits;
+  EXPECT_TRUE(held) << "the coral never came in; robot at (" << world.TruePose().X().value() << ", "
+                    << world.TruePose().Y().value() << ")";
+}
+
+INSTANTIATE_TEST_SUITE_P(EveryStation, StationApproachTest,
+                         ::testing::Combine(::testing::Bool(), ::testing::Bool()),
+                         [](const auto& info) {
+                           return std::string{std::get<0>(info.param) ? "Red" : "Blue"} +
+                                  (std::get<1>(info.param) ? "Left" : "Right");
+                         });
 
 INSTANTIATE_TEST_SUITE_P(EveryStation, StationIntakeTest,
                          ::testing::Combine(::testing::Bool(), ::testing::Bool(),

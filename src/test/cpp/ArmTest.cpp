@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 
 #include <gtest/gtest.h>
 
@@ -18,6 +19,7 @@
 #include "mayhem/games/reefscape2025.hpp"
 #include "subsystems/ReefClearance.h"
 #include "subsystems/ScoringTargets.h"
+#include "subsystems/StationClearance.h"
 #include "subsystems/Superstructure.h"
 #include "subsystems/arm/ArmKinematics.h"
 #include "subsystems/arm/ArmSetpoints.h"
@@ -159,6 +161,53 @@ TEST(ArmSetpointTest, StationPoseLinesUpWithTheChute) {
     const auto chute = reefscape::ChuteExits(false)[left ? 0 : 1];
     EXPECT_LT(Distance(tip, chute), 0.15) << (left ? "left" : "right");
   }
+}
+
+// At the station pose the end effector is right under the chute's lip, a centimetre or two off the
+// station's face: the keep-out lets the robot stop there, and not much further in.
+TEST(StationClearanceTest, TheRobotMayStopAtTheStationPoseAndNoFurtherIn) {
+  for (bool red : {false, true}) {
+    for (bool left : {true, false}) {
+      const auto robot = scoring_targets::StationPose(left, sp::kStation.standoffM, red);
+      const auto k =
+          station_clearance::For(robot.X().value(), robot.Y().value(),
+                                 robot.Rotation().Radians().value(), {sp::kStation.State()});
+      const std::string which = std::string{red ? "red " : "blue "} + (left ? "left" : "right");
+      ASSERT_TRUE(k.active) << which;
+      EXPECT_LT(k.lo, k.gap) << which << ": the keep-out stops it short of the station pose";
+      EXPECT_GT(k.lo, k.gap - 0.025) << which << ": it lets it in past where the arm touches";
+    }
+  }
+}
+
+// Turned, a corner of the plates comes nearer the face: the robot is kept further out.
+TEST(StationClearanceTest, ATurnedRobotIsKeptFurtherOut) {
+  const auto robot = scoring_targets::StationPose(false, sp::kStation.standoffM, false);
+  const double x = robot.X().value(), y = robot.Y().value(),
+               yaw = robot.Rotation().Radians().value();
+  const auto straight = station_clearance::For(x, y, yaw, {sp::kStation.State()});
+  for (double turn : {-5.0, 5.0}) {
+    const auto turned =
+        station_clearance::For(x, y, yaw + turn * arm::kDeg, {sp::kStation.State()});
+    EXPECT_GT(turned.lo, straight.lo + 0.005) << turn << " deg";
+  }
+}
+
+// The arm on its way to the station pose counts as soon as it is the goal: the robot slows for
+// where the arm is going, not only for where it is.
+TEST(StationClearanceTest, TheGoalPoseCountsBeforeTheArmIsThere) {
+  const auto robot = scoring_targets::StationPose(true, sp::kStation.standoffM, false);
+  const double x = robot.X().value(), y = robot.Y().value(),
+               yaw = robot.Rotation().Radians().value();
+  const auto stowed = station_clearance::For(x, y, yaw, {sp::kStow.State()});
+  const auto going = station_clearance::For(x, y, yaw, {sp::kStow.State(), sp::kStation.State()});
+  EXPECT_LT(stowed.lo, going.lo - 0.2);
+}
+
+TEST(StationClearanceTest, AwayFromTheStationsNothingIsKeptOut) {
+  EXPECT_FALSE(station_clearance::For(8.77, 4.03, 0, {sp::kStation.State()}).active);
+  // In the corner a station fills (behind its face): nothing to keep out from.
+  EXPECT_FALSE(station_clearance::For(0.3, 0.3, 0, {sp::kStation.State()}).active);
 }
 
 TEST(ArmSetpointTest, StowedArmFitsInsideTheFramePerimeter) {

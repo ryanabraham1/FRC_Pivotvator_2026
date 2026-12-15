@@ -92,16 +92,27 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   frc::ChassisSpeeds LimitForTip(const frc::ChassisSpeeds& field);
 
   /**
-   * Reef keep-out for the arm's move (Superstructure::ReefFreeGap): the robot may drive straight
-   * in while the arm moves, but never to a bumper gap the arm would reach into the reef from.
-   * Its speed along the face normal is capped so it can still stop at either end of the free
-   * stretch [lo, hi] (m). {@code nx, ny}: the face's outward normal (field frame).
+   * A keep-out along a face's normal: the robot's speed along {@code (nx, ny)} (the face's normal
+   * into the field, field frame) is capped so it can still stop at either end of the free stretch
+   * [lo, hi] (m, measured the way {@code gap}, where it is now, is). {@code planForGoal}: plan
+   * the stop with the braking the anti-tip limit allows with the arm at its goal pose too (where
+   * the arm swings out the way the robot is going, that allowance shrinks as it swings).
    */
-  struct ReefKeepOut {
+  struct KeepOut {
     bool active = false;
     double nx = 1, ny = 0, gap = 0, lo = -1e9, hi = 1e9;
+    bool planForGoal = false;
   };
-  void SetReefKeepOut(const ReefKeepOut& keepOut) { m_reefKeepOut = keepOut; }
+  /**
+   * Reef keep-out for the arm's move (Superstructure::ReefFreeGap): the robot may drive straight
+   * in while the arm moves, but never to a bumper gap the arm would reach into the reef from.
+   */
+  void SetReefKeepOut(const KeepOut& keepOut) { m_reefKeepOut = keepOut; }
+  /**
+   * Coral station keep-out (StationClearance.h): the robot's centre stays out from the nearest
+   * station's face as far as its arm reaches toward it.
+   */
+  void SetStationKeepOut(const KeepOut& keepOut) { m_stationKeepOut = keepOut; }
 
   /**
    * Phoenix's SetControl. In simulation the request goes to sim::DrivetrainSim, which applies it
@@ -133,7 +144,9 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
  private:
   void Init();
   void SimSetControl(const ctre::phoenix6::swerve::requests::SwerveRequest& request);
-  frc::ChassisSpeeds LimitForReef(const frc::ChassisSpeeds& field);
+  frc::ChassisSpeeds LimitForKeepOut(const KeepOut& k, const frc::ChassisSpeeds& field,
+                                     logging::Output<double>& inLog,
+                                     logging::Output<double>& outLog);
   void LogState(const SwerveDriveState& state);
 
   /** Simulation only: the drivetrain on the physics engine (see sim/DrivetrainSim.h). */
@@ -147,7 +160,7 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   bool m_aligning = false;
 
   TipState m_tip{anti_tip::MassState{anti_tip::kBaseMassKg, 0, 0.14, 4.0}};
-  ReefKeepOut m_reefKeepOut;
+  KeepOut m_reefKeepOut, m_stationKeepOut;
   /** The anti-tip slew's last command (field frame, m/s). */
   std::array<double, 2> m_tipCommand{0, 0};
   bool m_tipCommandValid = false;
@@ -175,6 +188,8 @@ class Drivetrain : public TunerConstants::TunerSwerveDrivetrain {
   logging::Output<double> m_tipAccelLog{"Drivetrain/AntiTipAccelLimit"};
   logging::Output<double> m_reefKeepOutInLog{"Drivetrain/ReefKeepOut/MaxIn"};
   logging::Output<double> m_reefKeepOutOutLog{"Drivetrain/ReefKeepOut/MaxOut"};
+  logging::Output<double> m_stationKeepOutInLog{"Drivetrain/StationKeepOut/MaxIn"};
+  logging::Output<double> m_stationKeepOutOutLog{"Drivetrain/StationKeepOut/MaxOut"};
 };
 
 }  // namespace subsystems
