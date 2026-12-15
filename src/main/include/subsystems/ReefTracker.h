@@ -44,8 +44,8 @@ class ReefTracker {
   void AlgaeKnockedOff(const View& view);
 
   /** The drive's keep-out for the arm's free stretch of gaps {@code free}. */
-  static subsystems::Drivetrain::ReefKeepOut KeepOut(const View& view,
-                                                     const reef_clearance::Interval& free);
+  static subsystems::Drivetrain::KeepOut KeepOut(const View& view,
+                                                 const reef_clearance::Interval& free);
 
  private:
   std::array<bool, 6> m_algaeGone{};
