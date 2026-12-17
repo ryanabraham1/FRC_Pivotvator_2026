@@ -1,0 +1,9 @@
+[package]
+name = "mayhem-game"
+description = "Mayhem sim: game pieces, coral cylinders, mechanism collision, cameras and the REEFSCAPE 2025 game"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+mayhem-sim.workspace = true

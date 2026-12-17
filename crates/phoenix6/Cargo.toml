@@ -7,11 +7,10 @@ version.workspace = true
 
 [dependencies]
 wpimath.workspace = true
-frc.workspace = true
 
 [build-dependencies]
 cc = { version = "1", optional = true }
 
 [features]
 # The real robot: CTRE Phoenix 6 (C++) through a small extern "C" shim (src/shim/phoenix_shim.cpp).
-roborio = ["dep:cc", "frc/roborio"]
+roborio = ["dep:cc"]

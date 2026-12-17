@@ -15,10 +15,12 @@ and will be caught.
 | `frc` | Robot framework: DriverStation, joysticks/Xbox, RobotController, timing, NetworkTables, SmartDashboard/SendableChooser/Field2d/Mechanism2d/Alert, TimedRobot loop, AdvantageKit-style logging. Sim backend (pure Rust, stepped time) and real backend (`roborio` feature: WPILib HAL + ntcore C API via FFI) | WPILib + `src/main/*/logging` |
 | `phoenix6` | Phoenix 6 configs, control requests, devices (TalonFX, CANcoder, CANrange, Pigeon2), status signals, swerve requests + SwerveDrivetrain. Sim backend (records applied controls/configs for the sim) and real backend (`roborio` feature: `extern "C"` into a small C++ shim over CTRE's Phoenix 6, the only C++ left) | Phoenix 6 API |
 | `mayhem` | Mayhem runtime: state machines, auto runner, pose controller/driver, alliance flip, signals, observers | `src/main/include/mayhem/*.hpp` |
-| `mayhem-sim` | Mayhem physics engine + the REEFSCAPE 2025 game | `src/main/include/mayhem/sim/*.hpp`, `games/reefscape2025.hpp` |
+| `mayhem-sim` | Mayhem physics engine core: field, mesh, motor, mechanisms, battery, canrange, talonfx, rng, sensors, swerve, swerve_requests | `src/main/include/mayhem/sim/` those headers |
+| `mayhem-game` | camera, game_pieces, cylinder_pieces, mechanism_collision (modules at its root, e.g. `mayhem_game::cylinder_pieces`) and `mayhem_game::games::reefscape2025` | the rest of `mayhem/sim/` + `games/reefscape2025.hpp` |
+| `mayhem-project` | `robot.mayhem.json` as Rust data (the C++ `commands/MayhemProject.h`), generated | Mayhem's C++ exporter output |
 | `robot` | Everything robot-specific (lib + `robot` binary) and the sim world, tests in `crates/robot/tests/` | `src/main/cpp`, `src/main/include` (non-mayhem), `src/test/cpp` |
 
-`mayhem-sim` depends on nothing (it is pure C++17 with no dependencies in C++ too).
+`mayhem-sim` and `mayhem-game` depend on nothing else (it is pure C++17 with no dependencies in C++ too).
 `games/rebuilt2026*.hpp` is NOT ported (another season).
 
 ## Naming (mechanical, so code written against a module that isn't done yet still matches)

@@ -7,6 +7,8 @@ members = [
     "crates/phoenix6",
     "crates/mayhem",
     "crates/mayhem-sim",
+    "crates/mayhem-game",
+    "crates/mayhem-project",
     "crates/robot",
 ]
 
@@ -22,6 +24,8 @@ frc = { path = "crates/frc" }
 phoenix6 = { path = "crates/phoenix6" }
 mayhem = { path = "crates/mayhem" }
 mayhem-sim = { path = "crates/mayhem-sim" }
+mayhem-game = { path = "crates/mayhem-game" }
+mayhem-project = { path = "crates/mayhem-project" }
 
 [profile.dev]
 # The sim tests step full physics (1 ms) through whole 15 s autos: debug builds are too slow.

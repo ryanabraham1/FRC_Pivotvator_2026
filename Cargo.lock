@@ -40,6 +40,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mayhem-game"
+version = "0.1.0"
+dependencies = [
+ "mayhem-sim",
+]
+
+[[package]]
+name = "mayhem-project"
+version = "0.1.0"
+dependencies = [
+ "mayhem",
+]
+
+[[package]]
 name = "mayhem-sim"
 version = "0.1.0"
 
@@ -54,7 +68,6 @@ name = "phoenix6"
 version = "0.1.0"
 dependencies = [
  "cc",
- "frc",
  "wpimath",
 ]
 
