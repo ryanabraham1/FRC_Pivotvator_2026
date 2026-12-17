@@ -1,0 +1,14 @@
+[package]
+name = "frc"
+description = "Robot framework (WPILib equivalent): driver station, timing, NetworkTables, logging; sim and roboRIO backends"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+wpimath.workspace = true
+wpilog.workspace = true
+
+[features]
+# The real robot: WPILib's HAL and ntcore through their C APIs (link against the roboRIO libraries).
+roborio = []

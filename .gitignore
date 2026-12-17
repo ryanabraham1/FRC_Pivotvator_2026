@@ -209,3 +209,6 @@ src/main/deploy/mayhem-build.json
 
 # Python bytecode (tools/check)
 __pycache__/
+
+### Rust ###
+/target/

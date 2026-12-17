@@ -1,0 +1,9 @@
+[package]
+name = "wpilog"
+description = "WPILib .wpilog data log writer and reader"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+wpimath.workspace = true
