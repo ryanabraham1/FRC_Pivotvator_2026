@@ -10,6 +10,7 @@ pub mod arm_setpoints;
 pub mod elevator_constants;
 pub mod joint;
 pub mod joint_io;
+pub mod joint_io_talon_fx;
 pub mod joint_spec;
 pub mod pivot_constants;
 pub mod wrist_constants;

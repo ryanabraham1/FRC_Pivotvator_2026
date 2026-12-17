@@ -15,13 +15,15 @@
 //!
 //! Units: the C++ `units::second_t` constants are plain `f64` seconds and `units::hertz_t` is
 //! plain `f64` hertz (identity conversions: the values are as written).
-//!
-//! TODO(phoenix6): `CoralRangeConfigs()` (CANrange ShortRange100Hz, proximity threshold
-//! CORAL_DETECT_M, hysteresis 0.01 m), `CoralMotorConfigs()` (brake, CCW+, stator 40 A, supply
-//! 30 A, SensorToMechanismRatio CORAL_GEAR_RATIO), `CoralLeaderConfigs()` (those plus remote
-//! CANrange hardware limits: forward on CORAL_FAR_RANGE_ID, reverse on CORAL_OPEN_RANGE_ID) and
-//! `AlgaeMotorConfigs()` (brake, CCW+, stator 60 A, supply 40 A, SensorToMechanismRatio
-//! ALGAE_GEAR_RATIO) need the phoenix6 crate.
+
+use phoenix6::configs::{
+    CANrangeConfiguration, CurrentLimitsConfigs, FeedbackConfigs, MotorOutputConfigs,
+    ProximityParamsConfigs, TalonFXConfiguration, ToFParamsConfigs,
+};
+use phoenix6::signals::{
+    ForwardLimitSourceValue, InvertedValue, NeutralModeValue, ReverseLimitSourceValue,
+    UpdateModeValue,
+};
 
 pub const CORAL_LEADER_ID: i32 = 27;
 pub const CORAL_FOLLOWER_ID: i32 = 28;
@@ -82,3 +84,66 @@ pub const MIN_DETECT_VOLTS: f64 = 0.6;
 pub const DETECT_SECONDS: f64 = 0.08;
 /// (s)
 pub const RELEASE_SECONDS: f64 = 0.25;
+
+/// Each coral CANrange: short range at 100 Hz, detecting a coral under [`CORAL_DETECT_M`].
+pub fn coral_range_configs() -> CANrangeConfiguration {
+    CANrangeConfiguration::new()
+        .with_tof_params(ToFParamsConfigs::new().with_update_mode(UpdateModeValue::ShortRange100Hz))
+        .with_proximity_params(
+            ProximityParamsConfigs::new()
+                .with_proximity_threshold(CORAL_DETECT_M)
+                .with_proximity_hysteresis(0.01),
+        )
+}
+
+/// The coral roller Talons.
+pub fn coral_motor_configs() -> TalonFXConfiguration {
+    TalonFXConfiguration::new()
+        .with_motor_output(
+            MotorOutputConfigs::new()
+                .with_neutral_mode(NeutralModeValue::Brake)
+                .with_inverted(InvertedValue::CounterClockwisePositive),
+        )
+        .with_current_limits(
+            CurrentLimitsConfigs::new()
+                .with_stator_current_limit_enable(true)
+                .with_stator_current_limit(40.0)
+                .with_supply_current_limit_enable(true)
+                .with_supply_current_limit(30.0),
+        )
+        .with_feedback(FeedbackConfigs::new().with_sensor_to_mechanism_ratio(CORAL_GEAR_RATIO))
+}
+
+/// The coral leader: the CANranges stop the wheels (remote hardware limits) the moment a coral
+/// reaches the middle from either end: forward (pulling in through the open end) on the far one,
+/// reverse on the open one.
+pub fn coral_leader_configs() -> TalonFXConfiguration {
+    let mut c = coral_motor_configs();
+    c.hardware_limit_switch = c
+        .hardware_limit_switch
+        .with_forward_limit_source(ForwardLimitSourceValue::RemoteCANrange)
+        .with_forward_limit_remote_sensor_id(CORAL_FAR_RANGE_ID)
+        .with_forward_limit_enable(true)
+        .with_reverse_limit_source(ReverseLimitSourceValue::RemoteCANrange)
+        .with_reverse_limit_remote_sensor_id(CORAL_OPEN_RANGE_ID)
+        .with_reverse_limit_enable(true);
+    c
+}
+
+/// The algae roller Talon.
+pub fn algae_motor_configs() -> TalonFXConfiguration {
+    TalonFXConfiguration::new()
+        .with_motor_output(
+            MotorOutputConfigs::new()
+                .with_neutral_mode(NeutralModeValue::Brake)
+                .with_inverted(InvertedValue::CounterClockwisePositive),
+        )
+        .with_current_limits(
+            CurrentLimitsConfigs::new()
+                .with_stator_current_limit_enable(true)
+                .with_stator_current_limit(60.0)
+                .with_supply_current_limit_enable(true)
+                .with_supply_current_limit(40.0),
+        )
+        .with_feedback(FeedbackConfigs::new().with_sensor_to_mechanism_ratio(ALGAE_GEAR_RATIO))
+}

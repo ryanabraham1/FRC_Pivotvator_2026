@@ -3,14 +3,18 @@
 //! Rust shape: the C++ routine holds references to the drivetrain and superstructure; here the
 //! routine is handed the robot's context `C` on every call ([`AutoRoutine::start`] and friends),
 //! so the chooser is generic over it. The C++ chooser is a `wpi::Sendable` ("String Chooser");
-//! the dashboard binding is not ported yet (it needs the `frc` NetworkTables crate): the
+//! the
 //! dashboard's "selected" setter is [`AutoChooser::request_selection`], and the properties it
 //! publishes are [`AutoChooser::instance`], [`AutoChooser::options`] and
 //! [`AutoChooser::selected`] (default [`NONE_NAME`]).
 
 use crate::platform::{driver_station, report_warning};
-use std::cell::Cell;
+use frc::smart_dashboard::{Sendable, SendableBuilder};
 use std::collections::BTreeMap;
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 /// An autonomous routine. RobotContainer calls start() when autonomous is enabled, periodic()
 /// every autonomous loop after that (starting with the same loop as start()), and stop() when
@@ -43,7 +47,8 @@ pub struct AutoChooser<C> {
     selected: String,
     built_for: String,
     built: Option<Box<dyn AutoRoutine<C>>>,
-    requested: Option<String>,
+    requested: Rc<Cell<Option<String>>>,
+    active: Rc<RefCell<String>>,
 }
 
 impl<C> Default for AutoChooser<C> {
@@ -71,7 +76,8 @@ impl<C> AutoChooser<C> {
             selected: NONE_NAME.to_string(),
             built_for: NONE_NAME.to_string(),
             built: None,
-            requested: None,
+            requested: Default::default(),
+            active: Rc::new(RefCell::new(NONE_NAME.into())),
         }
     }
 
@@ -96,6 +102,7 @@ impl<C> AutoChooser<C> {
             return;
         }
         self.selected = name.to_string();
+        self.active.borrow_mut().clone_from(&self.selected);
         if driver_station::is_disabled() {
             self.build();
         }
@@ -130,7 +137,7 @@ impl<C> AutoChooser<C> {
     /// inside SmartDashboard::UpdateValues(), which holds the SmartDashboard lock, and building a
     /// routine creates frc::Alerts, which take that lock too (deadlock). periodic() applies it.
     pub fn request_selection(&mut self, name: &str) {
-        self.requested = Some(name.to_string());
+        self.requested.set(Some(name.to_string()));
     }
 
     fn build(&mut self) {
@@ -143,5 +150,33 @@ impl<C> AutoChooser<C> {
             self.built = generator();
             self.built_for.clone_from(&self.selected);
         }
+    }
+}
+
+impl<C> Sendable for AutoChooser<C> {
+    fn init_sendable(&self, b: &mut SendableBuilder) {
+        b.set_smart_dashboard_type("String Chooser");
+        b.publish_const_integer(".instance", self.instance as i64);
+        b.publish_const_string("default", NONE_NAME);
+        b.publish_const_string_array("options", self.options());
+        let active = self.active.clone();
+        let requested = self.requested.clone();
+        b.add_string_property(
+            "active",
+            Some(Box::new(move || active.borrow().clone())),
+            None,
+        );
+        b.add_string_property(
+            "selected",
+            None,
+            Some(Box::new(move |name| requested.set(Some(name)))),
+        );
+    }
+}
+impl<C> AutoChooser<C> {
+    pub(crate) fn take_selected(&mut self) -> Option<Box<dyn AutoRoutine<C>>> {
+        self.build();
+        self.built_for.clear();
+        self.built.take()
     }
 }

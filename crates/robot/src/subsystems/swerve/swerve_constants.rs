@@ -4,13 +4,10 @@
 //! Units: m/s, rad/s, m/s^2, metres (plain `double` in the C++; `kSpeedAt12Volts.value()` is
 //! already metres per second).
 
-/// TODO(integration): `TunerConstants::kSpeedAt12Volts` (`5.23_mps`, in
-/// `subsystems/swerve/generated/TunerConstants.h`), copied until the generated Tuner constants are
-/// ported; then use `tuner_constants::SPEED_AT_12_VOLTS`.
-const TUNER_SPEED_AT_12_VOLTS: f64 = 5.23;
+use super::generated::tuner_constants;
 
 /// Top translation speed (m/s, the drive at 12 V) and turn rate (rad/s) for the driver.
-pub const MAX_SPEED: f64 = TUNER_SPEED_AT_12_VOLTS;
+pub const MAX_SPEED: f64 = tuner_constants::SPEED_AT_12_VOLTS;
 pub const MAX_ANGULAR_RATE: f64 = 1.5 * std::f64::consts::PI;
 /// Stick deadband, as a fraction of the top speed / turn rate.
 pub const DEADBAND: f64 = 0.15;

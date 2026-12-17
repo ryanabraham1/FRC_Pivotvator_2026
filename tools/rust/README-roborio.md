@@ -24,54 +24,36 @@ Rust target for it is **`armv7-unknown-linux-gnueabi`**.
   named `arm-frc2025-linux-gnueabi-gcc` / `-g++`. The 2026 toolchain keeps the 2025 prefix:
   check `ls ~/wpilib/2026/roborio/bin`.
 
-Tell Cargo to link with that toolchain, for example in `~/.cargo/config.toml`, or in the repo's
-`.cargo/config.toml` if the team agrees:
+Use an official Rust compiler and standard library from the same distribution. A Homebrew
+compiler can reject an upstream rust-std archive even with the same version number. For a
+project-local toolchain, install the official rustc and rust-std components for the host and
+rust-std for ARM with their install.sh scripts using the same
+`--prefix="$PWD/target/rio/toolchain" --disable-ldconfig` from the repository root.
+The build script detects this compiler. Otherwise it uses Cargo's normal compiler.
 
-```toml
-[target.armv7-unknown-linux-gnueabi]
-linker = "/Users/<you>/wpilib/2026/roborio/bin/arm-frc2025-linux-gnueabi-gcc"
-```
+## 2. Cross-build
 
-The `cc` crate compiles the Phoenix shim with `CXX`. Set
-`CXX_armv7_unknown_linux_gnueabi=~/wpilib/2026/roborio/bin/arm-frc2025-linux-gnueabi-g++`.
+Run from the repository root after installing WPILib 2026 and fetching the C++ project's
+Gradle dependencies. The script uses the following local caches.
 
-## 2. Libraries (linuxathena zips)
+* `~/wpilib/2026/maven/edu/wpi/first` holds WPILib 2026.2.1 and NI 2026.1.2.
+* `~/.gradle/caches/modules-2/files-2.1/com.ctre.phoenix6` holds Phoenix 26.3.0
+  (wpiapi-cpp and tools, headers and linuxathena).
 
-Every library is in the local Maven caches that the WPILib installer and GradleRIO fill. Use
-the `-linuxathena.zip` files, not the `debug` ones.
-
-| What | Where |
-| --- | --- |
-| WPILib HAL, ntcore, wpinet, wpiutil (also wpimath if Phoenix needs it) | `~/wpilib/2026/maven/edu/wpi/first/<hal\|ntcore\|wpinet\|wpiutil\|wpimath>/<name>-cpp/2026.2.1/<name>-cpp-2026.2.1-linuxathena.zip` |
-| WPILib headers (Phoenix shim only) | the same folders, `*-headers.zip` (hal, ntcore, wpiutil, wpinet, wpimath, wpilibc) |
-| NI libraries (link time only; they are already on the roboRIO image) | `~/wpilib/2026/maven/edu/wpi/first/ni-libraries/{netcomm,chipobject,visa,runtime}/2026.1.2/*-linuxathena.zip` (also `*-headers.zip`) |
-| CTRE Phoenix 6 26.3.0 | `~/.gradle/caches/modules-2/files-2.1/com.ctre.phoenix6/{wpiapi-cpp,api-cpp,tools}/26.3.0/<hash>/*-linuxathena.zip` (also `*-headers.zip`) |
-
-Unzip all the linuxathena zips into one folder, for example `~/frc-rio-libs`. Inside each zip
-the libraries are under `linux/athena/shared/`. Unzip the header zips into another folder, for
-example `~/frc-rio-include`.
-
-Set these environment variables for the build:
-
-| Variable | Used by | Value |
-| --- | --- | --- |
-| `WPILIB_ROBORIO_LIB_DIR` | `crates/frc/build.rs` | the folder of WPILib and NI `.so` files. Links `wpiHal`, `ntcore`, `wpinet`, `wpiutil`. |
-| `PHOENIX_ROBORIO_LIB_DIR` | `crates/phoenix6/build.rs` | the folder of Phoenix `.so` files. Links `CTRE_Phoenix6_WPI`, `CTRE_PhoenixTools`. |
-| `PHOENIX_INCLUDE_DIR` | `crates/phoenix6/build.rs` | the folder of Phoenix headers (the one that contains `ctre/`) |
-| `WPILIB_INCLUDE_DIR` | `crates/phoenix6/build.rs` | the folder of WPILib headers (`frc/`, `hal/`, `units/`, `wpi/`, ...) |
-| `CXX_armv7_unknown_linux_gnueabi` | `cc` | the roboRIO `g++` |
-
-If the NI libraries are in a different folder from the WPILib ones, add `-L` for it:
-`RUSTFLAGS="-L ~/frc-rio-libs/ni"`. libwpiHal needs them when it is linked.
-
-Then build:
+Set WPILIB_HOME to the installation directory containing roborio and maven, or GRADLE_USER_HOME
+to your Gradle directory if needed.
 
 ```sh
-cargo build --release --target armv7-unknown-linux-gnueabi -p robot --features roborio
+tools/rust/build-rio.sh
+file target/armv7-unknown-linux-gnueabi/release/robot
 ```
 
-(The `robot` crate turns on `frc/roborio` and `phoenix6/roborio` through its own `roborio`
-feature.)
+The script extracts the libraries under `target/rio/sdk-rio-2026.2.1-26.3.0-2026.1.2`,
+creates the NI soname links needed for dependency resolution, and sets the Cargo linker,
+compiler, archiver, include and library paths for this build only. The linker uses rpath-link
+to find transitive dependencies without embedding a development machine path. A successful
+build checks the ARM link. It does not test startup, timing, sensors or motor operation.
+This command never connects to a robot.
 
 ## 3. Deploy (what GradleRIO does for a C++ robot)
 
@@ -82,9 +64,9 @@ GradleRIO 2026's `FRCNativeArtifact` deploys over SSH to `admin@roborio-<team>-f
    `ssh admin@RIO '. /etc/profile.d/natinst-path.sh; /usr/local/frc/bin/frcKillRobot.sh -t 2> /dev/null'`
 2. **Libraries:** copy every `.so` the binary needs to `/usr/local/frc/third-party/lib`. That is
    the WPILib `.so` files (`libwpiHal.so`, `libntcore.so`, `libwpinet.so`, `libwpiutil.so`,
-   `libwpimath.so`) and the Phoenix ones (`libCTRE_Phoenix6_WPI.so`, `libCTRE_PhoenixTools.so`).
+   `libwpimath.so`, `libwpilibc.so`) and the Phoenix ones (`libCTRE_Phoenix6_WPI.so`, `libCTRE_PhoenixTools.so`).
    Do not copy the NI libraries: they come with the image. Leave out `*.so.debug`. Then run:
-   `ssh admin@RIO 'chmod -R 777 /usr/local/frc/third-party/lib || true; chown -R lvuser:ni /usr/local/frc/third-party/lib; ldconfig'`
+   `ssh admin@RIO 'chmod -R u+rwX,go+rX /usr/local/frc/third-party/lib || true; chown -R lvuser:ni /usr/local/frc/third-party/lib; ldconfig'`
 3. **Binary:** copy `target/armv7-unknown-linux-gnueabi/release/robot` to
    `/home/lvuser/frcUserProgram`, then:
    `ssh admin@RIO 'chmod +x "/home/lvuser/frcUserProgram"; chown lvuser "/home/lvuser/frcUserProgram"; setcap cap_sys_nice+eip "/home/lvuser/frcUserProgram"'`
@@ -99,8 +81,8 @@ GradleRIO 2026's `FRCNativeArtifact` deploys over SSH to `admin@roborio-<team>-f
 6. **Start it:**
    `ssh admin@RIO 'sync; . /etc/profile.d/natinst-path.sh; /usr/local/frc/bin/frcKillRobot.sh -t -r 2> /dev/null'`
 
-Robot output goes to the Driver Station console. Data logs go to `/u/logs` when a USB stick is
-plugged in (mounted at `/u`), otherwise to `/home/lvuser/logs`.
+Robot output goes to the Driver Station console. Data logs go to `/U/wpilogs` when `/U` exists,
+otherwise to `/home/lvuser/wpilogs`.
 
 ## Notes
 

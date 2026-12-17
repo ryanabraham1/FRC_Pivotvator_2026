@@ -7,13 +7,14 @@
 //! belt per turn). Continuous rigging: the carriage moves with the belt.
 //!
 //! Units: metres (the mechanism position), as in the C++.
-//!
-//! TODO(phoenix6): `MotorConfigs()` (Slot0 kS 0, kV 2.75, kA 0.05, kP 55, kI 0, kD 0.8, kG 0;
-//! brake, CCW+; Motion Magic 3.8 m/s, 16.0 m/s^2; stator 80 A, supply 50 A / lower 35 A after
-//! 1 s; soft limits at MIN/MAX_METERS; SensorToMechanismRatio ROTATIONS_PER_METER) and `Spec()`
-//! (X60, foc false, dynamicProfileFoc true, 100 Hz) need the phoenix6 crate.
 
 use super::arm_kinematics;
+use super::joint_spec::{Follower, JointSpec};
+use phoenix6::configs::{
+    CurrentLimitsConfigs, FeedbackConfigs, MotionMagicConfigs, MotorOutputConfigs, Slot0Configs,
+    SoftwareLimitSwitchConfigs, TalonFXConfiguration,
+};
+use phoenix6::signals::{InvertedValue, NeutralModeValue};
 
 pub const LEADER_MOTOR_ID: i32 = 24;
 pub const FOLLOWER_MOTOR_ID: i32 = 25;
@@ -35,3 +36,69 @@ pub const MAX_METERS: f64 = arm_kinematics::MAX_EXTENSION_M - 0.005;
 pub const TOLERANCE_METERS: f64 = 0.015;
 /// Kraken X60 trapezoidal: volts per N m of rotor torque.
 pub const VOLTS_PER_ROTOR_NM: f64 = 12.0 / 7.09;
+
+/// The Talons' configuration.
+pub fn motor_configs() -> TalonFXConfiguration {
+    TalonFXConfiguration::new()
+        .with_slot0(
+            Slot0Configs::new()
+                .with_k_s(0.0)
+                .with_k_v(2.75)
+                .with_k_a(0.05)
+                .with_k_p(55.0)
+                .with_k_i(0.0)
+                .with_k_d(0.8)
+                .with_k_g(0.0), // gravity: FeedForward from the mass model and pivot angle
+        )
+        .with_motor_output(
+            MotorOutputConfigs::new()
+                .with_neutral_mode(NeutralModeValue::Brake)
+                .with_inverted(InvertedValue::CounterClockwisePositive),
+        )
+        // Motion Magic units are mechanism units: m/s and m/s^2 here.
+        .with_motion_magic(
+            MotionMagicConfigs::new()
+                // Sim characterization (CharacterizeTest): clean to 4.3 m/s, 30 m/s^2 with the arm
+                // reaction on the chassis; ~88% / 53% of that (20-25 sag the battery under 7.5 V
+                // with the drive in the staged autos).
+                .with_motion_magic_cruise_velocity(3.8)
+                .with_motion_magic_acceleration(16.0),
+        )
+        .with_current_limits(
+            CurrentLimitsConfigs::new()
+                .with_stator_current_limit_enable(true)
+                .with_stator_current_limit(80.0)
+                .with_supply_current_limit_enable(true)
+                .with_supply_current_limit(50.0)
+                .with_supply_current_lower_limit(35.0)
+                .with_supply_current_lower_time(1.0),
+        )
+        .with_software_limit_switch(
+            SoftwareLimitSwitchConfigs::new()
+                .with_forward_soft_limit_enable(true)
+                .with_forward_soft_limit_threshold(MAX_METERS)
+                .with_reverse_soft_limit_enable(true)
+                .with_reverse_soft_limit_threshold(MIN_METERS),
+        )
+        .with_feedback(FeedbackConfigs::new().with_sensor_to_mechanism_ratio(ROTATIONS_PER_METER))
+}
+
+/// The elevator's hardware.
+pub fn spec() -> JointSpec {
+    JointSpec {
+        name: "Elevator".to_string(),
+        leader_id: LEADER_MOTOR_ID,
+        followers: vec![Follower {
+            id: FOLLOWER_MOTOR_ID,
+            opposed: FOLLOWER_OPPOSED,
+        }],
+        config: motor_configs(),
+        kraken_x44: false,
+        foc: false,
+        dynamic_profile_foc: true, // unused: the elevator runs the configured profile
+        update_frequency: 100.0,
+        tolerance: TOLERANCE_METERS,
+        min_position: MIN_METERS,
+        max_position: MAX_METERS,
+    }
+}

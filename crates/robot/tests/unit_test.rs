@@ -1,8 +1,7 @@
-//! `src/test/cpp/UnitTest.cpp`: the parts of it that need no simulated device.
+//! `src/test/cpp/UnitTest.cpp`.
 //!
-//! `VisionTest.SimulatedCameraSeesTagsInItsFieldOfView` (VisionIOSim, PhotonVision's simulation),
-//! the `PhoenixTest`s and `LoggingTest.ValuesReachTheLogFileWithAdvantageKitKeys` belong to the
-//! crates that port those devices and the logger.
+//! `LoggingTest.ValuesReachTheLogFileWithAdvantageKitKeys` tests only the logger,
+//! so it is in `crates/frc/tests/logging.rs` with the logger it tests.
 
 use robot::subsystems::vision::vision::Vision;
 use robot::subsystems::vision::vision_constants as vision;
@@ -53,6 +52,32 @@ fn obs(
 }
 
 mod vision_test {
+    #[test]
+    fn simulated_camera_sees_tags_in_its_field_of_view() {
+        use robot::sim::vision_io_sim::VisionIOSim;
+        use wpimath::Rotation2d;
+        let pose = Pose2d::from_xyr(3.0, 4.03, Rotation2d::default());
+        let mut sim = VisionIOSim::new(
+            *vision::ROBOT_TO_FRONT_LEFT_CAM,
+            Box::new(move || pose),
+            0.0,
+        );
+        let tags = sim.visible_tags(&pose);
+        assert!(!tags.is_empty());
+        for id in sim.visible_tags(&Pose2d::from_xyr(
+            3.0,
+            4.03,
+            Rotation2d::from_degrees(180.0),
+        )) {
+            assert!(!tags.contains(&id), "{id}");
+        }
+        let mut inputs = VisionInputs::default();
+        sim.update_inputs(&mut inputs);
+        assert_eq!(inputs.pose_observations.len(), 1);
+        expect_near!(inputs.pose_observations[0].pose.x(), 3.0, 1e-9);
+        assert_eq!(inputs.pose_observations[0].tag_count as usize, tags.len());
+    }
+
     use super::*;
 
     struct Got {
@@ -98,5 +123,59 @@ mod vision_test {
             1e-12
         );
         expect_near!(got[1].pose.x(), 5.0, 1e-12);
+    }
+}
+
+mod phoenix_test {
+    use phoenix6::configs::TalonFXConfiguration;
+    use phoenix6::hardware::{CANrange, TalonFX};
+    use robot::subsystems::arm::{elevator_constants, pivot_constants, wrist_constants};
+    use robot::subsystems::endeffector::end_effector_constants as end_effector;
+    use robot::utils::phoenix_util;
+
+    #[test]
+    fn every_mechanism_config_applies() {
+        phoenix_util::clear_registered_signals();
+        let motor = TalonFX::new_default_bus(61);
+        for config in [
+            pivot_constants::motor_configs(),
+            elevator_constants::motor_configs(),
+            wrist_constants::motor_configs(),
+            end_effector::coral_motor_configs(),
+            end_effector::coral_leader_configs(),
+            end_effector::algae_motor_configs(),
+        ] {
+            assert!(phoenix_util::apply(&motor, &config, "test motor"));
+        }
+        let range = CANrange::new_default_bus(62);
+        assert!(phoenix_util::apply(
+            &range,
+            &end_effector::coral_range_configs(),
+            "test CANrange"
+        ));
+        assert_eq!(phoenix_util::config_failure_count(), 0);
+        // What the device holds is what was applied (to float precision: the Talon stores floats).
+        let mut read = TalonFXConfiguration::new();
+        assert!(motor.get_configurator().refresh(&mut read).is_ok());
+        expect_near!(
+            read.feedback.sensor_to_mechanism_ratio,
+            end_effector::ALGAE_GEAR_RATIO,
+            1e-5
+        );
+        phoenix_util::clear_registered_signals();
+    }
+
+    #[test]
+    fn signals_are_refreshed_together() {
+        phoenix_util::clear_registered_signals();
+        let motor = TalonFX::new_default_bus(62);
+        phoenix_util::register_signals(
+            100.0,
+            &[&motor.get_velocity(false), &motor.get_position(false)],
+        );
+        phoenix_util::watch_temperature(&motor.get_device_temp(false), "test motor");
+        assert_eq!(phoenix_util::registered_signal_count(), 3);
+        phoenix_util::refresh_all(); // must not panic or block
+        phoenix_util::clear_registered_signals();
     }
 }

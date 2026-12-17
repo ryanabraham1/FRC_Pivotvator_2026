@@ -56,6 +56,9 @@ fn build_shim() {
         println!("cargo:rustc-link-search=native={lib_dir}");
         println!("cargo:rustc-link-lib=dylib=CTRE_Phoenix6_WPI");
         println!("cargo:rustc-link-lib=dylib=CTRE_PhoenixTools");
+        // The Phoenix swerve templates also call WPILib symbols directly.
+        println!("cargo:rustc-link-lib=dylib=wpilibc");
+        println!("cargo:rustc-link-lib=dylib=wpimath");
     } else {
         println!(
             "cargo:warning=phoenix6: PHOENIX_ROBORIO_LIB_DIR not set; CTRE_Phoenix6_WPI and \

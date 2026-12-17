@@ -1,10 +1,6 @@
 //! `src/test/cpp/ArmTest.cpp`: the pivotvator's kinematics, mass model and setpoints against the
 //! field geometry: every scoring pose puts the piece where the field needs it, from where
 //! ScoringTargets stands the robot.
-//!
-//! Tests that need `mayhem_game::games::reefscape2025` (`BranchTip`, `ChuteExits`, `FaceNormal`,
-//! `Point3`) are `#[ignore]`d with their body written out in comments, since it cannot compile
-//! yet.
 
 use robot::cpp;
 use robot::field_constants;
@@ -78,7 +74,6 @@ mod arm_kinematics_test {
         expect_near!(wrist::BELT_RATIO, 3.0, 1e-12);
     }
 
-    /// PARTIAL: the Superstructure feedforward checks wait for the Superstructure port.
     #[test]
     fn gravity_pulls_the_arm_down_and_the_feedforwards_hold_it() {
         let none = arm::Payload::default();
@@ -94,11 +89,16 @@ mod arm_kinematics_test {
             1e-9
         );
         // Feedforwards push up, and stay small (well under a volt) for these motors and ratios.
-        // TODO(superstructure): needs Superstructure::PivotFeedforward / ElevatorFeedforward.
-        // assert!(Superstructure::pivot_feedforward(&ArmState::new(0.0, 0.4, 0.0), &none) > 0.0);
-        // assert!(Superstructure::pivot_feedforward(&ArmState::new(0.0, arm::MAX_EXTENSION_M, 0.0), &none) < 1.0);
-        // assert!(Superstructure::elevator_feedforward(&sp::L4.state(), &none) > 0.0);
-        // assert!(Superstructure::elevator_feedforward(&sp::L4.state(), &none) < 1.0);
+        use robot::subsystems::superstructure::Superstructure;
+        assert!(Superstructure::pivot_feedforward(&ArmState::new(0.0, 0.4, 0.0), &none) > 0.0);
+        assert!(
+            Superstructure::pivot_feedforward(
+                &ArmState::new(0.0, arm::MAX_EXTENSION_M, 0.0),
+                &none
+            ) < 1.0
+        );
+        assert!(Superstructure::elevator_feedforward(&sp::L4.state(), &none) > 0.0);
+        assert!(Superstructure::elevator_feedforward(&sp::L4.state(), &none) < 1.0);
     }
 
     // The elevator's limit for a pivot and wrist angle is where the end effector's outline
@@ -131,6 +131,19 @@ mod arm_kinematics_test {
 
 mod arm_setpoint_test {
     use super::*;
+    use mayhem_game::games::reefscape2025::{self as reefscape, Point3};
+    use wpimath::{Pose2d, Rotation2d};
+
+    fn to_field(robot: &Pose2d, p: Point) -> Point3 {
+        Point3 {
+            x: robot.x() + robot.rotation().cos() * p.x,
+            y: robot.y() + robot.rotation().sin() * p.x,
+            z: p.z,
+        }
+    }
+    fn distance(a: Point3, b: Point3) -> f64 {
+        ((a.x - b.x).powi(2) + (a.y - b.y).powi(2) + (a.z - b.z).powi(2)).sqrt()
+    }
 
     #[test]
     fn every_setpoint_is_inside_the_joint_limits() {
@@ -165,70 +178,98 @@ mod arm_setpoint_test {
     }
 
     #[test]
-    #[ignore = "needs mayhem_game::games::reefscape2025::branch_tip"]
     fn branch_poses_put_the_coral_on_every_branch() {
-        // for red in [false, true] {
-        //     for face in 0..6 {
-        //         for left in [true, false] {
-        //             for level in 2..=4 {
-        //                 let s = if level == 2 { sp::L2 } else if level == 3 { sp::L3 } else { sp::L4 };
-        //                 let robot = scoring_targets::branch_pose(face, left, s.standoff_m, red, false);
-        //                 let tip = to_field(&robot, arm::coral_tip(&s.state()));
-        //                 let branch = reefscape::branch_tip(red, face, left, level);
-        //                 assert!(distance(tip, branch) < 0.06, "face {face} left {left} L{level} red {red}");
-        //             }
-        //         }
-        //     }
-        // }
+        for red in [false, true] {
+            for face in 0..6 {
+                for left in [true, false] {
+                    for level in 2..=4 {
+                        let s = if level == 2 {
+                            sp::L2
+                        } else if level == 3 {
+                            sp::L3
+                        } else {
+                            sp::L4
+                        };
+                        let robot =
+                            scoring_targets::branch_pose(face, left, s.standoff_m, red, false);
+                        let tip = to_field(&robot, arm::coral_tip(&s.state()));
+                        let branch = reefscape::branch_tip(red, face, left, level);
+                        assert!(
+                            distance(tip, branch) < 0.06,
+                            "face {face} left {left} L{level} red {red}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
-    #[ignore = "needs mayhem_game::games::reefscape2025::branch_tip"]
     fn back_poses_put_the_corals_far_end_at_every_branch() {
         // Over the back the coral leaves through the end effector's far end, at (or just onto)
         // the tip.
-        // for red in [false, true] {
-        //     for face in 0..6 {
-        //         for left in [true, false] {
-        //             for level in 2..=4 {
-        //                 let s = if level == 2 { sp::L2_BACK } else if level == 3 { sp::L3_BACK } else { sp::L4_BACK };
-        //                 let robot = scoring_targets::branch_pose(face, left, s.standoff_m, red, true);
-        //                 let end = to_field(&robot, arm::coral_far_end(&s.state()));
-        //                 let branch = reefscape::branch_tip(red, face, left, level);
-        //                 assert!(distance(end, branch) < 0.10, "face {face} left {left} L{level} red {red}");
-        //             }
-        //         }
-        //     }
-        // }
+        for red in [false, true] {
+            for face in 0..6 {
+                for left in [true, false] {
+                    for level in 2..=4 {
+                        let s = if level == 2 {
+                            sp::L2_BACK
+                        } else if level == 3 {
+                            sp::L3_BACK
+                        } else {
+                            sp::L4_BACK
+                        };
+                        let robot =
+                            scoring_targets::branch_pose(face, left, s.standoff_m, red, true);
+                        let end = to_field(&robot, arm::coral_far_end(&s.state()));
+                        let branch = reefscape::branch_tip(red, face, left, level);
+                        assert!(
+                            distance(end, branch) < 0.10,
+                            "face {face} left {left} L{level} red {red}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
-    #[ignore = "needs mayhem_game::games::reefscape2025::face_normal"]
     fn algae_poses_reach_the_reef_algae() {
-        // use field_constants::reef;
-        // for face in 0..6 {
-        //     let s = if reef::HIGH_ALGAE[face] { sp::ALGAE_HIGH } else { sp::ALGAE_LOW };
-        //     let robot = scoring_targets::face_pose(face as i32, s.standoff_m, false);
-        //     let seat = to_field(&robot, arm::algae_center(&s.state()));
-        //     let n = reefscape::face_normal(false, face as i32);
-        //     let algae = Point3 {
-        //         x: reef::CENTER_X + n.x * reef::ALGAE_RADIAL_POSITION,
-        //         y: reef::CENTER_Y + n.y * reef::ALGAE_RADIAL_POSITION,
-        //         z: if reef::HIGH_ALGAE[face] { reef::HIGH_ALGAE_HEIGHT } else { reef::LOW_ALGAE_HEIGHT },
-        //     };
-        //     assert!(distance(seat, algae) < 0.12, "{}", reef::FACE_NAMES[face]);
-        // }
+        use field_constants::reef;
+        for face in 0..6 {
+            let s = if reef::HIGH_ALGAE[face] {
+                sp::ALGAE_HIGH
+            } else {
+                sp::ALGAE_LOW
+            };
+            let robot = scoring_targets::face_pose(face as i32, s.standoff_m, false);
+            let seat = to_field(&robot, arm::algae_center(&s.state()));
+            let n = reefscape::face_normal(false, face as i32);
+            let algae = Point3 {
+                x: reef::CENTER_X + n.x * reef::ALGAE_RADIAL_POSITION,
+                y: reef::CENTER_Y + n.y * reef::ALGAE_RADIAL_POSITION,
+                z: if reef::HIGH_ALGAE[face] {
+                    reef::HIGH_ALGAE_HEIGHT
+                } else {
+                    reef::LOW_ALGAE_HEIGHT
+                },
+            };
+            assert!(distance(seat, algae) < 0.12, "{}", reef::FACE_NAMES[face]);
+        }
     }
 
     #[test]
-    #[ignore = "needs mayhem_game::games::reefscape2025::chute_exits"]
     fn station_pose_lines_up_with_the_chute() {
-        // for left in [true, false] {
-        //     let robot = scoring_targets::station_pose(left, sp::STATION.standoff_m, false);
-        //     let tip = to_field(&robot, arm::coral_tip(&sp::STATION.state()));
-        //     let chute = reefscape::chute_exits(false)[if left { 0 } else { 1 }];
-        //     assert!(distance(tip, chute) < 0.15, "{}", if left { "left" } else { "right" });
-        // }
+        for left in [true, false] {
+            let robot = scoring_targets::station_pose(left, sp::STATION.standoff_m, false);
+            let tip = to_field(&robot, arm::coral_tip(&sp::STATION.state()));
+            let chute = reefscape::chute_exits(false)[if left { 0 } else { 1 }];
+            assert!(
+                distance(tip, chute) < 0.15,
+                "{}",
+                if left { "left" } else { "right" }
+            );
+        }
     }
 
     #[test]
@@ -360,24 +401,33 @@ mod arm_setpoint_test {
         );
     }
 
-    /// PARTIAL: the first half (the seat at every staged mark from `StagedAlgaePose`) waits for
-    /// the scoring_targets port; the clearance half runs.
     #[test]
     fn staged_algae_pose_takes_the_algae_over_its_coral() {
         use field_constants as fc;
         let a = sp::ALGAE_STAGED.state();
         // The ball seated at the staged algae from the line-up pose, for every mark and alliance.
-        // TODO(scoring_targets): needs scoring_targets::staged_algae_pose.
-        // for red in [false, true] {
-        //     for y in fc::staged::Y {
-        //         let blue = Pose2d::from_xyr(fc::staged::X, y, Rotation2d::default());
-        //         let mark = if red { fc::flip_rotational_pose(&blue) } else { blue };
-        //         let pose = scoring_targets::staged_algae_pose(&mark, red).expect("a pose");
-        //         let seat = to_field(&pose, arm::algae_center(&a));
-        //         assert!(distance(seat, Point3 { x: mark.x(), y: mark.y(), z: fc::staged::ALGAE_HEIGHT }) < 0.02);
-        //     }
-        // }
-        let _ = fc::staged::ALGAE_HEIGHT;
+        for red in [false, true] {
+            for y in fc::staged::Y {
+                let blue = Pose2d::from_xyr(fc::staged::X, y, Rotation2d::default());
+                let mark = if red {
+                    fc::flip_rotational_pose(&blue)
+                } else {
+                    blue
+                };
+                let pose = scoring_targets::staged_algae_pose(&mark, red).expect("a pose");
+                let seat = to_field(&pose, arm::algae_center(&a));
+                assert!(
+                    distance(
+                        seat,
+                        Point3 {
+                            x: mark.x(),
+                            y: mark.y(),
+                            z: fc::staged::ALGAE_HEIGHT
+                        }
+                    ) < 0.02
+                );
+            }
+        }
         // Nothing of the end effector or elevator comes within 3 cm of the standing coral under
         // it.
         let (coral_x, coral_top) = (arm::algae_center(&a).x, arm::CORAL_LENGTH_M);
@@ -617,9 +667,7 @@ mod reef_clearance_test {
     // of it.
     #[test]
     fn scoring_poses_are_free_at_their_standoff() {
-        // TODO(integration): scoring_targets::CONTACT_GAP_M (ScoringTargets.h kContactGapM),
-        // copied until scoring_targets is ported.
-        const CONTACT_GAP_M: f64 = 0.02;
+        use scoring_targets::CONTACT_GAP_M;
         struct Case {
             setpoint: &'static Setpoint,
             toward: f64, // +1: the reef in front, -1: behind

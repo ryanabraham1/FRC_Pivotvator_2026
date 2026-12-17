@@ -7,7 +7,16 @@ version.workspace = true
 
 [dependencies]
 wpimath.workspace = true
+wpilog.workspace = true
+frc.workspace = true
+phoenix6.workspace = true
 mayhem.workspace = true
+mayhem-sim.workspace = true
+mayhem-game.workspace = true
 mayhem-project.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[features]
+# The real robot (roboRIO): WPILib's HAL and ntcore, CTRE's Phoenix 6 through its C++ shim.
+roborio = ["frc/roborio", "phoenix6/roborio"]

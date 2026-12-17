@@ -7,12 +7,13 @@
 //! the pivot tube: 64/12 x 62/16 x 64/12 = 110.2 : 1.
 //!
 //! Units: Phoenix mechanism rotations stay rotations (as in the C++).
-//!
-//! TODO(phoenix6): `MotorConfigs()` (Slot0 kS 0, kV 13.0, kA 0.19, kP 260, kI 0, kD 9.0, kG 0;
-//! brake, CCW+; Motion Magic 0.60 rot/s, 2.4 rot/s^2; stator 80 A, supply 40 A / lower 30 A after
-//! 1 s; soft limits at MIN/MAX_ROTATIONS; SensorToMechanismRatio GEAR_RATIO) and `Spec()` (a
-//! `JointSpec`: X60, foc false, dynamicProfileFoc true, 100 Hz) need the phoenix6 crate.
 
+use super::joint_spec::{Follower, JointSpec};
+use phoenix6::configs::{
+    CurrentLimitsConfigs, FeedbackConfigs, MotionMagicConfigs, MotorOutputConfigs, Slot0Configs,
+    SoftwareLimitSwitchConfigs, TalonFXConfiguration,
+};
+use phoenix6::signals::{InvertedValue, NeutralModeValue};
 /// Right-side motors (CAD x +0.238) and left-side motors (the mirrored pair, CAD x -0.238).
 pub const LEADER_MOTOR_ID: i32 = 20;
 pub const FOLLOWER_MOTOR_IDS: [i32; 3] = [21, 22, 23];
@@ -38,3 +39,80 @@ pub const TOLERANCE_ROTATIONS: f64 = 1.5 / 360.0;
 /// Motor volts per N m of rotor torque (Kraken X60, trapezoidal commutation: 12 V / 7.09 N m
 /// stall), for the gravity feedforward computed from the CAD mass model.
 pub const VOLTS_PER_ROTOR_NM: f64 = 12.0 / 7.09;
+
+/// The Talons' configuration.
+pub fn motor_configs() -> TalonFXConfiguration {
+    TalonFXConfiguration::new()
+        .with_slot0(
+            Slot0Configs::new()
+                .with_k_s(0.0)
+                .with_k_v(13.0)
+                .with_k_a(0.19)
+                .with_k_p(260.0)
+                .with_k_i(0.0)
+                .with_k_d(9.0)
+                .with_k_g(0.0), // gravity: FeedForward from the mass model (ArmKinematics)
+        )
+        .with_motor_output(
+            MotorOutputConfigs::new()
+                .with_neutral_mode(NeutralModeValue::Brake)
+                .with_inverted(InvertedValue::CounterClockwisePositive),
+        )
+        .with_motion_magic(
+            MotionMagicConfigs::new()
+                // Sim characterization (with the arm's reaction on the chassis): above 2.4
+                // rot/s^2 the robot tilts 1.5-13 deg and lifts a wheel; at 0.8 rot/s a wheel
+                // unloads. This is the tipping limit: don't raise it.
+                .with_motion_magic_cruise_velocity(0.60)
+                .with_motion_magic_acceleration(2.4),
+        )
+        .with_current_limits(
+            CurrentLimitsConfigs::new()
+                .with_stator_current_limit_enable(true)
+                .with_stator_current_limit(80.0)
+                .with_supply_current_limit_enable(true)
+                .with_supply_current_limit(40.0)
+                .with_supply_current_lower_limit(30.0)
+                .with_supply_current_lower_time(1.0),
+        )
+        .with_software_limit_switch(
+            SoftwareLimitSwitchConfigs::new()
+                .with_forward_soft_limit_enable(true)
+                .with_forward_soft_limit_threshold(MAX_ROTATIONS)
+                .with_reverse_soft_limit_enable(true)
+                .with_reverse_soft_limit_threshold(MIN_ROTATIONS),
+        )
+        .with_feedback(FeedbackConfigs::new().with_sensor_to_mechanism_ratio(GEAR_RATIO))
+}
+
+/// The pivot's hardware.
+pub fn spec() -> JointSpec {
+    const _: () = assert!(FOLLOWER_MOTOR_IDS.len() == 3 && FOLLOWER_OPPOSED.len() == 3);
+    JointSpec {
+        name: "Pivot".to_string(),
+        leader_id: LEADER_MOTOR_ID,
+        followers: vec![
+            Follower {
+                id: FOLLOWER_MOTOR_IDS[0],
+                opposed: FOLLOWER_OPPOSED[0],
+            },
+            Follower {
+                id: FOLLOWER_MOTOR_IDS[1],
+                opposed: FOLLOWER_OPPOSED[1],
+            },
+            Follower {
+                id: FOLLOWER_MOTOR_IDS[2],
+                opposed: FOLLOWER_OPPOSED[2],
+            },
+        ],
+        config: motor_configs(),
+        kraken_x44: false,
+        foc: false,
+        // The anti-tip acceleration is per request, so the pivot always runs this profile.
+        dynamic_profile_foc: true,
+        update_frequency: 100.0,
+        tolerance: TOLERANCE_ROTATIONS,
+        min_position: MIN_ROTATIONS,
+        max_position: MAX_ROTATIONS,
+    }
+}
