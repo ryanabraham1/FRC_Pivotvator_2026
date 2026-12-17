@@ -2,9 +2,9 @@
 //! field geometry: every scoring pose puts the piece where the field needs it, from where
 //! ScoringTargets stands the robot.
 //!
-//! Tests that need `scoring_targets` (not ported yet) or `mayhem_game::games::reefscape2025`
-//! (`BranchTip`, `ChuteExits`, `FaceNormal`, `Point3`) are `#[ignore]`d with their body written
-//! out in comments, since it cannot compile yet.
+//! Tests that need `mayhem_game::games::reefscape2025` (`BranchTip`, `ChuteExits`, `FaceNormal`,
+//! `Point3`) are `#[ignore]`d with their body written out in comments, since it cannot compile
+//! yet.
 
 use robot::cpp;
 use robot::field_constants;
@@ -14,6 +14,7 @@ use robot::subsystems::arm::{
     elevator_constants as elevator, pivot_constants as pivot, wrist_constants as wrist,
 };
 use robot::subsystems::reef_clearance as rc;
+use robot::subsystems::scoring_targets;
 use robot::subsystems::station_clearance;
 
 /// `EXPECT_NEAR(a, b, tol)`: |a - b| <= tol (fails on NaN, as gtest does).
@@ -164,7 +165,7 @@ mod arm_setpoint_test {
     }
 
     #[test]
-    #[ignore = "needs scoring_targets (robot) and mayhem_game::games::reefscape2025::branch_tip"]
+    #[ignore = "needs mayhem_game::games::reefscape2025::branch_tip"]
     fn branch_poses_put_the_coral_on_every_branch() {
         // for red in [false, true] {
         //     for face in 0..6 {
@@ -182,7 +183,7 @@ mod arm_setpoint_test {
     }
 
     #[test]
-    #[ignore = "needs scoring_targets (robot) and mayhem_game::games::reefscape2025::branch_tip"]
+    #[ignore = "needs mayhem_game::games::reefscape2025::branch_tip"]
     fn back_poses_put_the_corals_far_end_at_every_branch() {
         // Over the back the coral leaves through the end effector's far end, at (or just onto)
         // the tip.
@@ -202,7 +203,7 @@ mod arm_setpoint_test {
     }
 
     #[test]
-    #[ignore = "needs scoring_targets (robot) and mayhem_game::games::reefscape2025::face_normal"]
+    #[ignore = "needs mayhem_game::games::reefscape2025::face_normal"]
     fn algae_poses_reach_the_reef_algae() {
         // use field_constants::reef;
         // for face in 0..6 {
@@ -220,7 +221,7 @@ mod arm_setpoint_test {
     }
 
     #[test]
-    #[ignore = "needs scoring_targets (robot) and mayhem_game::games::reefscape2025::chute_exits"]
+    #[ignore = "needs mayhem_game::games::reefscape2025::chute_exits"]
     fn station_pose_lines_up_with_the_chute() {
         // for left in [true, false] {
         //     let robot = scoring_targets::station_pose(left, sp::STATION.standoff_m, false);
@@ -413,43 +414,55 @@ mod station_clearance_test {
     // At the station pose the end effector is right under the chute's lip, a centimetre or two
     // off the station's face: the keep-out lets the robot stop there, and not much further in.
     #[test]
-    #[ignore = "needs scoring_targets::station_pose (robot)"]
     fn the_robot_may_stop_at_the_station_pose_and_no_further_in() {
-        // for red in [false, true] {
-        //     for left in [true, false] {
-        //         let robot = scoring_targets::station_pose(left, sp::STATION.standoff_m, red);
-        //         let k = station_clearance::r#for(robot.x(), robot.y(), robot.rotation().radians(), &[sp::STATION.state()]);
-        //         let which = format!("{} {}", if red { "red" } else { "blue" }, if left { "left" } else { "right" });
-        //         assert!(k.active, "{which}");
-        //         assert!(k.lo < k.gap, "{which}: the keep-out stops it short of the station pose");
-        //         assert!(k.lo > k.gap - 0.025, "{which}: it lets it in past where the arm touches");
-        //     }
-        // }
+        for red in [false, true] {
+            for left in [true, false] {
+                let robot = scoring_targets::station_pose(left, sp::STATION.standoff_m, red);
+                let k = station_clearance::r#for(
+                    robot.x(),
+                    robot.y(),
+                    robot.rotation().radians(),
+                    &[sp::STATION.state()],
+                );
+                let which = format!(
+                    "{} {}",
+                    if red { "red" } else { "blue" },
+                    if left { "left" } else { "right" }
+                );
+                assert!(k.active, "{which}");
+                assert!(
+                    k.lo < k.gap,
+                    "{which}: the keep-out stops it short of the station pose"
+                );
+                assert!(
+                    k.lo > k.gap - 0.025,
+                    "{which}: it lets it in past where the arm touches"
+                );
+            }
+        }
     }
 
     // Turned, a corner of the plates comes nearer the face: the robot is kept further out.
     #[test]
-    #[ignore = "needs scoring_targets::station_pose (robot)"]
     fn a_turned_robot_is_kept_further_out() {
-        // let robot = scoring_targets::station_pose(false, sp::STATION.standoff_m, false);
-        // let (x, y, yaw) = (robot.x(), robot.y(), robot.rotation().radians());
-        // let straight = station_clearance::r#for(x, y, yaw, &[sp::STATION.state()]);
-        // for turn in [-5.0, 5.0] {
-        //     let turned = station_clearance::r#for(x, y, yaw + turn * DEG, &[sp::STATION.state()]);
-        //     assert!(turned.lo > straight.lo + 0.005, "{turn} deg");
-        // }
+        let robot = scoring_targets::station_pose(false, sp::STATION.standoff_m, false);
+        let (x, y, yaw) = (robot.x(), robot.y(), robot.rotation().radians());
+        let straight = station_clearance::r#for(x, y, yaw, &[sp::STATION.state()]);
+        for turn in [-5.0, 5.0] {
+            let turned = station_clearance::r#for(x, y, yaw + turn * DEG, &[sp::STATION.state()]);
+            assert!(turned.lo > straight.lo + 0.005, "{turn} deg");
+        }
     }
 
     // The arm on its way to the station pose counts as soon as it is the goal: the robot slows
     // for where the arm is going, not only for where it is.
     #[test]
-    #[ignore = "needs scoring_targets::station_pose (robot)"]
     fn the_goal_pose_counts_before_the_arm_is_there() {
-        // let robot = scoring_targets::station_pose(true, sp::STATION.standoff_m, false);
-        // let (x, y, yaw) = (robot.x(), robot.y(), robot.rotation().radians());
-        // let stowed = station_clearance::r#for(x, y, yaw, &[sp::STOW.state()]);
-        // let going = station_clearance::r#for(x, y, yaw, &[sp::STOW.state(), sp::STATION.state()]);
-        // assert!(stowed.lo < going.lo - 0.2);
+        let robot = scoring_targets::station_pose(true, sp::STATION.standoff_m, false);
+        let (x, y, yaw) = (robot.x(), robot.y(), robot.rotation().radians());
+        let stowed = station_clearance::r#for(x, y, yaw, &[sp::STOW.state()]);
+        let going = station_clearance::r#for(x, y, yaw, &[sp::STOW.state(), sp::STATION.state()]);
+        assert!(stowed.lo < going.lo - 0.2);
     }
 
     #[test]
@@ -672,15 +685,15 @@ mod superstructure_test {
     // The pivot counts as near its goal inside the band, and stays near until beyond it by the
     // hysteresis; a new goal far away is not near however near the last one was.
     #[test]
-    #[ignore = "needs Superstructure::pivot_near (robot, not ported yet)"]
     fn pivot_near_has_hysteresis() {
-        // use robot::subsystems::arm::arm_setpoints as sp;
-        // let within = sp::PIVOT_NEAR_DEG;
-        // let far = within + (sp::PIVOT_FAR_DEG - sp::PIVOT_NEAR_DEG);
-        // assert!(Superstructure::pivot_near(false, within, within));
-        // assert!(!Superstructure::pivot_near(false, within + 0.5, within));
-        // assert!(Superstructure::pivot_near(true, far, within));
-        // assert!(!Superstructure::pivot_near(true, far + 0.5, within));
-        // assert!(!Superstructure::pivot_near(true, 60.0, within));
+        use robot::subsystems::arm::arm_setpoints as sp;
+        use robot::subsystems::superstructure::Superstructure;
+        let within = sp::PIVOT_NEAR_DEG;
+        let far = within + (sp::PIVOT_FAR_DEG - sp::PIVOT_NEAR_DEG);
+        assert!(Superstructure::pivot_near(false, within, within));
+        assert!(!Superstructure::pivot_near(false, within + 0.5, within));
+        assert!(Superstructure::pivot_near(true, far, within));
+        assert!(!Superstructure::pivot_near(true, far + 0.5, within));
+        assert!(!Superstructure::pivot_near(true, 60.0, within));
     }
 }

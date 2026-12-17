@@ -5,8 +5,13 @@
 //! radians, seconds), as the C++ `.value()` calls already assumed; Phoenix rotations stay
 //! rotations. See `crates/PORTING.md`.
 
+pub mod alliance;
+pub mod auto_align;
+pub mod commands;
 pub mod cpp;
+pub mod driver_controls;
 pub mod field_constants;
+pub mod platform;
 pub mod subsystems;
 pub mod utils;
 

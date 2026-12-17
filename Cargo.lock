@@ -93,6 +93,8 @@ dependencies = [
 name = "robot"
 version = "0.1.0"
 dependencies = [
+ "mayhem",
+ "mayhem-project",
  "serde",
  "serde_json",
  "wpimath",
