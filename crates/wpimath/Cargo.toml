@@ -1,0 +1,8 @@
+[package]
+name = "wpimath"
+description = "WPILib's geometry, kinematics and estimators (the parts this robot uses), in Rust"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]

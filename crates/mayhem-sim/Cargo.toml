@@ -1,0 +1,8 @@
+[package]
+name = "mayhem-sim"
+description = "Mayhem physics engine and the REEFSCAPE 2025 game"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]

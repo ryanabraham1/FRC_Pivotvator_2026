@@ -1,0 +1,9 @@
+[package]
+name = "mayhem"
+description = "Mayhem runtime: state machines, auto runner, pose controller"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+wpimath.workspace = true
