@@ -114,7 +114,8 @@ impl Rotation2d {
         Self { value, cos: value.cos(), sin: value.sin() }
     }
     pub fn from_degrees(deg: f64) -> Self {
-        Self::from_radians(deg.to_radians())
+        // units::degree_t -> radian_t: x * pi / 180 (in that order, as WPILib's units library does).
+        Self::from_radians(deg * std::f64::consts::PI / 180.0)
     }
     pub fn from_rotations(rot: f64) -> Self {
         Self::from_radians(rot * std::f64::consts::TAU)
@@ -129,7 +130,7 @@ impl Rotation2d {
         self.value
     }
     pub fn degrees(&self) -> f64 {
-        self.value.to_degrees()
+        self.value * 180.0 / std::f64::consts::PI
     }
     pub fn rotations(&self) -> f64 {
         self.value / std::f64::consts::TAU
