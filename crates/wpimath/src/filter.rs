@@ -19,7 +19,12 @@ pub struct Debouncer {
 
 impl Debouncer {
     pub fn new(debounce_time: f64, kind: DebounceType, now: f64) -> Self {
-        Self { debounce_time, kind, baseline: kind == DebounceType::Falling, prev_time: now }
+        Self {
+            debounce_time,
+            kind,
+            baseline: kind == DebounceType::Falling,
+            prev_time: now,
+        }
     }
     pub fn calculate(&mut self, input: bool, now: f64) -> bool {
         if input == self.baseline {
@@ -47,11 +52,17 @@ pub struct SlewRateLimiter {
 
 impl SlewRateLimiter {
     pub fn new(rate: f64, now: f64) -> Self {
-        Self { positive: rate, negative: -rate, prev_val: 0.0, prev_time: now }
+        Self {
+            positive: rate,
+            negative: -rate,
+            prev_val: 0.0,
+            prev_time: now,
+        }
     }
     pub fn calculate(&mut self, input: f64, now: f64) -> f64 {
         let elapsed = now - self.prev_time;
-        self.prev_val += (input - self.prev_val).clamp(self.negative * elapsed, self.positive * elapsed);
+        self.prev_val +=
+            (input - self.prev_val).clamp(self.negative * elapsed, self.positive * elapsed);
         self.prev_time = now;
         self.prev_val
     }

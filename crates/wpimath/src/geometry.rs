@@ -16,7 +16,10 @@ impl Translation2d {
     }
     /// Translation2d(distance, angle).
     pub fn from_polar(distance: f64, angle: Rotation2d) -> Self {
-        Self { x: distance * angle.cos(), y: distance * angle.sin() }
+        Self {
+            x: distance * angle.cos(),
+            y: distance * angle.sin(),
+        }
     }
     pub fn x(&self) -> f64 {
         self.x
@@ -53,38 +56,56 @@ impl Translation2d {
     }
     pub fn interpolate(&self, end: Translation2d, t: f64) -> Translation2d {
         let t = t.clamp(0.0, 1.0);
-        Translation2d { x: self.x + (end.x - self.x) * t, y: self.y + (end.y - self.y) * t }
+        Translation2d {
+            x: self.x + (end.x - self.x) * t,
+            y: self.y + (end.y - self.y) * t,
+        }
     }
 }
 
 impl Add for Translation2d {
     type Output = Translation2d;
     fn add(self, o: Translation2d) -> Translation2d {
-        Translation2d { x: self.x + o.x, y: self.y + o.y }
+        Translation2d {
+            x: self.x + o.x,
+            y: self.y + o.y,
+        }
     }
 }
 impl Sub for Translation2d {
     type Output = Translation2d;
     fn sub(self, o: Translation2d) -> Translation2d {
-        Translation2d { x: self.x - o.x, y: self.y - o.y }
+        Translation2d {
+            x: self.x - o.x,
+            y: self.y - o.y,
+        }
     }
 }
 impl Neg for Translation2d {
     type Output = Translation2d;
     fn neg(self) -> Translation2d {
-        Translation2d { x: -self.x, y: -self.y }
+        Translation2d {
+            x: -self.x,
+            y: -self.y,
+        }
     }
 }
 impl Mul<f64> for Translation2d {
     type Output = Translation2d;
     fn mul(self, s: f64) -> Translation2d {
-        Translation2d { x: self.x * s, y: self.y * s }
+        Translation2d {
+            x: self.x * s,
+            y: self.y * s,
+        }
     }
 }
 impl Div<f64> for Translation2d {
     type Output = Translation2d;
     fn div(self, s: f64) -> Translation2d {
-        Translation2d { x: self.x / s, y: self.y / s }
+        Translation2d {
+            x: self.x / s,
+            y: self.y / s,
+        }
     }
 }
 
@@ -98,7 +119,11 @@ pub struct Rotation2d {
 
 impl Default for Rotation2d {
     fn default() -> Self {
-        Self { value: 0.0, cos: 1.0, sin: 0.0 }
+        Self {
+            value: 0.0,
+            cos: 1.0,
+            sin: 0.0,
+        }
     }
 }
 
@@ -111,7 +136,11 @@ impl PartialEq for Rotation2d {
 
 impl Rotation2d {
     pub fn from_radians(value: f64) -> Self {
-        Self { value, cos: value.cos(), sin: value.sin() }
+        Self {
+            value,
+            cos: value.cos(),
+            sin: value.sin(),
+        }
     }
     pub fn from_degrees(deg: f64) -> Self {
         // units::degree_t -> radian_t: x * pi / 180 (in that order, as WPILib's units library does).
@@ -123,8 +152,16 @@ impl Rotation2d {
     /// Rotation2d(x, y): the direction of (x, y); zero for a (near-)zero vector.
     pub fn from_xy(x: f64, y: f64) -> Self {
         let magnitude = x.hypot(y);
-        let (cos, sin) = if magnitude > 1e-6 { (x / magnitude, y / magnitude) } else { (1.0, 0.0) };
-        Self { value: sin.atan2(cos), cos, sin }
+        let (cos, sin) = if magnitude > 1e-6 {
+            (x / magnitude, y / magnitude)
+        } else {
+            (1.0, 0.0)
+        };
+        Self {
+            value: sin.atan2(cos),
+            cos,
+            sin,
+        }
     }
     pub fn radians(&self) -> f64 {
         self.value
@@ -145,7 +182,10 @@ impl Rotation2d {
         self.sin / self.cos
     }
     pub fn rotate_by(&self, o: Rotation2d) -> Rotation2d {
-        Rotation2d::from_xy(self.cos * o.cos - self.sin * o.sin, self.cos * o.sin + self.sin * o.cos)
+        Rotation2d::from_xy(
+            self.cos * o.cos - self.sin * o.sin,
+            self.cos * o.sin + self.sin * o.cos,
+        )
     }
     pub fn interpolate(&self, end: Rotation2d, t: f64) -> Rotation2d {
         *self + (end - *self) * t.clamp(0.0, 1.0)
@@ -193,7 +233,11 @@ pub struct Twist2d {
 impl Mul<f64> for Twist2d {
     type Output = Twist2d;
     fn mul(self, s: f64) -> Twist2d {
-        Twist2d { dx: self.dx * s, dy: self.dy * s, dtheta: self.dtheta * s }
+        Twist2d {
+            dx: self.dx * s,
+            dy: self.dy * s,
+            dtheta: self.dtheta * s,
+        }
     }
 }
 
@@ -205,10 +249,16 @@ pub struct Transform2d {
 
 impl Transform2d {
     pub fn new(translation: Translation2d, rotation: Rotation2d) -> Self {
-        Self { translation, rotation }
+        Self {
+            translation,
+            rotation,
+        }
     }
     pub fn from_xyr(x: f64, y: f64, rotation: Rotation2d) -> Self {
-        Self { translation: Translation2d::new(x, y), rotation }
+        Self {
+            translation: Translation2d::new(x, y),
+            rotation,
+        }
     }
     /// Transform2d(initial, final): the transform that maps initial to final.
     pub fn between(initial: &Pose2d, last: &Pose2d) -> Self {
@@ -253,10 +303,16 @@ pub struct Pose2d {
 
 impl Pose2d {
     pub fn new(translation: Translation2d, rotation: Rotation2d) -> Self {
-        Self { translation, rotation }
+        Self {
+            translation,
+            rotation,
+        }
     }
     pub fn from_xyr(x: f64, y: f64, rotation: Rotation2d) -> Self {
-        Self { translation: Translation2d::new(x, y), rotation }
+        Self {
+            translation: Translation2d::new(x, y),
+            rotation,
+        }
     }
     /// Pose2d(x, y, radians).
     pub fn from_xy_rad(x: f64, y: f64, radians: f64) -> Self {
@@ -282,10 +338,16 @@ impl Pose2d {
     }
     pub fn relative_to(&self, other: &Pose2d) -> Pose2d {
         let t = Transform2d::between(other, self);
-        Pose2d { translation: t.translation, rotation: t.rotation }
+        Pose2d {
+            translation: t.translation,
+            rotation: t.rotation,
+        }
     }
     pub fn rotate_by(&self, other: Rotation2d) -> Pose2d {
-        Pose2d { translation: self.translation.rotate_by(other), rotation: self.rotation.rotate_by(other) }
+        Pose2d {
+            translation: self.translation.rotate_by(other),
+            rotation: self.rotation.rotate_by(other),
+        }
     }
     pub fn exp(&self, twist: &Twist2d) -> Pose2d {
         let (dx, dy, dtheta) = (twist.dx, twist.dy, twist.dtheta);
@@ -312,11 +374,15 @@ impl Pose2d {
         } else {
             -(half_dtheta * transform.rotation.sin()) / cos_minus_one
         };
-        let translation_part = transform
-            .translation
-            .rotate_by(Rotation2d::from_xy(half_theta_by_tan_of_half_dtheta, -half_dtheta))
-            * half_theta_by_tan_of_half_dtheta.hypot(half_dtheta);
-        Twist2d { dx: translation_part.x, dy: translation_part.y, dtheta }
+        let translation_part = transform.translation.rotate_by(Rotation2d::from_xy(
+            half_theta_by_tan_of_half_dtheta,
+            -half_dtheta,
+        )) * half_theta_by_tan_of_half_dtheta.hypot(half_dtheta);
+        Twist2d {
+            dx: translation_part.x,
+            dy: translation_part.y,
+            dtheta,
+        }
     }
     /// Pose2d interpolation along the twist (what WPILib's TimeInterpolatableBuffer<Pose2d> uses).
     pub fn interpolate(&self, end: &Pose2d, t: f64) -> Pose2d {
@@ -341,7 +407,10 @@ impl Sub for Pose2d {
     type Output = Transform2d;
     fn sub(self, o: Pose2d) -> Transform2d {
         let p = self.relative_to(&o);
-        Transform2d { translation: p.translation, rotation: p.rotation }
+        Transform2d {
+            translation: p.translation,
+            rotation: p.rotation,
+        }
     }
 }
 

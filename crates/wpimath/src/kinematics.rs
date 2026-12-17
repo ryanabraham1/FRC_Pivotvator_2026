@@ -136,7 +136,11 @@ impl SwerveDriveKinematics {
         center_of_rotation: Translation2d,
     ) -> Vec<SwerveModuleState> {
         if speeds.vx == 0.0 && speeds.vy == 0.0 && speeds.omega == 0.0 {
-            return self.headings.iter().map(|&angle| SwerveModuleState { speed: 0.0, angle }).collect();
+            return self
+                .headings
+                .iter()
+                .map(|&angle| SwerveModuleState { speed: 0.0, angle })
+                .collect();
         }
         if center_of_rotation != self.center {
             self.inverse = Self::inverse_rows(&self.modules, center_of_rotation);
@@ -149,7 +153,11 @@ impl SwerveDriveKinematics {
             let x = rx[0] * speeds.vx + rx[1] * speeds.vy + rx[2] * speeds.omega;
             let y = ry[0] * speeds.vx + ry[1] * speeds.vy + ry[2] * speeds.omega;
             let speed = x.hypot(y);
-            let angle = if speed > 1e-6 { Rotation2d::from_xy(x, y) } else { self.headings[i] };
+            let angle = if speed > 1e-6 {
+                Rotation2d::from_xy(x, y)
+            } else {
+                self.headings[i]
+            };
             self.headings[i] = angle;
             out.push(SwerveModuleState { speed, angle });
         }
@@ -167,7 +175,11 @@ impl SwerveDriveKinematics {
     }
 
     /// ToTwist2d(start, end): the robot's motion between two sets of module positions.
-    pub fn to_twist2d(&self, start: &[SwerveModulePosition], end: &[SwerveModulePosition]) -> Twist2d {
+    pub fn to_twist2d(
+        &self,
+        start: &[SwerveModulePosition],
+        end: &[SwerveModulePosition],
+    ) -> Twist2d {
         let mut b = Vec::with_capacity(end.len() * 2);
         for (s, e) in start.iter().zip(end) {
             let d = e.distance - s.distance;
@@ -175,7 +187,11 @@ impl SwerveDriveKinematics {
             b.push(d * e.angle.sin());
         }
         let x = self.solve(&b);
-        Twist2d { dx: x[0], dy: x[1], dtheta: x[2] }
+        Twist2d {
+            dx: x[0],
+            dy: x[1],
+            dtheta: x[2],
+        }
     }
 
     /// DesaturateWheelSpeeds(states, attainableMaxSpeed).

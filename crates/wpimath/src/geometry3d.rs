@@ -69,7 +69,12 @@ pub struct Quaternion {
 
 impl Default for Quaternion {
     fn default() -> Self {
-        Self { w: 1.0, x: 0.0, y: 0.0, z: 0.0 }
+        Self {
+            w: 1.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }
     }
 }
 
@@ -212,7 +217,10 @@ pub struct Transform3d {
 
 impl Transform3d {
     pub fn new(translation: Translation3d, rotation: Rotation3d) -> Self {
-        Self { translation, rotation }
+        Self {
+            translation,
+            rotation,
+        }
     }
     pub fn between(initial: &Pose3d, last: &Pose3d) -> Self {
         Self {
@@ -236,7 +244,10 @@ pub struct Pose3d {
 
 impl Pose3d {
     pub fn new(translation: Translation3d, rotation: Rotation3d) -> Self {
-        Self { translation, rotation }
+        Self {
+            translation,
+            rotation,
+        }
     }
     pub fn from_pose2d(p: &Pose2d) -> Self {
         Self {
@@ -261,10 +272,17 @@ impl Pose3d {
     }
     pub fn relative_to(&self, other: &Pose3d) -> Pose3d {
         let t = Transform3d::between(other, self);
-        Pose3d { translation: t.translation, rotation: t.rotation }
+        Pose3d {
+            translation: t.translation,
+            rotation: t.rotation,
+        }
     }
     pub fn to_pose2d(&self) -> Pose2d {
-        Pose2d::from_xyr(self.translation.x, self.translation.y, self.rotation.to_rotation2d())
+        Pose2d::from_xyr(
+            self.translation.x,
+            self.translation.y,
+            self.rotation.to_rotation2d(),
+        )
     }
 }
 
@@ -295,8 +313,14 @@ mod tests {
 
     #[test]
     fn transform_round_trip() {
-        let a = Pose3d::new(Translation3d::new(1.0, 2.0, 0.5), Rotation3d::new(0.1, 0.2, 0.3));
-        let b = Pose3d::new(Translation3d::new(-1.0, 0.5, 1.5), Rotation3d::new(-0.3, 0.1, 2.0));
+        let a = Pose3d::new(
+            Translation3d::new(1.0, 2.0, 0.5),
+            Rotation3d::new(0.1, 0.2, 0.3),
+        );
+        let b = Pose3d::new(
+            Translation3d::new(-1.0, 0.5, 1.5),
+            Rotation3d::new(-0.3, 0.1, 2.0),
+        );
         let c = a + (b - a);
         assert!((c.translation - b.translation).norm() < 1e-9);
     }
