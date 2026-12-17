@@ -290,9 +290,12 @@ pub(crate) fn get_match_info() -> MatchInfo {
 }
 
 /// `HAL_GetFPGATime` (µs): the simulated clock (`MockHooks.cpp` `GetFPGATime`).
+///
+/// 0 once the thread's HAL is destroyed: at thread exit, NetworkTables publishers held by other
+/// thread-locals (SmartDashboard, the robot's own) stamp their unpublish with the time.
 pub(crate) fn get_fpga_time() -> u64 {
-    with(|h| {
-        let t = h.timing;
+    HAL.try_with(|h| {
+        let t = h.borrow().timing;
         let cur = if t.pause == 0 {
             t.now_default()
         } else {
@@ -300,6 +303,7 @@ pub(crate) fn get_fpga_time() -> u64 {
         };
         (cur + t.step).wrapping_sub(t.start)
     })
+    .unwrap_or(0)
 }
 
 /// `HAL_GetVinVoltage` (V).

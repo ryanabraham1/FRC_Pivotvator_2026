@@ -176,3 +176,43 @@ fn alerts_are_listed_newest_first() {
     assert_eq!(b.get_text(), "renamed");
     assert_eq!(b.get_type(), AlertType::Error);
 }
+
+#[test]
+fn a_thread_with_dashboard_data_exits_cleanly() {
+    // Thread-locals are destroyed in an unspecified order at thread exit: SmartDashboard's
+    // builders, NetworkTables entries and the Driver Station's FMSInfo publishers must not touch
+    // the HAL or the NT store after those are gone.
+    // SmartDashboard is touched first here, so it is destroyed after the HAL.
+    let worker = std::thread::spawn(|| {
+        let chooser = Chooser {
+            options: vec!["None".into()],
+            selected: Rc::new(RefCell::new(String::new())),
+        };
+        sd::put_data("Auto", &chooser);
+        let field = Field2d::new();
+        sd::put_data("Field", &field);
+        sd::put_number("Speed", 1.0);
+        let mut alert = Alert::new("on", AlertType::Info);
+        alert.set(true);
+        frc::sim::DriverStationSim::notify_new_data();
+        sd::update_values();
+    });
+    assert!(worker.join().is_ok());
+}
+
+thread_local! {
+    static HELD: RefCell<Option<frc::nt::DoublePublisher>> = const { RefCell::new(None) };
+}
+
+#[test]
+fn a_publisher_dropped_after_the_hal_does_not_panic() {
+    // Thread-locals are destroyed in reverse order of first use. Here the NT store is used first,
+    // then the thread-local holding the publisher, then the HAL: at thread exit the HAL is gone
+    // but the store is not when the publisher unpublishes (which stamps the time).
+    let worker = std::thread::spawn(|| {
+        let topic = NetworkTableInstance::get_default().get_double_topic("/held");
+        HELD.with(|h| *h.borrow_mut() = Some(topic.publish()));
+        frc::sim::pause_timing();
+    });
+    assert!(worker.join().is_ok());
+}
